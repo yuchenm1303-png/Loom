@@ -86,9 +86,11 @@ try {
   await page.locator(".markdown-body").filter({ hasText: "Loaded visual-2" }).waitFor();
   await page.waitForTimeout(500);
   const baseline = await memory();
-  // The active conversation and the conversations palette each hold one for the life of the app.
+  // One subscription per owner: the active conversation (useLoomCore) and the conversations palette
+  // (conversationActivity) for the life of the app, handoff navigation (useHandoffNavigation) for the life of
+  // the app, and the visible handoff panel (ThreadHandoffPanel), which moves its one to the conversation shown.
   const listenersBefore = await page.evaluate(() => window.performanceFixture.listenerCount());
-  assert.equal(listenersBefore, 2, "one subscription per owner");
+  assert.equal(listenersBefore, 4, "one subscription per owner");
   for (let index = 0; index < 12; index++) {
     await select("visual-0");
     await page.locator(".turn-final-answer").nth(19).waitFor();

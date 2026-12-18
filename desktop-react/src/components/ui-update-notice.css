@@ -1,11 +1,13 @@
+/* Sits left of the right tool rail, like the other right-side surfaces: on its edge it covered the rail's last
+   tools whenever the window was short enough for the rail to reach the bottom. */
 .ui-update-notice {
   position: fixed;
   z-index: 10020;
-  right: 24px;
+  right: calc(var(--loom-tool-rail-track, 0px) + 24px);
   bottom: 24px;
   display: flex;
   gap: 18px;
-  width: min(360px, calc(100vw - 48px));
+  width: min(360px, calc(100vw - 48px - var(--loom-tool-rail-track, 0px)));
   padding: 16px 18px;
   border: 1px solid var(--border, #40404a);
   border-radius: 14px;
