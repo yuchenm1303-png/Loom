@@ -3,7 +3,7 @@ from __future__ import annotations
 from loom_image_capability import ImageInput
 
 from dataclasses import dataclass, field
-from typing import Iterable, Mapping
+from typing import Iterable
 
 from .capabilities import ModelCapability
 from .errors import AIConfigurationError

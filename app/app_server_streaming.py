@@ -10,7 +10,6 @@ from .app_server import (
     JsonRpcStdioServer,
     LoomAppServerService,
     LoomRpcController,
-    PROTOCOL_VERSION,
     _apply_event_to_item,
     _base_item,
     _tool_item_id,

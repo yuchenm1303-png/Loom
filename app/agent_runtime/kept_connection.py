@@ -12,7 +12,6 @@ caller holding the store's lock around ``use()`` and does not lock for them.
 from __future__ import annotations
 
 import sqlite3
-import threading
 import weakref
 from contextlib import contextmanager
 from pathlib import Path

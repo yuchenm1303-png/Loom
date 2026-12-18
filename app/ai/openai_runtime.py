@@ -19,7 +19,6 @@ from .contracts import (
     StructuredRequest,
     TextPart,
     ToolCall,
-    ToolChoice,
 )
 from .errors import AIEmptyResponseError, AIResponseError, AITransportError, AIQuotaExceeded
 from .profiles import ModelProfile

@@ -26,7 +26,7 @@ from app.ai.contracts import MessageRole
 from app.agent_runtime.durable_state import GoalStatus
 from app.agent_runtime.turn_plan import PLAN_TOOLS
 from . import goal_charter, goal_depth, goal_lines
-from .goal_common import decide, RETRY_BASE, RETRY_MAX, charged, delay as _delay, retry_kind, span as _span, time_left as _left, transient as _transient
+from .goal_common import decide, RETRY_BASE, RETRY_MAX, charged, delay as _delay, retry_kind, span as _span, time_left as _left, transient as _transient  # noqa: F401 - RETRY_BASE re-exported for tests
 
 GOALS_FILE = "weave-goals.json"
 RETRIES_FILE = "weave-start-retries.json"

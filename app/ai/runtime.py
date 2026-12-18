@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .capabilities import ModelCapability
 from .configuration import AIConfiguration
 from .credential_resolver import CredentialResolver
 from .openai_streaming import OpenAIStreamingChatBackend

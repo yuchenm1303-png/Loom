@@ -11,7 +11,6 @@ from __future__ import annotations
 from app.agent_runtime.durable_state import GoalStatus
 from app.agent_runtime.tools import ToolResult
 
-from . import goal_charter
 from .goal_common import changes
 
 FAILURE_KIND = "goal_scope_required"

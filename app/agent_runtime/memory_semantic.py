@@ -16,7 +16,7 @@ from app.ai import AIMessage, ChatRequest, MessageRole, ModelResponse, ModelUsag
 from .contracts import AgentEvent, AgentEventKind
 from .memory_pipeline import MemoryPipeline
 from .memory_runtime import MemoryExtractionResult, MemoryRuntime
-from .memory_store import MemoryCategory, MemoryRecord, MemoryScope, MemoryStore, redact_secrets
+from .memory_store import MemoryCategory, MemoryScope, MemoryStore, redact_secrets
 from .storage import utc_now
 
 

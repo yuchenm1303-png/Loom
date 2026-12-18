@@ -193,7 +193,6 @@ def analyze_scene(context: StickerContext, preferences: StickerPreferences) -> d
     text = str(context.user_text or "")[:4000]
     catalog_request = is_catalog_or_test_request(text)
     explicit_out = bool(_STICKER_OPT_OUT_RE.search(text))
-    explicit_in = bool(_STICKER_OPT_IN_RE.search(text)) or catalog_request
     if not ENABLE_CHAT_STICKERS:
         return {"eligible": False, "allowOutput": False, "reason": "feature_disabled", "catalogOrTestRequest": catalog_request, "explicitUserOptOut": explicit_out}
     if not context.allow_stickers:

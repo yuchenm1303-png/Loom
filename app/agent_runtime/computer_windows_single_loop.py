@@ -309,7 +309,6 @@ class SingleLoopWindowsOperator(PyWinAutoWindowsOperator):
         )
 
     def _switch_window(self, action: ComputerAction) -> ComputerExecution:
-        import win32con
         import win32gui
 
         hwnd = self._parse_window_id(action.window_id)

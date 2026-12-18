@@ -102,9 +102,8 @@ def _invalid_compaction_error(exc: BaseException) -> bool:
 
 
 def _projection_context(runtime: Any, session: Any, step: Any, envelope: Any):
-    from app.ai import AIMessage, MessageRole
     from app.agent_runtime.context_limits import resolve_context_limits
-    from app.agent_runtime.response_language import communication_language_message, infer_user_language
+    from app.agent_runtime.response_language import infer_user_language
 
     from .context_composer import stable_prefix
     transient = stable_prefix(runtime, session, step)

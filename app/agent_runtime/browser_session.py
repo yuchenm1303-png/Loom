@@ -6,7 +6,6 @@ import time
 from contextlib import contextmanager
 import uuid
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Callable, Protocol, Sequence
 from urllib.parse import urlsplit
 

@@ -13,7 +13,7 @@ from collections import OrderedDict
 from dataclasses import replace
 from time import perf_counter
 
-from app.ai import AIMessage, ImagePart, MessageRole, TextPart
+from app.ai import AIMessage, ImagePart, MessageRole
 from .message_memo import MessageMemo
 from .storage import _message_from_dict, _message_to_dict
 

@@ -5,7 +5,7 @@ import hashlib
 import json
 from typing import Any
 
-from app.ai import AIMessage, MessageRole
+from app.ai import MessageRole
 
 from .agent_control import AgentControl
 from .agent_graph import AgentGraphStore, AgentHistoryMode

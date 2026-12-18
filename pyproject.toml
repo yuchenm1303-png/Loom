@@ -64,6 +64,15 @@ app = ["web_static/*"]
 [tool.setuptools.packages.find]
 include = ["app*", "services*"]
 
+[tool.ruff]
+target-version = "py311"
+extend-exclude = ["desktop-react", "platform-intel", "browser_acc_2026-10-01", "artifacts"]
+
+[tool.ruff.lint]
+# Start with errors that are almost always real bugs (syntax errors, undefined
+# names, unused imports/variables). Widen gradually, e.g. B and BLE next.
+select = ["E9", "F"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

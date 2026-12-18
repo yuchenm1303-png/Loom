@@ -22,7 +22,7 @@ from .orchestrator import SandboxRetryDisposition
 from .permissions import PermissionDecision, SandboxPermissions, permission_snapshot
 from .process_runtime import ProcessStore
 from .response_language import infer_user_language
-from .sandbox import SandboxManager, SandboxMode, SandboxPolicy, SandboxSnapshot
+from .sandbox import SandboxManager, SandboxPolicy, SandboxSnapshot
 from .sandbox_attempt import (
     AttemptAwareSandboxManager,
     SandboxAttempt,
@@ -34,7 +34,7 @@ from .sandbox_attempt import (
 from .sandbox_denial import sandbox_denial_of
 from .sandbox_tools import sandbox_status_tool
 from .step import RequestStateSnapshot, StepContext
-from .tools import ToolContext, ToolResult, ToolRouter
+from .tools import ToolResult, ToolRouter
 
 
 _APPROVING_REVIEWS = frozenset(

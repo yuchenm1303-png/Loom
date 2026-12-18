@@ -10,7 +10,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -20,7 +20,7 @@ from app.ai.model_context import (
 )
 from app.ai.model_selection_store import ModelSelectionStore
 from app.ai.model_store import ModelConfigStore, StoredModel
-from services.loom_model_policy.catalog import OPENCODE_CONSOLE_FREE_MODELS, is_opencode_console_free
+from services.loom_model_policy.catalog import OPENCODE_CONSOLE_FREE_MODELS
 from app.ai.opencode_go_catalog import opencode_go_model_limits
 from app.ai.opencode_go_runtime import OPENCODE_GO_BASE_URL, opencode_go_protocol
 from app.ai.profiles import ModelContextLimits
@@ -1407,7 +1407,7 @@ def _check_connection_credentials(payload: dict[str, Any]) -> None:
         # Custom servers may implement chat completions without model discovery.
         if exc.code not in {404, 405}:
             raise ValueError(f"Connection was not saved: endpoint check returned HTTP {exc.code}.") from None
-    except (OSError, urllib.error.URLError) as exc:
+    except (OSError, urllib.error.URLError):
         raise ValueError("Connection was not saved: could not reach the endpoint. Check the Base URL and network.") from None
 
 

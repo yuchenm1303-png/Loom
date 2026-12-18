@@ -9,7 +9,6 @@ only Agent Runtime process/sandbox launches are affected.
 from __future__ import annotations
 
 import os
-import subprocess as _subprocess
 from typing import Any
 
 

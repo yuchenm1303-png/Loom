@@ -16,7 +16,7 @@ from app.ai.execution_control import current_control
 from app.ai.streaming_platform import ProviderStreamEvent, ProviderStreamEventKind
 
 from .code_mode_runtime import CodeModeRuntime
-from .contracts import AgentEvent, AgentEventKind, AgentSession
+from .contracts import AgentEventKind, AgentSession
 from .stickers import (
     StickerContext,
     StickerPreferences,
@@ -29,7 +29,7 @@ from .stickers import (
     reconcile_stream_reply,
 )
 from .storage import utc_now
-from .sticker_projection import strip_legacy_sticker_protocol
+from .sticker_projection import strip_legacy_sticker_protocol  # noqa: F401 - re-exported for tests
 
 
 

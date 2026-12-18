@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from io import BytesIO
 from typing import Any, Mapping
 
-from app.ai import AIMessage, ImagePart, MessageRole
+from app.ai import ImagePart, MessageRole
 
 from .computer_diagnostics import ComputerDiagnostics
 from .computer_runtime import (
@@ -18,7 +18,7 @@ from .computer_runtime import (
     ComputerUseRuntime,
 )
 from .computer_types import ComputerAction, ComputerActionType, ComputerFrame, ComputerPoint
-from .contracts import AgentEventKind, ToolEffect
+from .contracts import ToolEffect
 from .tools import AgentTool, ToolContext, ToolExposure, ToolRegistry, ToolResult
 
 

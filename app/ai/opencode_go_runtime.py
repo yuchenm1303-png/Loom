@@ -18,11 +18,9 @@ from .contracts import (
     ModelUsage,
     StreamEvent,
     StreamEventKind,
-    StructuredOutputMode,
     StructuredRequest,
     TextPart,
     ToolCall,
-    ToolChoice,
 )
 from .errors import AIResponseError, AITransportError, AIQuotaExceeded
 from .openai_runtime import _provider_status_code, _retryable_provider_error, _quota_exhausted

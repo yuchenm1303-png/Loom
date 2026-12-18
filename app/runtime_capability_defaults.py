@@ -13,9 +13,7 @@ found.
 import html
 import importlib.abc
 import importlib.machinery
-import json
 import os
-import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path

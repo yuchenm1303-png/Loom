@@ -19,7 +19,6 @@ from .context_limits import ResolvedContextLimits, resolve_context_limits
 from .context_reducer import ContextReductionStats, reduce_tool_outputs
 from .history import repair_tool_history
 from .response_language import (
-    communication_language_message,
     infer_user_language,
     text_matches_communication_language,
 )

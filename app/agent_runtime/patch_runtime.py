@@ -4,7 +4,6 @@ import os
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from .diff_tracker import TurnDiffTracker
 from .tools import SCRATCH_PATH_PREFIX, ToolContext

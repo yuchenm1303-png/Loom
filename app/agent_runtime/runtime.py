@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol
 
-from app.ai import AIMessage, ChatRequest, MessageRole, ModelResponse, ModelUsage, ToolCall, ToolChoice
+from app.ai import AIMessage, ChatRequest, MessageRole, ModelResponse, ModelUsage, ToolCall
 from .context_compaction import STOPPED_TURN_MESSAGE_NAME
 
 from .context_limits import resolve_context_limits
@@ -32,7 +32,6 @@ from .model_execution import ModelExecutor
 from .instructions import InstructionLoader
 from .execution_binding import action_binding_digest
 from .journal import ExecutionLease
-from app.ai.execution_control import ModelCancelled
 from .orchestrator import PreparedToolCall, ToolOrchestrator
 from .permissions import PermissionDecision
 from .process_runtime import ProcessStore
@@ -51,8 +50,8 @@ from .tool_selection import selected_step
 from .system_prompts import (
     DEFAULT_AGENT_SYSTEM_PROMPT,
     DEFAULT_AGENT_SYSTEM_PROMPT_VERSION,
-    _LEGACY_DEFAULT_AGENT_SYSTEM_PROMPTS,
-    _DEFAULT_AGENT_SYSTEM_PROMPT_V7,
+    _LEGACY_DEFAULT_AGENT_SYSTEM_PROMPTS,  # noqa: F401 - re-exported for tests
+    _DEFAULT_AGENT_SYSTEM_PROMPT_V7,  # noqa: F401 - re-exported for tests
     PROGRESS_FEEDBACK_MODES,
     is_loom_default_prompt,
     progress_feedback_mode,
