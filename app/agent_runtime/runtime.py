@@ -575,15 +575,18 @@ class AgentRuntime:
             finally:
                 self._deactivate(session.session_id, token)
 
+    # These two reads take no lock on purpose. The turn holds _active_tokens_guard while it commits a model
+    # response, and committing notifies observers that take the app server's _guard; callers such as the
+    # project runner hold that _guard while asking whether a turn is active. Taking the guard here closed the
+    # cycle and deadlocked both threads. A single dict lookup is atomic, and a locked answer would be just as
+    # stale by the time the caller acted on it.
     def is_turn_active(self, session_id: str) -> bool:
         """Whether this process still owns the turn, including cancellation/terminal cleanup."""
-        with self._active_tokens_guard:
-            return session_id in self._turn_lifecycle_tokens
+        return session_id in self._turn_lifecycle_tokens
 
     def is_paused(self, session_id: str) -> bool:
-        with self._active_tokens_guard:
-            token = self._active_tokens.get(session_id)
-            return bool(token and token.paused)
+        token = self._active_tokens.get(session_id)
+        return bool(token and token.paused)
 
     def set_turn_paused(self, session_id: str, turn_id: str, *, paused: bool) -> bool:
         with self._active_tokens_guard:
