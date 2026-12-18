@@ -1,6 +1,0 @@
-[console_scripts]
-loom = app.skill_dispatch:main
-loom-app-server = loom_app_server:main
-loom-chatgpt-mcp = loom_chatgpt_mcp:main
-loom-skill = app.skill_cli:main
-loom-web = loom_web:main

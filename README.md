@@ -4,6 +4,8 @@ Loom is a personal, general-purpose AI agent built for real tool use. Runtime v2
 
 The initial core was cleanly extracted from the validated generic Agent architecture in `yuchenm1303-png/ecommerce-agent` at `feat/commerce-ai-platform@04cceaf2efd8aea867989781fb3c91ebb13cb3c9`. No Listing, Makro, supplier, product-field, or other commerce production code is included here.
 
+Documentation starts at [docs/README.md](docs/README.md), which separates current reference docs from dated audit records.
+
 ## Reliability alignment (2026-09-08)
 
 The runtime now uses one model/tool loop with explicit incomplete-response handling,

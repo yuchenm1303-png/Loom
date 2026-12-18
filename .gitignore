@@ -1,5 +1,9 @@
 __pycache__/
 *.py[cod]
+# Packaging metadata written by `pip install -e .`; regenerated on every install.
+*.egg-info/
+# Personal machine exports (registry backups) are not sources.
+/*.reg
 .pytest_cache/
 .coverage
 htmlcov/
