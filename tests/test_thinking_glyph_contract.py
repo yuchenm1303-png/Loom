@@ -105,8 +105,10 @@ def test_label_is_lit_by_one_monochrome_band() -> None:
     assert ".thinking-shimmer::after" not in row and "正在思考…\"" not in row.split(".thinking-shimmer {")[0]
     assert 'content: "正在' not in row
     # One hue: the gradient only mixes the label's own two tones (declared once,
-    # above it), never a colour of its own.
-    gradient = block(shimmer, "background-image: linear-gradient(", "\n  );")
+    # above it), never a colour of its own. It is declared once as a property so
+    # the rolling label's lines paint with the same band.
+    assert "background-image: var(--thinking-gradient);" in shimmer
+    gradient = block(shimmer, "--thinking-gradient: linear-gradient(", "\n  );")
     assert re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", gradient) == []
     assert gradient.count("var(--shimmer-peak)") >= 5 and gradient.count("var(--shimmer-base)") >= 5
     # The band is feathered: it ramps up and down in several steps, not one edge.

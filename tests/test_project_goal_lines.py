@@ -1115,8 +1115,10 @@ def test_a_line_that_passed_its_check_is_done_and_the_lead_reads_so(tmp_path):
         item = record_of(service, source)["lines"][0]
         assert item["state"] == "done" and item["checkResult"] == "passed" and not item["sentBack"], "the last run counts"
         first = str(service.store.load(item["agentId"]).messages[0].content)
-        assert "Done when this command passes" in first and "python check.py 甲" in first
-        assert any("Check `python check.py 甲`: passed" in text for text in said_to_lead(platform))
+        # The command is shown in the host's own shell syntax: POSIX quotes the non-ASCII argument, Windows does not.
+        shown = goal_lines._display(["python", "check.py", "甲"])
+        assert "Done when this command passes" in first and shown in first
+        assert any(f"Check `{shown}`: passed" in text for text in said_to_lead(platform))
         assert goal.view(service, source)["lines"][0]["check"] == "passed"
     finally:
         runtime.close()

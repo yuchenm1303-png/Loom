@@ -213,13 +213,14 @@ def test_a_step_never_changes_its_words_and_state_changes_fade() -> None:
     weave = read(WEAVE)
 
     # The verb has no tense and no key: it is the same element from the first frame to the last, and the
-    # step's state is its node. Finished tags/lines can fade on change, but live subprocess output keeps
-    # its DOM identity: keying each arriving fragment would restart its fade while it is being read.
-    assert '<span className="wv-verb" title={description.verb}>{description.label}</span>' in flow
+    # step's state is its node. When its words change they roll inside that element. Finished tags/lines
+    # can fade on change, but live subprocess output keeps its DOM identity: keying each arriving fragment
+    # would restart its fade while it is being read, so it rolls in place instead.
+    assert '<span className="wv-verb" title={description.verb}><RollText identity={description.label} text={description.label} /></span>' in flow
     assert "key={description.verb}" not in flow and "key={description.label}" not in flow
     assert '<span className="wv-tag" key={shownTag.status} data-tone={shownTag.tone}>{shownTag.label}</span>' in flow
     assert '<span className="wv-line-text" key={text}>{text}</span>' in flow
-    assert '<span className="wv-sub-text">{subShown.text}</span>' in flow
+    assert '<span className="wv-sub-text"><Roll text={subShown.text} /></span>' in flow
     assert 'key={subShown.text}' not in flow
 
     fade = keyframes(weave, "wv-fade-in")
@@ -351,13 +352,14 @@ def test_thinking_header_morphs_into_the_disclosure_in_place() -> None:
     transcript = read(TRANSCRIPT)
     thinking = read(THINKING)
 
-    # One element through the change: the bead folds away and the two labels
-    # cross-fade in one grid cell, instead of swapping two surfaces.
-    assert 'className="live-reasoning-label is-live thinking-shimmer"' in transcript
-    assert 'className="live-reasoning-label is-rest"' in transcript
+    # One element through the change: the bead folds away and the label keeps
+    # its element, switching state by class while its words roll from
+    # "thinking" to the rest label, instead of swapping two surfaces.
+    assert '<span className={`live-reasoning-label ${thinking ? "is-live thinking-shimmer" : "is-rest"}`}>' in transcript
+    assert '<RollText identity={thinking ? "live" : "rest"} text={thinking ? copy.thinking : copy.thoughtProcess} />' in transcript
+    assert transcript.count("live-reasoning-label ") == 1, "a second label element would swap surfaces"
     assert ".live-reasoning.is-done .live-reasoning-bead {\n  width: 0;" in thinking
     assert ".live-reasoning-label {\n  grid-area: 1 / 1;" in thinking
-    assert "transition: opacity var(--loom-dur-base) ease;" in thinking
 
 
 def test_stickers_pop_once_in_the_live_process() -> None:

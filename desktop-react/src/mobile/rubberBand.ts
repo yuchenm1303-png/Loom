@@ -12,6 +12,9 @@
  * Only the box's own transform moves (a compositor property); its scroll position and content are untouched, so the
  * conversation's follow-the-bottom logic never sees a thing. All listeners are passive: nothing here can delay a scroll.
  */
+
+import { prefersReducedMotionNow } from "../motion/useReducedMotion";
+
 const SCROLLERS = ".m-body, .transcript-scroll, .m-build-stage, .m-sheet";
 /** Spring toward rest: a little under critical damping, so a fling returns with one soft overshoot, not a wobble. */
 const STIFFNESS = 190;
@@ -31,8 +34,7 @@ const FLING_WINDOW_MS = 1500;
 type Edge = "top" | "bottom";
 interface Pull { el: HTMLElement; edge: Edge; raw: number }
 
-const reduced = () => document.documentElement.dataset.loomReducedMotion === "true"
-  || Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+const reduced = prefersReducedMotionNow;
 
 /** The screens themselves give at an end even when their content fits; a sheet only when it really scrolls. */
 const PAGES = ".m-body, .transcript-scroll, .m-build-stage";

@@ -687,7 +687,7 @@ html[data-loom-surface="mobile"] .m-card.m-model-row:disabled { opacity: .55; }
 .m-steps-dropped { counter-reset: none; }
 .m-steps-dropped li { counter-increment: none; min-height: 0; padding-block: 9px; }
 .m-steps-dropped li::before { content: "–"; width: 26px; background: transparent; color: var(--loom-workspace-muted); font-weight: 500; }
-.m-steps-dropped strong { color: var(--loom-workspace-secondary); font-weight: 450; text-decoration: line-through; text-decoration-color: rgba(224, 230, 242, .28); }
+.m-steps-dropped strong { color: var(--loom-workspace-secondary); font-weight: 400; text-decoration: line-through; text-decoration-color: rgba(224, 230, 242, .28); }
 .m-accept { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; color: var(--loom-workspace-secondary); }
 .m-accept > li { position: relative; padding-left: 14px; overflow-wrap: anywhere; }
 .m-accept > li::before { content: ""; position: absolute; left: 1px; top: .6em; width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 0 1px var(--loom-workspace-muted) inset; }
