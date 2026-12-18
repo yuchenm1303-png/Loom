@@ -174,7 +174,7 @@ class _ProjectAgentFilesFinder(importlib.abc.MetaPathFinder):
         if fullname != _TARGET_MODULE:
             return None
         # Delegate through the other finders, not straight to PathFinder:
-        # `project_git_commit` patches this same module and would otherwise
+        # `connector_app_server` patches this same module and would otherwise
         # never be consulted.
         spec = find_spec_without(self, fullname, path, target)
         if spec is None or spec.loader is None or isinstance(spec.loader, _ProjectAgentFilesLoader):

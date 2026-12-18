@@ -8,7 +8,6 @@ from .thread_title_override import install as _install_thread_title_override
 from .thread_title_backfill import install as _install_thread_title_backfill
 from .thread_title_rescue import install as _install_thread_title_rescue
 from .ordinary_conversations import install as _install_ordinary_conversations
-from .project_git_commit import install as _install_project_git_commit
 from .project_agent_files import install as _install_project_agent_files
 from .connector_cross_agent_sync import install as _install_connector_cross_agent_sync
 from .connector_app_server import install as _install_connector_app_server
@@ -26,7 +25,6 @@ _install_thread_title_override()
 _install_thread_title_backfill()
 _install_thread_title_rescue()
 _install_ordinary_conversations()
-_install_project_git_commit()
 _install_project_agent_files()
 _install_connector_cross_agent_sync()
 _install_connector_app_server()
@@ -40,7 +38,6 @@ del (
     _install_thread_title_backfill,
     _install_thread_title_rescue,
     _install_ordinary_conversations,
-    _install_project_git_commit,
     _install_project_agent_files,
     _install_connector_cross_agent_sync,
     _install_connector_app_server,

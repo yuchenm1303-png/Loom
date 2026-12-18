@@ -2,34 +2,20 @@ from __future__ import annotations
 
 """Project-level Git staging and commit RPCs.
 
-This module is installed from ``app.__init__`` and patches the project-aware app
-server after it is imported. Keeping these operations here prevents
-``app_server_project_move.py`` from turning into a large Git controller while
-still exposing the project workspace controls expected by the desktop UI.
+``ProjectGitServiceMixin`` supplies the service methods and ``dispatch_project_git``
+routes the ``project/git_*`` RPCs; ``app_server_project_move`` composes both into
+its service and controller. Keeping these operations here prevents that module
+from turning into a large Git controller.
 """
 
-import importlib.abc
-import importlib.machinery
 import subprocess
 import os
-import sys
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
-from app.import_patch_chain import find_spec_without
 from app.agent_runtime import AgentStatus
+from app.app_server import JsonRpcError
 from app.projects import ProjectStoreError
-
-
-_TARGET_MODULE = "app.app_server_project_move"
-_INSTALLED = False
-
-
-def _json_rpc_error_cls() -> type[Exception]:
-    module = sys.modules.get(_TARGET_MODULE)
-    error_cls = getattr(module, "JsonRpcError", RuntimeError) if module is not None else RuntimeError
-    return error_cls if isinstance(error_cls, type) else RuntimeError
 
 
 def _safe_git_path(value: Any) -> str:
@@ -108,7 +94,6 @@ def _root_or_rpc_error(service: Any, project_id: str) -> tuple[Any, Path]:
     if hasattr(service, "_project_root_or_error"):
         return service._project_root_or_error(project_id)
 
-    JsonRpcError = _json_rpc_error_cls()
     try:
         project = service.projects.get(project_id)
     except KeyError as exc:
@@ -140,14 +125,13 @@ def _project_busy(service: Any, project_id: str) -> bool:
 
 
 def _git_status(service: Any, root: Path) -> dict[str, Any]:
-    parser = getattr(sys.modules.get(_TARGET_MODULE), "_parse_git_status", None)
-    if callable(parser):
-        return parser(root)
-    return {"available": True, "isRepo": _is_git_repo(root), "changedCount": 0, "changedFiles": []}
+    # Imported at call time: app_server_project_move imports this module.
+    from app.app_server_project_move import _parse_git_status
+
+    return _parse_git_status(root)
 
 
 def _validate_project_repo(service: Any, params: dict[str, Any]) -> tuple[Any, Path, str]:
-    JsonRpcError = _json_rpc_error_cls()
     project_id = service._required_text(params, "projectId")
     project, root = _root_or_rpc_error(service, project_id)
     if not root.exists():
@@ -161,17 +145,24 @@ def _validate_project_repo(service: Any, params: dict[str, Any]) -> tuple[Any, P
     return project, root, project_id
 
 
-def patch(module: Any) -> None:
-    service_cls = module.ProjectMovableLoomAppServerService
-    controller_cls = module.ProjectMovableLoomRpcController
-    if getattr(service_cls, "_loom_project_git_commit_installed", False):
-        return
+GIT_PROJECT_CAPABILITIES = {
+    "gitStage": True, "gitUnstage": True, "gitCommit": True,
+    "gitRepository": True, "gitBranches": True, "gitWorktrees": True,
+    "gitSync": True, "gitPullRequest": True,
+}
 
-    JsonRpcError = module.JsonRpcError
-    original_initialize = controller_cls._initialize
-    original_dispatch = controller_cls._dispatch
+_GIT_WORKFLOW_METHODS = frozenset({
+    "repository", "init", "bind", "switch_branch", "delete_branch", "fetch", "pull", "push",
+    "create_worktree", "remove_worktree", "create_pr",
+})
 
-    def project_git_stage(self: Any, params: dict[str, Any]) -> dict[str, Any]:
+_NOT_HANDLED = object()
+
+
+class ProjectGitServiceMixin:
+    """Stage, unstage and commit in a project's repository."""
+
+    def project_git_stage(self, params: dict[str, Any]) -> dict[str, Any]:
         project, root, project_id = _validate_project_repo(self, params)
         path = _safe_git_path(params.get("path"))
         args = ("add", "--", path) if path else ("add", "--all")
@@ -186,7 +177,7 @@ def patch(module: Any) -> None:
             "git": _git_status(self, root),
         }
 
-    def project_git_unstage(self: Any, params: dict[str, Any]) -> dict[str, Any]:
+    def project_git_unstage(self, params: dict[str, Any]) -> dict[str, Any]:
         project, root, project_id = _validate_project_repo(self, params)
         path = _safe_git_path(params.get("path"))
         args = ("reset", "--", path) if path else ("reset", "--")
@@ -201,7 +192,7 @@ def patch(module: Any) -> None:
             "git": _git_status(self, root),
         }
 
-    def project_git_commit(self: Any, params: dict[str, Any]) -> dict[str, Any]:
+    def project_git_commit(self, params: dict[str, Any]) -> dict[str, Any]:
         project, root, project_id = _validate_project_repo(self, params)
         message = str(params.get("message") or "").strip()
         if not message:
@@ -229,85 +220,24 @@ def patch(module: Any) -> None:
         self._notify("project/updated", {"projectId": project_id, "reason": "git_commit", "commitSha": after})
         return payload
 
-    def initialize(self: Any, params: dict[str, Any]) -> dict[str, Any]:
-        result = original_initialize(self, params)
-        capabilities = dict(result.get("capabilities") or {})
-        projects = dict(capabilities.get("projects") or {})
-        projects.update({"gitStage": True, "gitUnstage": True, "gitCommit": True,
-                         "gitRepository": True, "gitBranches": True, "gitWorktrees": True,
-                         "gitSync": True, "gitPullRequest": True})
-        capabilities["projects"] = projects
-        result["capabilities"] = capabilities
-        return result
 
-    def dispatch(self: Any, method: str, params: dict[str, Any]) -> Any:
-        if method.startswith("project/git_") and method.removeprefix("project/git_") in {
-            "repository", "init", "bind", "switch_branch", "delete_branch", "fetch", "pull", "push", "create_worktree", "remove_worktree", "create_pr"
-        }:
-            from app.project_git_workflow import execute
-            return execute(self.service, method.removeprefix("project/git_"), params, JsonRpcError)
-        if method == "project/git_stage":
-            return self.service.project_git_stage(params)
-        if method == "project/git_unstage":
-            return self.service.project_git_unstage(params)
-        if method == "project/git_commit":
-            return self.service.project_git_commit(params)
-        return original_dispatch(self, method, params)
-
-    service_cls.project_git_stage = project_git_stage
-    service_cls.project_git_unstage = project_git_unstage
-    service_cls.project_git_commit = project_git_commit
-    service_cls._loom_project_git_commit_installed = True
-    controller_cls._initialize = initialize
-    controller_cls._dispatch = dispatch
+def dispatch_project_git(service: Any, method: str, params: dict[str, Any]) -> Any:
+    """Handle a ``project/git_*`` RPC, or return ``NOT_HANDLED``."""
+    if not method.startswith("project/git_"):
+        return _NOT_HANDLED
+    action = method.removeprefix("project/git_")
+    if action in _GIT_WORKFLOW_METHODS:
+        from app.project_git_workflow import execute
+        return execute(service, action, params, JsonRpcError)
+    if action == "stage":
+        return service.project_git_stage(params)
+    if action == "unstage":
+        return service.project_git_unstage(params)
+    if action == "commit":
+        return service.project_git_commit(params)
+    return _NOT_HANDLED
 
 
-def _patch_loaded_target() -> None:
-    target = sys.modules.get(_TARGET_MODULE)
-    if target is not None:
-        patch(target)
+NOT_HANDLED = _NOT_HANDLED
 
-
-class _ProjectGitCommitLoader(importlib.abc.Loader):
-    def __init__(self, loader: importlib.abc.Loader) -> None:
-        self.loader = loader
-
-    def create_module(self, spec: importlib.machinery.ModuleSpec) -> ModuleType | None:
-        create_module = getattr(self.loader, "create_module", None)
-        if callable(create_module):
-            return create_module(spec)
-        return None
-
-    def exec_module(self, module: ModuleType) -> None:
-        exec_module = getattr(self.loader, "exec_module", None)
-        if not callable(exec_module):
-            raise ImportError(f"loader for {_TARGET_MODULE} cannot execute modules")
-        exec_module(module)
-        patch(module)
-
-
-class _ProjectGitCommitFinder(importlib.abc.MetaPathFinder):
-    def find_spec(self, fullname: str, path: Any, target: ModuleType | None = None):
-        if fullname != _TARGET_MODULE:
-            return None
-        # Delegate through the other finders, not straight to PathFinder:
-        # `project_agent_files` patches this same module and would otherwise
-        # never be consulted.
-        spec = find_spec_without(self, fullname, path, target)
-        if spec is None or spec.loader is None or isinstance(spec.loader, _ProjectGitCommitLoader):
-            return spec
-        spec.loader = _ProjectGitCommitLoader(spec.loader)  # type: ignore[arg-type]
-        return spec
-
-
-def install() -> None:
-    global _INSTALLED
-    if _INSTALLED:
-        return
-    _patch_loaded_target()
-    if _TARGET_MODULE not in sys.modules:
-        sys.meta_path.insert(0, _ProjectGitCommitFinder())
-    _INSTALLED = True
-
-
-__all__ = ["install", "patch"]
+__all__ = ["GIT_PROJECT_CAPABILITIES", "NOT_HANDLED", "ProjectGitServiceMixin", "dispatch_project_git"]

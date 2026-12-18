@@ -15,6 +15,12 @@ from app.agent_runtime.storage import utc_now
 from app.projects import ProjectStoreError
 
 from .app_server import JsonRpcError
+from .project_git_commit import (
+    GIT_PROJECT_CAPABILITIES,
+    NOT_HANDLED,
+    ProjectGitServiceMixin,
+    dispatch_project_git,
+)
 from .app_server_reasoning import (
     ReasoningManagedJsonRpcStdioServer,
     ReasoningManagedLoomAppServerService,
@@ -130,10 +136,11 @@ def _workspace_tree(root: Path, *, limit: int = _WORKSPACE_TREE_LIMIT, max_depth
 
 
 def _run_git(root: Path, *args: str, timeout: float = 3) -> subprocess.CompletedProcess[str] | None:
-    # Resolve lazily: the Git controller augments this service at import time.
     # Every project surface must share the bounded Windows process cleanup.
-    from app.project_git_commit import _run_git as run_git
-    return run_git(root, *args, timeout=timeout)
+    # Looked up at call time so tests can substitute project_git_commit._run_git.
+    from app import project_git_commit
+
+    return project_git_commit._run_git(root, *args, timeout=timeout)
 
 
 def _parse_git_status(root: Path) -> dict[str, Any]:
@@ -420,7 +427,7 @@ def _match_line_endings(text: str, existing: bytes | None) -> str:
     return normalized.replace("\n", "\r\n") if crlf > bare_lf else normalized
 
 
-class ProjectMovableLoomAppServerService(ReasoningManagedLoomAppServerService):
+class ProjectMovableLoomAppServerService(ProjectGitServiceMixin, ReasoningManagedLoomAppServerService):
     """Project placement plus product-facing Memory v2 management."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -1160,6 +1167,7 @@ class ProjectMovableLoomRpcController(ReasoningManagedLoomRpcController):
             "memoryArchive": True,
             "memoryIndex": True,
             "memorySkillCandidates": True,
+            **GIT_PROJECT_CAPABILITIES,
         }
         capabilities["memory"] = {
             "status": True,
@@ -1174,6 +1182,9 @@ class ProjectMovableLoomRpcController(ReasoningManagedLoomRpcController):
         return result
 
     def _dispatch(self, method: str, params: dict[str, Any]) -> Any:
+        handled = dispatch_project_git(self.service, method, params)
+        if handled is not NOT_HANDLED:
+            return handled
         if method == "thread/move_project":
             return self.service.thread_move_project(params)
         if method == "project/set_instructions":
