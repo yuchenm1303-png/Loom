@@ -66,7 +66,7 @@ include = ["app*", "services*"]
 
 [tool.ruff]
 target-version = "py311"
-extend-exclude = ["desktop-react", "platform-intel", "browser_acc_2026-10-01", "artifacts"]
+extend-exclude = ["desktop-react", "browser_acc_2026-10-01", "artifacts"]
 
 [tool.ruff.lint]
 # Start with errors that are almost always real bugs (syntax errors, undefined
