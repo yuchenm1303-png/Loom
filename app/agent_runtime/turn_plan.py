@@ -66,6 +66,9 @@ def held_calls(runtime, session, step, calls):
         return None
     if any(call.name in PLAN_TOOLS for call in calls):
         return None
+    exempt = getattr(runtime, "turn_needs_no_list", None)
+    if exempt and exempt(session):  # a finished goal's report: a look at a file or two, then the words
+        return None
     events = runtime._lifecycle_events(session.session_id, kinds=(AgentEventKind.PLAN_UPDATED,))
     if any(event.turn_id == session.current_turn_id for event in events):
         return None

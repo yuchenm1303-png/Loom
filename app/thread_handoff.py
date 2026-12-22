@@ -162,6 +162,8 @@ class ThreadHandoffs:
                 current = service.runtime.get_goal(source_id)
                 if record and current and current.status in {GoalStatus.ACTIVE, GoalStatus.COMPLETE} and record.get("phase") != "done":
                     goal._stop(service, source_id, record, GoalStatus.PAUSED, "Handed off to another conversation")
+                if record and record.get("report") == "due":  # told in the receiving conversation, not behind it
+                    service.weave_goals.put(source_id, {**record, "report": "done"})
                 project = program.for_thread(service.project_store, source_id)
                 if project and project.get("state") == "running":
                     project["handoffHold"] = destination_id

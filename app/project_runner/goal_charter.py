@@ -341,8 +341,12 @@ def checker_lines(record):
               "claims yourself (at least one, from a clean state where you can) and compare with what is reported:\n"
               + "\n".join(f"- {item['claim']} | {item['command']} | {item['output']}" for item in claims[:MAX_CLAIMS])
               ) if claims else ""
+    reasons = [item["reason"] for item in charter.get("revisions") or () if item.get("reason")]
+    revised = ("\nThe agent revised this charter, with these reasons. Where one corrects a detail of the objective (a "
+               "count, a name) and you find it true, the charter is what counts; one that lowers the bar does not:\n"
+               + "\n".join(f"- {reason}" for reason in reasons[-8:])) if reasons else ""
     return (f"\nDeliverable the agent committed to:\n{charter['deliverable']}\nAcceptance criteria:\n{criteria}{gone}"
-            f"{standard}{ledger}\n")
+            f"{revised}{standard}{ledger}\n")
 
 
 def hold(service, session, step, calls):

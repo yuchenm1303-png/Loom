@@ -7,7 +7,8 @@ import { rehypeHighlightOnce } from "./markdownHighlight";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import { isChatStickerAssetUrl, splitInlineStickerText } from "../chatStickers";
+import { isChatStickerAssetUrl } from "../chatStickers";
+import { stickerAwareMarkdown } from "../stickerMarkdown";
 import "katex/dist/katex.min.css";
 import "./markdown-message.css";
 import "./user-message-attachments.css";
@@ -91,26 +92,6 @@ function languageLabel(children: ReactNode): string {
   const className = String((child.props as { className?: string }).className ?? "");
   const match = className.match(/language-([\w+-]+)/i);
   return match?.[1] || "code";
-}
-
-function stickerAwareMarkdown(content: string): string {
-  const segments = splitInlineStickerText(content);
-  return segments
-    .map((segment, index) => {
-      if (segment.kind === "text") {
-        let text = segment.text;
-        if (segments[index - 1]?.kind === "sticker" && /^\s*\n(?!\n)/.test(text)) {
-          text = text.replace(/^[\t ]*\n[\t ]*/, " ");
-        }
-        if (segments[index + 1]?.kind === "sticker" && /\n[\t ]*$/.test(text) && !/\n\n[\t ]*$/.test(text)) {
-          text = text.replace(/\n[\t ]*$/, " ");
-        }
-        return text;
-      }
-      const alt = segment.asset.alt.replace(/\\/g, "\\\\").replace(/\]/g, "\\]");
-      return `![${alt}](${segment.asset.url})`;
-    })
-    .join("");
 }
 
 function LocalImagePreview({

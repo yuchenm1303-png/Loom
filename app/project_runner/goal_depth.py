@@ -23,7 +23,6 @@ What each referee says reaches the lead inside its next tool result, or at the s
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
@@ -34,7 +33,7 @@ from app.agent_runtime.contracts import AgentStatus
 from app.agent_runtime.tools import ToolResult
 
 from . import goal_charter
-from .goal_common import changes, decide, span as _span, time_left as _left
+from .goal_common import changes, decide, json_reply, span as _span, time_left as _left
 
 ENABLED = True  # tests of other parts turn it off (tests/conftest.py)
 ROLES = ("goal-direction", "goal-review")  # Host-run referees: neither the work nor its lines
@@ -333,17 +332,7 @@ def _finished(service, thread_id, agent_id):
 
 def _json_with(text, key):
     """The last JSON object in a reply that has `key`."""
-    found, at, decoder = None, (text or "").find("{"), json.JSONDecoder()
-    while at >= 0:
-        try:
-            value, end = decoder.raw_decode(text, at)
-        except ValueError:
-            at = text.find("{", at + 1)
-            continue
-        if isinstance(value, dict) and key in value:
-            found = value
-        at = text.find("{", end)
-    return found
+    return json_reply(text, lambda value: key in value)
 
 
 def _time_note(record):

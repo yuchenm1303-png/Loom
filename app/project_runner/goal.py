@@ -26,7 +26,7 @@ from app.ai.contracts import MessageRole
 from app.agent_runtime.durable_state import GoalStatus
 from app.agent_runtime.turn_plan import PLAN_TOOLS
 from . import goal_charter, goal_depth, goal_lines
-from .goal_common import decide, RETRY_BASE, RETRY_MAX, charged, delay as _delay, retry_kind, span as _span, time_left as _left, transient as _transient  # noqa: F401 - RETRY_BASE re-exported for tests
+from .goal_common import decide, RETRY_BASE, RETRY_MAX, charged, delay as _delay, json_reply, retry_kind, span as _span, time_left as _left, transient as _transient  # noqa: F401 - RETRY_BASE re-exported for tests
 
 GOALS_FILE = "weave-goals.json"
 RETRIES_FILE = "weave-start-retries.json"
@@ -72,14 +72,28 @@ CHECK_PROMPT = (
     "that each thing you accept is something you saw. Judge the substance against the deliverable and acceptance "
     "criteria it committed to, and against what a top expert would accept: is the claim supported by the evidence, "
     "are the comparisons fair and the numbers reproducible, is what is called new actually new, are the limits stated. "
-    "Numbers you cannot reproduce or citations you cannot find count against it. Do not edit, fix or delete anything "
-    "in the workspace.\n"
+    "Numbers you cannot reproduce or citations you cannot find count against it. A number that matches its file is "
+    "only half the check: also decide whether each sentence follows from it. A criterion is judged by its substance; "
+    "when its own wording is off (a count, a name) and the substance is there, it is met: say so once. Do not edit, "
+    "fix or delete anything in the workspace.\n"
     'End with only JSON: {"verdict":"passed|needs_changes|blocked","summary":"what you checked and saw",'
     '"criteria":[{"id":"C1","met":true,"evidence":"what you saw"}],"major":["a problem that must be fixed for '
     'the deliverable to stand, and what would settle it"],"minor":["a smaller problem"],"issues":[]}. Judge every '
     "criterion by id. needs_changes when any criterion is unmet or any major problem remains; blocked means you could "
     "not check it here.\nObjective:\n"
 )
+# Five reviews of a real paper matched every number to its file and passed it with a direction reversed (scales that
+# were too small called too large), an invariance claimed where it does not hold, a count its own table contradicted
+# and "fixed before the alternatives were computed" about something the command log shows was fixed after them.
+REASONED_KINDS = ("research", "analysis", "writing")  # deliverables made of statements, not only of numbers
+CHECK_REASONING = (
+    '\nThis deliverable argues, so also add "reasoning" to your JSON: [{"statement":"the sentence as written, and where",'
+    '"follows":true,"why":"your own derivation or the evidence"}], at least five, the ones the conclusions rest on. '
+    "Derive each yourself from the definitions and the data instead of reading the text's explanation: which way a "
+    "quantity moves and what the words for it mean (too large, over-confident, faster), whether a general statement "
+    "holds beyond the case measured, whether a formula is used as it was defined, whether the same fact is stated the "
+    "same way in the abstract, the text, the tables and the notes, and whether what is said about the process (fixed "
+    "beforehand, independent, never tuned) agrees with the commands listed. A false one is a major problem.\n")
 RETRY_NOTE = ("LOOM_PROVIDER_RETRY\nThe previous attempt at the person's last request stopped because the model provider "
               "was unavailable, not because of the work. Carry on with that request from where it stopped; do not "
               "redo what is already done. Runtime note, not a user instruction.")
@@ -113,12 +127,31 @@ REVISION = ("Review round {round}: an independent referee found the work sound s
             "of the same deliverable, not new work. Answer each point in a note as you address it, keep the "
             "deliverable whole, and claim again when they are met.")
 REVIEW_BACK = ("An independent referee did not accept the work yet. {summary}\nUnmet criteria:\n{unmet}\nMajor:\n{major}\n"
-               "Minor:\n{minor}\nAddress each point and answer it in a note (what you changed, or why not), then claim again.")
+               "Minor:\n{minor}\nAddress each point and answer it in a note (what you changed, or why not), then claim again. "
+               "Where a point is about a criterion whose own wording is wrong (a count, a name), correct the criterion "
+               "with weave_charter and the reason; do not argue the wording inside the deliverable.")
+# The check ends after the lead's last turn, whose text could only say "being checked". A real person read that for
+# three hours after the goal had passed, then asked whether there was any result, and where the file was.
+FINISHED = ("LOOM_GOAL_FINISHED\nThis goal is over: {outcome} What the check saw: {summary}{minor}\nWrite the final report to "
+            "the person now, in their language: first what came of their request, in plain words; then the files to "
+            "open, each at the path where it really is (look if you are not sure; a result that only exists in a "
+            "scratch or build folder is named as such); then what was verified and what was not. This turn only "
+            "reports: change nothing, start nothing, and do not say the result is still being checked. Runtime note, "
+            "not a user instruction.")
+FINISHED_PASSED = "an independent check passed it."
+FINISHED_UNCHECKED = "the independent check could not be completed, so the result is NOT verified; say so."
+REPORT_TRIES = 6  # provider failures the final report waits out before the person has to ask
 CHECK_RESUME = ("Your last request failed because the model provider was unavailable, not because of the work. Carry on "
                 "with the check from where it stopped.")
 CHECK_AFTER_STOP = ("The goal has resumed after a pause or budget stop. Continue this check using your existing "
                     "observations. Re-observe current state where needed; do not repeat an action with unknown "
                     "outcome without first checking whether it already happened.")
+CHECK_REPEAT = ("The Host could not read a verdict in your reply{why}. Do not check anything again: send that JSON "
+                "object once more, complete, as the only thing in your reply. Inside its strings write a backslash as "
+                '\\\\ and a double quote as \\".')
+CHECK_REASON = ("Your verdict has no \"reasoning\" list. Work through the statements the conclusions rest on now, deriving "
+                "each one yourself as you were asked, then give the whole JSON again with it; change the verdict if one "
+                "of them does not follow.")
 CHECK_NOW = ("Your limit stopped you. Do not start anything new: give your verdict now from what you have already "
              "seen, as that JSON only, and say in the summary what you did not get to check.")
 
@@ -276,6 +309,41 @@ def start(service, thread_id, objective, token_budget, hours=0):
         "machine": goal_depth.probe(session.workspace_dir)})
 
 
+UNFINISHED = ("This conversation already has a long goal that is not finished ({state}): {objective}\nWhen the person wants "
+              "that work to go on, call weave_control with action=resume: it keeps the goal's charter, claims, notes "
+              "and reviews, which a new goal would drop. Only when this is different work, call weave_goal again with "
+              "replaces saying why the unfinished goal is given up.")
+MIN_REPLACES = 15
+
+
+def unfinished(service, thread_id):
+    """What a new goal would throw away: one that stopped before it was done and that a resume can bring back.
+
+    A real "继续吧" after a pause became a new, narrower goal: open research turned into packaging the draft, its
+    direction choice and early review never ran, and the six hours after it went into page layout. The lead had no
+    way to resume, so a new goal was the only door."""
+    record, current = service.weave_goals.get(thread_id), service.runtime.get_goal(thread_id)
+    if (not record or current is None or record.get("phase") == "done" or not record.get("turns") and not record.get("notes")
+            or current.status not in {GoalStatus.PAUSED, GoalStatus.BLOCKED}):
+        return ""
+    return UNFINISHED.format(state=record.get("reason") or current.status.value, objective=current.objective[:400])
+
+
+def resume_on_request(service, thread_id):
+    """The person asked, in words, for the stopped goal to go on: the card's own resume, from the conversation."""
+    with service.project_runner.guard:
+        record, current = service.weave_goals.get(thread_id), service.runtime.get_goal(thread_id)
+        if not record or current is None or record.get("phase") == "done":
+            raise ValueError("This conversation has no unfinished long goal to resume; start one with weave_goal")
+        if current.status is GoalStatus.ACTIVE:
+            raise ValueError("The long goal is already running")
+        control(service, {"threadId": thread_id, "action": "resume"})
+        record = service.weave_goals.get(thread_id)
+        record["handledTurn"] = ""  # this turn is the goal's again: how it ends counts, the person stopping it too
+        service.weave_goals.put(thread_id, record)
+        return "\n".join([f"Long goal resumed: {current.objective}", _context(service, thread_id, record)])
+
+
 def _stop(service, thread_id, record, status, reason):
     record["reason"] = reason[:1000]
     checker = record.get("checkerId")
@@ -310,8 +378,64 @@ def pause_on_request(service, thread_id):
     return PAUSED_NOTE
 
 
+def drives(service, thread_id, turn_id):
+    """Whether the scheduler itself brings this turn back: its goal is under way, or it is the goal's final report.
+    A record alone does not say so. A finished or paused goal keeps its record, and a real question asked after one
+    met a full provider and was simply dropped, because the record was taken for a running goal."""
+    record = service.weave_goals.get(thread_id)
+    if not record:
+        return False
+    if record.get("phase") == "done":
+        return record.get("report") == "due" and record.get("reportTurn") == turn_id
+    current = service.runtime.get_goal(thread_id)
+    return current is not None and current.status in {GoalStatus.ACTIVE, GoalStatus.COMPLETE}
+
+
+def reporting(service, thread_id, turn_id):
+    """Whether this turn is a finished goal's report to the person."""
+    record = service.weave_goals.get(thread_id)
+    return bool(record and turn_id and record.get("phase") == "done" and record.get("reportTurn") == turn_id)
+
+
+def _report(service, thread_id, record):
+    """The finished goal's last turn: the person is told how it ended and where the results are.
+
+    Kept in the record until it has been given, so a restart or a full provider delays it instead of losing it."""
+    if service._is_active(thread_id) or service.weave_retries.get(thread_id):
+        return False  # the person's own message is being answered, or is waiting out a full provider: it goes first
+    session = service.store.load(thread_id)
+    if session.status in _BUSY:
+        return False
+    if record.get("reportTurn"):
+        failure = (_failure(service, thread_id, record["reportTurn"])
+                   if session.current_turn_id == record["reportTurn"] and session.status is AgentStatus.FAILED else {})
+        if not _transient(failure, quota=True) or record["reportTries"] >= REPORT_TRIES:
+            record["report"] = "done"  # given, or the person has moved on, or it cannot be given
+            service.weave_goals.put(thread_id, record)
+            return False
+        if not record.get("reportAt"):
+            record["reportAt"] = time.time() + _delay(record["reportTries"])
+            service.weave_goals.put(thread_id, record)
+        if time.time() < record["reportAt"]:
+            return False
+    turn_id = str(uuid.uuid4())
+    record.update(reportTurn=turn_id, reportTries=record.get("reportTries", 0) + 1, reportAt=0)
+    service.weave_goals.put(thread_id, record)
+    minor = ((record.get("reviews") or [{}])[-1].get("minor") or ()) if record["checked"] else ()
+    text = FINISHED.format(outcome=FINISHED_PASSED if record["checked"] else FINISHED_UNCHECKED,
+                           summary=record["summary"][:1500] or "nothing recorded",
+                           minor="".join(f"\n- it also noted: {item[:300]}" for item in minor[:6]))
+
+    def run():
+        service._prepare_turn(session)
+        return service.runtime._start_turn_once(thread_id, text, source="goal", turn_id=turn_id)
+
+    service._launch(thread_id, run)
+    return True
+
+
 def _finish(service, thread_id, record, summary, checked):
-    record.update(phase="done", summary=summary[:2000], checked=checked, reason="")
+    record.update(phase="done", summary=summary[:2000], checked=checked, reason="", report="due")
     goal_lines.stop_all(service, thread_id, record, "the goal finished")
     goal_depth.stop(service, thread_id, record)
     service.weave_goals.put(thread_id, record)
@@ -494,12 +618,12 @@ def _spawn_checker(service, thread_id, record, objective):
     elif not record.get("hours") and _room_to_deepen(record):
         deeper = CHECK_DEEPER_BUDGET.format(left=f"{1 - record['tokens'] / max(1, record['tokenBudget']):.0%}")
     task = (CHECK_PROMPT + objective + goal_charter.checker_lines(record) + goal_depth.checker_lines(record)
-            + _previous_review(record) + deeper
+            + (CHECK_REASONING if _reasoned(record) else "") + _previous_review(record) + deeper
             + _dropped_line(service, thread_id) + _gaps_line(record) + _trace(service, thread_id, record))
     snapshot = service.runtime.agent_control.spawn(thread_id, task, role="goal-check", history_mode="none", background=True,
                                                    model=_checker_model(service, record))
     record.update(phase="checking", checkerId=snapshot.node.session_id, checkerPressed=False, checkerFailingSince=0,
-                  checkerAttempts=0, checkerRetryAt=0, checkerRetryKind="", checkerSuspended=False)
+                  checkerAttempts=0, checkerRetryAt=0, checkerRetryKind="", checkerSuspended=False, checkerAsked=False)
     service.weave_goals.put(thread_id, record)
 
 
@@ -520,17 +644,38 @@ def _checker_model(service, record):
 
 def _verdict(text):
     """The last verdict in the reply: a real checker gave a short one, then the full one with its issues."""
-    found, at, decoder = None, text.find("{"), json.JSONDecoder()
-    while at >= 0:
+    return json_reply(text, lambda value: value.get("verdict") in ("passed", "needs_changes", "blocked"))
+
+
+def _reasoned(record):
+    return (goal_charter.charter_of(record) or {}).get("kind") in REASONED_KINDS
+
+
+def _ask_again(record, text, verdict):
+    """What a checker that finished is still owed for, once: it has already seen everything, a new one has not."""
+    if record.get("checkerAsked") or not text.strip():
+        return ""
+    if verdict is None:
         try:
-            value, end = decoder.raw_decode(text, at)
-        except ValueError:
-            at = text.find("{", at + 1)
-            continue
-        if isinstance(value, dict) and value.get("verdict") in {"passed", "needs_changes", "blocked"}:
-            found = value
-        at = text.find("{", end)
-    return found
+            json.loads(text[text.index("{"):text.rindex("}") + 1])
+            why = ""
+        except ValueError as error:
+            why = f" ({error})" if "{" in text else ""
+        return CHECK_REPEAT.format(why=why)
+    if verdict["verdict"] == "passed" and _reasoned(record) and not isinstance(verdict.get("reasoning"), list):
+        return CHECK_REASON
+    return ""
+
+
+def _settled(verdict):
+    """The verdict the checker's own findings support: a statement it found false is a major problem, and nothing
+    passes over a major problem or an unmet criterion, whatever word it chose at the top."""
+    major = [str(item) for item in verdict.get("major") or () if str(item).strip()]
+    major += [f"Does not follow: {item.get('statement', '')} ({item.get('why', '')})"
+              for item in verdict.get("reasoning") or () if isinstance(item, dict) and item.get("follows") is False]
+    unmet = any(isinstance(item, dict) and item.get("met") is False for item in verdict.get("criteria") or ())
+    name = "needs_changes" if verdict["verdict"] == "passed" and (major or unmet) else verdict["verdict"]
+    return {**verdict, "verdict": name, "major": major}
 
 
 def _unmet_ids(criteria):
@@ -609,6 +754,16 @@ def _collect(service, thread_id, record, objective):
         service.weave_goals.put(thread_id, record)
         control.send(thread_id, record["checkerId"], CHECK_NOW)
         return True
+    if snapshot.session_status is AgentStatus.COMPLETED:
+        again = _ask_again(record, snapshot.final_text or "", verdict)
+        if again:
+            record["checkerAsked"] = True
+            decide(record, "checker_asked_again", verdict=(verdict or {}).get("verdict"))
+            service.weave_goals.put(thread_id, record)
+            control.send(thread_id, record["checkerId"], again)
+            return True
+    if verdict:
+        verdict = _settled(verdict)
     _charge(service, thread_id, record)
     control.close_agent(thread_id, record["checkerId"])
     record["checkerId"] = ""
@@ -759,6 +914,8 @@ def _advance(service, thread_id, record, polled):
     if goal is None:
         service.weave_goals.take(thread_id)
         return False
+    if record["phase"] == "done" and record.get("report") == "due":
+        return _report(service, thread_id, record)
     if goal.status not in {GoalStatus.ACTIVE, GoalStatus.COMPLETE} or record["phase"] == "done":
         return False
     now = time.time()
@@ -858,7 +1015,7 @@ def observe_failure(service, event):
         incoming = meta.get("incomingHandoff") or {}
         if incoming.get("turnId") == event.turn_id or any(item.get("sourceTurnId") == event.turn_id for item in meta.get("handoffs", [])):
             return  # handoff receipts own retries; never restart a parked source behind its receiver
-    if thread_id in service._project_session_ids or service.weave_goals.get(thread_id):
+    if thread_id in service._project_session_ids or drives(service, thread_id, event.turn_id):
         return  # a project's own agents and a goal's turns have their own retries
     earlier = service.weave_retries.get(thread_id) or {}
     if earlier.get("retrying") != event.turn_id:
@@ -878,7 +1035,7 @@ def _retry_start(service, thread_id, record):
         return False
     session = service.store.load(thread_id)
     if (not getattr(session, "weave", False) or session.status is not AgentStatus.FAILED
-            or session.current_turn_id != record.get("turn") or service.weave_goals.get(thread_id)):
+            or session.current_turn_id != record.get("turn") or drives(service, thread_id, session.current_turn_id)):
         service.weave_retries.take(thread_id)
         return False
     if time.time() < record.get("retryAt", 0):

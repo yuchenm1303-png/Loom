@@ -16,7 +16,7 @@ from app.app_server_local_ipc import runtime_home_from_store
 from .runner import ProjectRunner, review_target
 from .store import ProjectStore
 from .review import git, candidate, review_workspace, assess, snapshot, definition_hash, review_progress
-from . import delivery, escalation, goal, goal_charter, goal_depth, goal_lines, goal_scope, integration, workflow, parallel, checks, program, weave, delegation, metrics, shards, admission
+from . import delivery, escalation, goal, goal_charter, goal_common, goal_depth, goal_lines, goal_scope, integration, workflow, parallel, checks, program, weave, delegation, metrics, shards, admission
 from .janitor import review_folder
 from .budget import BudgetedModelExecutor, ProjectBudget, event_tokens
 from .store import encoded
@@ -47,11 +47,9 @@ def _result_text(role, text):
     """A sub-agent's last words for its card; a checker's verdict reads as the verdict, not as JSON."""
     text = str(text or "").strip()
     if role == "goal-check":
-        try:
-            verdict = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        verdict = goal_common.json_reply(text, lambda value: "verdict" in value)
+        if verdict:
             return f"{verdict.get('verdict', '')}: {verdict.get('summary', '')}".strip(": ")[:600]
-        except (ValueError, AttributeError):
-            pass
     return text[:600]
 
 
@@ -479,6 +477,7 @@ class ProjectServiceMixin(WorkspaceMixin):
             goal_scope.hold(self, session, step, calls) or goal_charter.hold(self, session, step, calls)
             or goal_depth.hold(self, session, step, calls) or goal_lines.hold(self, session, step, calls))
         self.runtime.goal_claim_note = lambda session_id: goal.CLAIMED if self.weave_goals.get(session_id) else None
+        self.runtime.turn_needs_no_list = lambda session: goal.reporting(self, session.session_id, session.current_turn_id)
         self.runtime.goal_pause = lambda session_id: goal.pause_on_request(self, session_id)
         self.runtime.goal_claim_check = lambda session_id: goal.claim_check(self, session_id)
         self.runtime.goal_owns_claim = lambda session_id: goal.owns_claim(self, session_id)

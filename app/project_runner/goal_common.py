@@ -1,6 +1,8 @@
 """What a long goal and its lines both need: what a run costs, how much time is left, how to wait out a provider."""
 from __future__ import annotations
 
+import json
+import re
 import time
 
 from app.agent_runtime.development_verification import read_only_command
@@ -36,6 +38,37 @@ def changes(step, call):
 def looks_up(tool):
     """A call that reads from outside this computer: the web, a remote service, an investigator that searches."""
     return tool is not None and tool.reads_only and tool.open_world
+
+
+_ESCAPE = re.compile(r'\\(u[0-9a-fA-F]{4}|["\\/nrt]|[bf](?![A-Za-z]))|\\')
+
+
+def readable_json(text):
+    """A model's JSON with the backslashes it forgot to double: \\citep, \\alpha, C:\\work.
+
+    Every escape JSON defines is left as it is, so valid JSON is unchanged; \\b and \\f before a letter are taken as
+    the start of a command (\\beta, \\frac): no reply means a backspace."""
+    return _ESCAPE.sub(lambda match: match[0] if match[1] else "\\\\", text or "")
+
+
+def json_reply(text, wanted):
+    """The last JSON object in a model's reply that ``wanted`` accepts, or None.
+
+    Every judgement a goal acts on (verdict, ranking, review requests) is read here. Each reader used to decode
+    strictly on its own: a real "passed" over a LaTeX paper quoted \\citep, was thrown away as no verdict at all, and
+    a second checker did the whole check again."""
+    text = readable_json(text)
+    found, at, decoder = None, text.find("{"), json.JSONDecoder(strict=False)
+    while at >= 0:
+        try:
+            value, end = decoder.raw_decode(text, at)
+        except ValueError:
+            at = text.find("{", at + 1)
+            continue
+        if isinstance(value, dict) and wanted(value):
+            found = value
+        at = text.find("{", end)
+    return found
 
 
 MAX_DECISIONS = 60

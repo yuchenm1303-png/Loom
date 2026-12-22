@@ -11,6 +11,7 @@ from __future__ import annotations
 from app.agent_runtime.durable_state import GoalStatus
 from app.agent_runtime.tools import ToolResult
 
+from . import goal
 from .goal_common import changes
 
 FAILURE_KIND = "goal_scope_required"
@@ -27,6 +28,10 @@ GREW = ("Not executed: this request was sized as one turn, but it has grown past
         "actions so far). If it needs more, call weave_goal now; what you did carries over and the goal gets it "
         "checked. If it really ends in this turn, call weave_one_turn again with why.")
 CHOSEN = "Sized as one turn. If it grows past that, call weave_goal; work done so far carries over."
+
+
+REPORT_ONLY = ("Not executed: the long goal is finished and this turn only reports it to the person. Look at files if you "
+               "need to, then write the report; further work waits for the person's next message.")
 
 
 def _scopes(service):
@@ -69,6 +74,10 @@ def hold(service, session, step, calls):
     waiting = tuple(call for call in calls if changes(step, call))
     if not waiting:
         return None
+    if goal.reporting(service, session.session_id, turn):
+        refusal = ToolResult(False, REPORT_ONLY, {"failure_kind": FAILURE_KIND, "execution_status": "not_executed",
+                                                  "retry_policy": "answer_only"})
+        return tuple((call, refusal) for call in waiting)
     with service.project_runner.guard:
         scope = _scopes(service).get(session.session_id)
         if not scope or scope.get("turn") != turn:

@@ -20,6 +20,9 @@ next batch of reads once, the way the task-list and lines gates do. Repeating th
 A free model (beam-free) held that way did investigate, twice: its own tokens fell 39%, but the investigators
 read 46 and 60 times and everything together cost three times as much, for an answer no better. An investigation
 buys a cleaner history, which pays only over many later steps, so the hold applies only during a long goal.
+
+Looking a phrase up in one named file is never held: its answer is a few lines, less than an investigator's report.
+A real lead held on two such searches sent two investigators for the lines instead: 1.15M tokens for two greps.
 """
 from __future__ import annotations
 
@@ -163,6 +166,11 @@ def _is_read(call):
     return bool(_READ_WORDS.search(line)) and not _WRITE_WORDS.search(line)
 
 
+def _is_lookup(call):
+    """A search inside one named file: the matching lines are all it brings into the history."""
+    return call.name == "search_workspace_text" and bool(re.search(r"\.\w{1,8}$", str(call.arguments.get("path") or "")))
+
+
 def _top_level(runtime, session):
     graph = getattr(runtime, "agent_graph", None)
     return graph is None or graph.get(session.session_id) is None  # sub-agents do their own reading
@@ -204,7 +212,7 @@ def hold(runtime, session, step, calls):
         return None
     if not _in_long_goal(runtime, session):
         return None
-    reads = tuple(call for call in calls if _is_read(call))
+    reads = tuple(call for call in calls if _is_read(call) and not _is_lookup(call))
     if not reads:
         return None
     with _counts_lock:

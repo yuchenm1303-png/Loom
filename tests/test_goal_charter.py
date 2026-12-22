@@ -153,7 +153,8 @@ def checker_texts(platform):
 
 
 def referee(verdict, **fields):
-    return answer(json.dumps({"verdict": verdict, "summary": "复现了主结果", **fields}, ensure_ascii=False))
+    reasoning = [{"statement": "主结果优于基线", "follows": True, "why": "重算一致"}]
+    return answer(json.dumps({"verdict": verdict, "summary": "复现了主结果", "reasoning": reasoning, **fields}, ensure_ascii=False))
 
 
 def test_the_referee_judges_each_criterion_and_its_requests_come_back_as_a_review(tmp_path):

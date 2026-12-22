@@ -267,3 +267,11 @@ def test_a_sub_agent_reading_is_not_held(setup, large):
     runtime.start_turn(child.node.session_id, "Question:\n再读")
     assert not held(runtime, child.node.session_id)
     assert ran(runtime, child.node.session_id) == investigate.HOLD_AFTER + 2
+
+
+def test_looking_a_phrase_up_in_one_file_is_never_held(setup, large):
+    # Held on two greps, a real lead sent two investigators for the same lines: 1.15M tokens.
+    search = calling("search_workspace_text", {"path": "app.py", "query": "settings"}, "call-s")
+    runtime, platform, source = setup([*reads(investigate.HOLD_AFTER), search, *reads(2, 100), answer("好")])
+    runtime.start_turn(source, "查一句")
+    assert [item.get("tool") for item in held(runtime, source)] == ["read_workspace_text"], "whole files still are"

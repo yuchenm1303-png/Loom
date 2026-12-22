@@ -13,6 +13,7 @@ from . import parallel
 from . import shards
 from .budget import ProjectBudget
 from .errors import ReplyFormatError
+from .goal_common import readable_json
 from . import checks
 from . import metrics
 from . import admission
@@ -124,7 +125,7 @@ def object_reply(text):
     # The reply is the first JSON object in the final text. The runtime may append a
     # verification note after it ("Runtime verification: ..."), and models wrap JSON
     # in fences or a lead-in; a strict parse stopped a real five-task project on that.
-    text = str(text)
+    text = readable_json(str(text))
     start = text.find("{")
     try:
         if start < 0:

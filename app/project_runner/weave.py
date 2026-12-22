@@ -70,8 +70,9 @@ GUIDE = (
     "it left a correct result is a reason to go further, not to stop. Mark blocked only when you cannot go on "
     "without the person. When the person asks to pause or stop a running goal, call mark_thread_goal with "
     "status=paused in that turn; ending your reply does not pause anything, so never say it is paused unless "
-    "that call succeeded. When the person gives new work or a new direction and no long goal is running (the last "
-    "one was claimed, ran out of budget or was paused), start a new one for it with weave_goal, even without a time: "
+    "that call succeeded. When the person says to go on ('继续') and the last goal was paused or blocked, resume it with "
+    "weave_control; do not start a narrower one in its place. When they give new work or a new direction and no long "
+    "goal is running, start a new one for it with weave_goal, even without a time: "
     "work done under a goal that has ended has nothing to keep it going and nothing to check it.\n"
     "Task list: a turn that uses any tool shows the person a task list; a reply that needs no tool needs no list. "
     "Put update_plan first in the same response as your first tool calls, whatever update_plan's own text says about "
@@ -291,6 +292,9 @@ def context_messages(service, session, step):
                 f"Objective: {((owned or {}).get('objective') or run['objective'])[:300]}")
     elif proposal is not None:
         line = f"A proposal is waiting for the person to start it in the hub: {proposal['objective'][:300]}"
+    elif long_goal is not None and long_goal["status"] in {"paused", "blocked"}:
+        line = (f"A long goal here is {long_goal['status']}, not finished: {long_goal['objective']}\nWhen the person says to "
+                "go on with it, call weave_control with action=resume before anything else.")
     else:
         line = "No project is running in this conversation."
     return (AIMessage(role=MessageRole.USER, name=CONTEXT_NAME, content=f"{GUIDE}\n{line}"),)
@@ -353,6 +357,11 @@ def tools(service):
         if run is not None:
             raise ValueError("A project is running in this conversation; steer it with weave_steer")
         # Sizing the request and writing its charter were two refused steps in a row on every new goal; one call does both.
+        if goal.reporting(service, context.session_id, context.turn_id):
+            raise ValueError(goal_scope.REPORT_ONLY)
+        stopped = goal.unfinished(service, context.session_id)
+        if stopped and len(str(arguments.get("replaces") or "").strip()) < goal.MIN_REPLACES:
+            raise ValueError(stopped)
         chartered = {key: arguments[key] for key in CHARTER_KEYS if key in arguments}
         if chartered:
             goal_charter.set_charter({}, chartered, language=_language(service, context))  # what is wrong is said before anything starts
@@ -461,8 +470,10 @@ def tools(service):
         if action not in ("pause", "resume"):
             raise ValueError("action must be pause or resume")
         _, run = current_project(service, context.session_id)
+        if run is None and action == "resume":
+            return ToolResult(ok=True, content=goal.resume_on_request(service, context.session_id), data={})
         if run is None:
-            raise ValueError("No project is running in this conversation")
+            raise ValueError("No project is running in this conversation; a long goal is paused with mark_thread_goal")
         updated = service.project_control({"operationId": str(uuid.uuid4()), "runId": run["id"],
                                            "expectedRevision": run["revision"]}, action)
         return ToolResult(ok=True, content=f"Project {action}d.", data={"control": updated.get("control"),
@@ -635,6 +646,8 @@ def tools(service):
                 "hours": {"type": "number", "description": "How long the person gave you, from their words "
                           "('一整晚' or 'overnight' is about 8, 'this afternoon' about 4); omit when they gave no time. "
                           "The work is sized to it and is not finished early only because it is correct."},
+                "replaces": {"type": "string", "description": "Only when an unfinished goal here is given up for "
+                             "different work: why. To go on with it, use weave_control resume instead."},
                 **charter_properties,
             }, "required": ["objective"], "additionalProperties": False},
             handler=start_goal, effect=ToolEffect.READ_ONLY),
@@ -647,7 +660,9 @@ def tools(service):
             handler=steer, effect=ToolEffect.READ_ONLY),
         AgentTool(
             name="weave_control",
-            description="Pause the running project, or resume a paused one, when the person asks.",
+            description=("Pause the running project, or resume a paused one, when the person asks. With no project "
+                         "here, resume brings back this conversation's paused or blocked long goal, with its charter, "
+                         "claims and notes: use it when the person says to go on."),
             input_schema={"type": "object", "properties": {"action": {"type": "string", "enum": ["pause", "resume"]}},
                           "required": ["action"], "additionalProperties": False},
             handler=control, effect=ToolEffect.READ_ONLY),
