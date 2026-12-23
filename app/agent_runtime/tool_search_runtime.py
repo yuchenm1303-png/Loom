@@ -10,10 +10,11 @@ from typing import Any
 from .context_budget import estimate_tokens
 from .context_limits import resolve_context_limits
 from .contracts import AgentSession, AgentStatus, ToolEffect
+from .local_inference import CORE_TOOLS, local_inference
 from .mcp_configured_runtime import ConfiguredMCPRuntime
 from .step import StepContext
-from .tool_schema_budget import plan_tool_schema_pressure, schema_token_budget
-from .tools import AgentTool, ToolContext, ToolExposure, ToolRegistry, ToolResult, _capability_allows
+from .tool_schema_budget import estimate_tool_schema_tokens, plan_tool_schema_pressure, schema_token_budget
+from .tools import AgentTool, ToolContext, ToolExposure, ToolRegistry, ToolResult, ToolRouter, _capability_allows
 
 
 _QUERY_TOKEN_RE = re.compile(r"[^\W_]+", flags=re.UNICODE)
@@ -55,7 +56,7 @@ def _tool_match_score(tool: AgentTool, query: str) -> int:
 
 
 class ToolSearchRuntime(ConfiguredMCPRuntime):
-    """Discover explicitly deferred tools while keeping direct tools stable."""
+    """Discover deferred tools and expose a working set for local inference."""
 
     def __init__(
         self,
@@ -233,7 +234,6 @@ class ToolSearchRuntime(ConfiguredMCPRuntime):
         environment; it never refreshes an MCP binding from a live registry.
         """
         from .tool_selection import tool_is_selected
-        from .tools import ToolRouter
         available = {tool.name: tool for tool in step.tool_router.all()}
         candidates = {tool.name: tool for tool in self.tools.all()
                       if not str(tool.binding_key or "").startswith("mcp-binding:")}
@@ -278,6 +278,37 @@ class ToolSearchRuntime(ConfiguredMCPRuntime):
             value = self._turn_schema_plan.get(key)
             return dict(value) if value is not None else None
 
+    def _discovery_router(
+        self, session: AgentSession, base: ToolRouter, activations: tuple[str, ...],
+    ) -> tuple[ToolRouter, tuple[str, ...]]:
+        """Defer only searchable tools, preserving step-only bindings and user selections."""
+        if (session.tool_selection is not None or session.weave
+                or base.get("tool_search") is None or not local_inference(session)):
+            return base, ()
+
+        keep = CORE_TOOLS.union(activations)
+        omitted = []
+        visible = []
+        for tool in base.all():
+            registered = self.tools.get(tool.name)
+            if (
+                tool.name not in keep
+                and tool.exposure is ToolExposure.DIRECT
+                and not tool.name.startswith("weave_")
+                and registered is not None
+                and registered.exposure in (ToolExposure.DIRECT, ToolExposure.DEFERRED)
+            ):
+                omitted.append(tool.name)
+                continue
+            if tool.name == "tool_search":
+                tool = replace(tool, description=(
+                    "Search by English capability or exact name to activate specialist tools "
+                    "next step this turn (browser, skills, memory, agents, code_mode). "
+                    "Use listed tools directly. Stop searching once evidence suffices."
+                ))
+            visible.append(tool)
+        return ToolRouter(tuple(visible)), tuple(omitted)
+
     def _build_step_context(
         self,
         session: AgentSession,
@@ -320,22 +351,26 @@ class ToolSearchRuntime(ConfiguredMCPRuntime):
         base_router = ToolRegistry(tuple(scoped_tools.values())).router(
             activated_names=activations,
         )
+        router, omitted = self._discovery_router(session, base_router, activations)
         frozen_limits = step.request_state.context_limits
         limits = (
             frozen_limits
             if step.request_state.captured and frozen_limits is not None
             else resolve_context_limits(self, session)
         )
-        # Schema projection preserves the Step's capability surface. The unified
-        # request budget handles history pressure with the entire schema included.
+        # Keep annotations stable across history growth on a local slot.
+        budget = 2400 if omitted else schema_token_budget(
+            min(limits.input_budget_tokens, limits.working_input_budget_tokens or limits.input_budget_tokens),
+            conversation_tokens=self._conversation_pressure(session),
+        )
         plan = plan_tool_schema_pressure(
-            base_router,
-            max_schema_tokens=schema_token_budget(
-                min(limits.input_budget_tokens, limits.working_input_budget_tokens or limits.input_budget_tokens),
-                conversation_tokens=self._conversation_pressure(session),
-            ),
+            router,
+            max_schema_tokens=budget,
             pinned_names=activations,
         )
+        if omitted:
+            plan = replace(plan, mode="local-" + plan.mode, omitted_names=omitted,
+                           original_schema_tokens=estimate_tool_schema_tokens(base_router.all()))
         with self._tool_search_guard:
             self._turn_schema_plan[(session.session_id, session.current_turn_id, step.step_id)] = (
                 plan.as_safe_dict()

@@ -730,6 +730,10 @@ def _patch_service(module: ModuleType) -> None:
         ).start()
 
     def generate_auto_title(self: Any, thread_id: str, user_prompt: str = "", force: bool = False) -> None:
+        from app.agent_runtime import AgentStatus
+        from app.agent_runtime.local_inference import local_inference
+
+        deferred = False
         source_prompt = ""
 
         def finish(error: str) -> None:
@@ -747,6 +751,13 @@ def _patch_service(module: ModuleType) -> None:
             try:
                 session = self.store.load(thread_id)
             except (FileNotFoundError, OSError, ValueError, json.JSONDecodeError):
+                return
+            # Reads and list refreshes can also start this worker. Check here,
+            # before claiming an attempt or competing for a single GPU slot.
+            if local_inference(session) and session.status in (
+                AgentStatus.RUNNING, AgentStatus.WAITING_APPROVAL,
+            ):
+                deferred = True
                 return
             source_prompt = (
                 _stored_title_prompt(self.thread_library, thread_id)
@@ -815,6 +826,14 @@ def _patch_service(module: ModuleType) -> None:
                 pending.discard(thread_id)
             if retry_forced:
                 self._schedule_auto_title(thread_id, force=True)
+            elif deferred:
+                # TURN_COMPLETED normally schedules the title. If the event
+                # raced with this worker, it saw the old in-flight marker.
+                try:
+                    if self.store.load(thread_id).status is AgentStatus.COMPLETED:
+                        self._schedule_auto_title(thread_id)
+                except (FileNotFoundError, OSError, ValueError):
+                    pass
             # Short-lived retry timers give first-turn transient failures a real
             # second chance even if the user does not send another message.
             # Long cooldowns (e.g. balance errors) resume on read/list/turn

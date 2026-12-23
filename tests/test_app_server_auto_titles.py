@@ -241,3 +241,37 @@ def test_existing_auto_title_is_not_revalidated_or_regenerated(tmp_path: Path) -
         assert not any(r.tool_choice is ToolChoice.NONE for r in platform.requests)
     finally:
         runtime.close()
+
+
+def test_local_title_waits_for_foreground_even_on_refresh(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOOM_LOCAL_MODEL_MODE", "auto")
+    service, runtime, platform, workspace = _service(tmp_path, "Local title")
+    started, release = threading.Event(), threading.Event()
+    execute = platform.execute_chat
+
+    def block_answer(profile_id, request):
+        if request.tool_choice is not ToolChoice.NONE:
+            started.set()
+            assert release.wait(5)
+        return execute(profile_id, request)
+
+    platform.execute_chat = block_answer
+    try:
+        thread_id = service.thread_start({"workspace": str(workspace)})["thread"]["id"]
+        session = runtime.store.load(thread_id)
+        session.model_provider = "openai-compatible"
+        session.model_base_url = "http://localhost:18981/v1"
+        session.model = "qwen-local"
+        runtime.store.save(session)
+        service.turn_start({"threadId": thread_id, "input": "Review the project"})
+        assert started.wait(3)
+        service.thread_read({"threadId": thread_id})
+        _wait(lambda: thread_id not in service._auto_title_inflight)
+        assert not platform.requests
+        assert not service.thread_library.read(thread_id).get("autoTitleAttempts")
+        release.set()
+        _wait(lambda: service.thread_library.read(thread_id).get("titleSource") == "auto")
+        assert [r.tool_choice is ToolChoice.NONE for r in platform.requests] == [False, True]
+    finally:
+        release.set()
+        runtime.close()

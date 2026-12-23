@@ -259,3 +259,100 @@ def test_tool_search_runtime_defers_mcp_direct_tools_by_default(tmp_path: Path):
         assert runtime.tools.router().get("tool_search") is not None
     finally:
         runtime.close()
+
+
+@pytest.mark.parametrize("url,model,mode,expected", [
+    ("http://127.0.0.1:18981/v1", "qwen-local", "auto", True),
+    ("http://[::1]:8080", "qwen-local", "auto", True),
+    ("http://localhost:8080", "qwen-local", "off", False),
+    ("http://localhost:8080", "proxy", "auto", False),
+    ("http://localhost:8080", "other", "on", True),
+    ("https://localhost.example.com", "qwen-local", "on", False),
+    ("http://[invalid", "qwen-local", "auto", False),
+])
+def test_local_endpoint_policy(monkeypatch, url, model, mode, expected):
+    from types import SimpleNamespace
+    from app.agent_runtime.local_inference import local_inference
+
+    monkeypatch.setenv("LOOM_LOCAL_MODEL_MODE", mode)
+    session = SimpleNamespace(model_base_url=url, model=model, model_provider="openai-compatible")
+    assert local_inference(session) is expected
+    session.model_provider = "other"
+    assert not local_inference(session)
+
+
+def test_local_discovery_activates_direct_tool_for_one_turn(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOOM_LOCAL_MODEL_MODE", "auto")
+    calls = []
+    target = _tool("specialist", "Specialist", exposure=ToolExposure.DIRECT, calls=calls)
+    platform = RecordingPlatform([
+        ModelResponse(tool_calls=(ToolCall(call_id="s", name="tool_search", arguments={"query": "specialist"}),)),
+        ModelResponse(tool_calls=(ToolCall(call_id="t", name="specialist", arguments={"value": "called"}),)),
+        ModelResponse(text="done"), ModelResponse(text="done"),
+        ModelResponse(text="done"), ModelResponse(text="done"),
+    ])
+    runtime = ToolSearchRuntime(
+        platform=platform, store=FileAgentSessionStore(tmp_path / "state"),
+        tools=ToolRegistry((target,)), mcp_servers=(),
+        auto_configure_browser=False, auto_configure_web_search=False,
+    )
+    try:
+        session = runtime.create_session(AGENT_FAST_ROLE.role_id, workspace_dir=tmp_path,
+                                         permission_mode=PermissionMode.FULL_ACCESS)
+        session.model_provider = "openai-compatible"
+        session.model_base_url = "http://127.0.0.1:18981/v1"
+        session.model = "qwen-local"
+        runtime.store.save(session)
+        for prompt in ("Find specialist", "New turn"):
+            assert runtime.start_turn(session.session_id, prompt).status is AgentStatus.COMPLETED
+        assert calls == ["called"]
+        initial, activated, after, reset = platform.requests
+        assert "tool_search" in _tool_names(initial)
+        assert "specialist" not in _tool_names(initial)
+        assert "specialist" in _tool_names(activated)
+        assert activated.tools == after.tools
+        assert reset.tools == initial.tools
+        for selection in (["specialist"], []):
+            session = runtime.store.load(session.session_id)
+            session.tool_selection = selection
+            runtime.store.save(session)
+            assert runtime.start_turn(session.session_id, "Manual").status is AgentStatus.COMPLETED
+            assert _tool_names(platform.requests[-1]) == set(selection)
+    finally:
+        runtime.close()
+
+
+def test_local_default_tools_reduce_input_and_preserve_prefix(tmp_path, monkeypatch):
+    from app.agent_runtime.context_budget import estimate_tokens
+    from app.agent_runtime.streaming_runtime import StreamingAgentRuntime
+    from app.agent_runtime.workspace_tools import loom_default_tools
+
+    platform = RecordingPlatform([
+        ModelResponse(text="baseline"),
+        ModelResponse(tool_calls=(ToolCall(call_id="files", name="list_workspace_files", arguments={}),)),
+        ModelResponse(text="done"),
+    ])
+    runtime = StreamingAgentRuntime(
+        platform=platform, store=FileAgentSessionStore(tmp_path / "state"),
+        tools=loom_default_tools(), mcp_servers=(),
+        auto_configure_browser=False, auto_configure_web_search=False,
+    )
+    try:
+        for mode in ("off", "auto"):
+            monkeypatch.setenv("LOOM_LOCAL_MODEL_MODE", mode)
+            session = runtime.create_session(
+                AGENT_FAST_ROLE.role_id, workspace_dir=tmp_path, permission_mode=PermissionMode.FULL_ACCESS,
+            )
+            session.model_provider = "openai-compatible"
+            session.model_base_url = "http://127.0.0.1:18981/v1"
+            session.model = "qwen-local"
+            runtime.store.save(session)
+            assert runtime.start_turn(session.session_id, "List files").status is AgentStatus.COMPLETED
+
+        baseline, initial, followup = platform.requests
+        assert {"apply_patch", "exec", "exec_wait", "tool_search"} <= _tool_names(initial)
+        assert estimate_tokens((), initial.tools) < estimate_tokens((), baseline.tools) * 0.6
+        assert initial.tools == followup.tools
+        assert initial.messages == followup.messages[:len(initial.messages)]
+    finally:
+        runtime.close()
