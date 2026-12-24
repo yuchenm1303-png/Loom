@@ -4,6 +4,14 @@ from dataclasses import dataclass
 from urllib.parse import quote, unquote
 
 
+DEVICE_MODEL = "qwen3.5-9b-local"
+DEVICE_SELECTION = "managed:" + DEVICE_MODEL
+
+
+def is_device_model(group: str, model: str) -> bool:
+    return group == "managed-relay" and model.strip().casefold() == DEVICE_MODEL
+
+
 @dataclass(frozen=True)
 class CatalogModel:
     id: str

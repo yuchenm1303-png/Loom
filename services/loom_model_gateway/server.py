@@ -11,9 +11,10 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from services.loom_model_policy.catalog import selection_for_model, is_opencode_console_free
+from services.loom_model_policy.catalog import is_device_model, selection_for_model, is_opencode_console_free
+from .device import DeviceBroker, DeviceError
 from .routes import PROVIDERS, request_route, server_upstreams
-from .usage import UsageService
+from .usage import UsageService, snapshot
 
 
 ANT_LING_MODELS = (
@@ -54,10 +55,13 @@ class GatewayConfig:
 class LoomModelGateway:
     def __init__(self, config: GatewayConfig) -> None:
         self.config = config
+        self.device = DeviceBroker(os.environ.get("LOOM_QWEN_DEVICE_SHA256", ""))
         self.usage_service = UsageService()
 
     def usage(self, authorization: str, group_id: str, model: str, force=False):
         self.authorize_model(authorization, model, group_id)
+        if is_device_model(group_id, model):
+            return snapshot(group_id, "unsupported", code="LOCAL_DEVICE", scope="device")
         base, key = self._upstream(group_id)
         result = self.usage_service.query(group_id, base, key, model, force)
         # These are the upstream account/key's shared limits, not an allocation
@@ -179,6 +183,10 @@ class LoomModelGateway:
                 "they are not currently callable from Loom. "
                 "Use OpenCode itself or a separately billed Console model.",
             )
+        if is_device_model(group_id, normalized):
+            if not self.config.model_policy_base_url:
+                raise GatewayError(403, "MODEL_POLICY_REQUIRED", "Device access requires model policy.")
+            return
         if not self._upstream(group_id)[1]:
             raise GatewayError(HTTPStatus.SERVICE_UNAVAILABLE, "UPSTREAM_NOT_CONFIGURED", "Selected upstream is not configured on the Loom gateway.")
 
@@ -192,6 +200,11 @@ class LoomModelGateway:
         self.authorize_model(authorization, str(payload.get("model") or ""), group_id)
         if endpoint not in {"chat/completions", "responses", "messages"} or (endpoint != "chat/completions" and group_id != "opencode-go"):
             raise GatewayError(HTTPStatus.NOT_FOUND, "NOT_FOUND", "Endpoint not found.")
+        if is_device_model(group_id, str(payload["model"])):
+            try:
+                return self.device.submit(payload)
+            except DeviceError as exc:
+                raise GatewayError(exc.status, exc.code, str(exc)) from exc
         base_url, api_key = self._upstream(group_id)
         headers = {
             "Content-Type": "application/json",
@@ -262,9 +275,29 @@ class GatewayRequestHandler(BaseHTTPRequestHandler):
         except GatewayError as exc:
             self._write_json(exc.status, {"error": {"code": exc.code, "message": exc.message}})
 
+    def _device_post(self, path: str):
+        try:
+            self.application.device.authenticate(self._authorization())
+            size = int(self.headers.get("Content-Length") or "0")
+            if size < 0 or size > self._MAX_BODY_BYTES or self.headers.get("Transfer-Encoding"):
+                raise ValueError
+            data = json.loads(self.rfile.read(size)) if size else {}
+            if path == "/v1/device/next":
+                result = self.application.device.pull()
+            else:
+                result = self.application.device.deliver(data)
+            self._write_json(200, result)
+        except DeviceError as exc:
+            self._write_json(exc.status, {"error": {"code": exc.code}})
+        except (TypeError, ValueError, KeyError):
+            self._write_json(400, {"error": {"code": "INVALID_DEVICE_REQUEST"}})
+
     def do_POST(self) -> None:
         path = self.path.split("?", 1)[0].rstrip("/") or "/"
         try:
+            if path in ("/v1/device/next", "/v1/device/result"):
+                self._device_post(path)
+                return
             try:
                 group_id, endpoint = request_route(path)
             except ValueError:

@@ -1,6 +1,6 @@
 """Account-owned built-ins share one credential-free desktop launch contract."""
 import os
-from services.loom_model_policy.catalog import group_for_selection
+from services.loom_model_policy.catalog import DEVICE_SELECTION, group_for_selection
 from services.loom_model_gateway.routes import PROVIDERS, gateway_base_url
 
 
@@ -8,6 +8,11 @@ def account_builtin_profile(profile: dict, environ=None) -> dict:
     group = group_for_selection(str(profile.get("selection") or ""))
     if group is None or profile.get("kind") == "saved":
         return profile
+    if profile.get("selection") == DEVICE_SELECTION:
+        return {**profile, "baseUrl": gateway_base_url(group, os.environ if environ is None else environ),
+                "adapter": "openai-compatible", "authMode": "loom-account", "configured": True,
+                "managed": True, "vision": False, "contextLimits": {"contextWindowTokens": 65536},
+                "name": "Qwen3.5-9B · Local GPU"}
     return {**profile, "baseUrl": gateway_base_url(group, os.environ if environ is None else environ),
         "adapter": "opencode-go" if group == "opencode-go" else "openai-compatible",
         "authMode": "loom-account", "configured": True, "managed": True,

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
-from .catalog import GROUPS, GROUP_BY_ID, MODEL_BY_ID, MODELS, group_for_selection, model_for_selection, selection_for_model, is_opencode_console_free
+from .catalog import DEVICE_MODEL, DEVICE_SELECTION, is_device_model, GROUPS, GROUP_BY_ID, MODEL_BY_ID, MODELS, group_for_selection, model_for_selection, selection_for_model, is_opencode_console_free
 
 DEFAULT_MODEL_IDS = tuple(item.id for item in MODELS)
 CATALOG_RETIRE_GRACE_SECONDS = 300
@@ -271,6 +271,20 @@ class PolicyStore:
             )
         return result
 
+    def register_device_model(self) -> None:
+        """Explicit operator action. Preserve administrator decisions on re-registration."""
+        now = _now()
+        with self._guard, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("INSERT OR IGNORE INTO global_model_rules VALUES (?, 0, ?, NULL)", (DEVICE_SELECTION, now))
+            db.execute(
+                """INSERT OR REPLACE INTO provider_catalog VALUES
+                (?, 'managed-relay', ?, 'Qwen3.5-9B · Local GPU', 1, 'device', ?)""",
+                (DEVICE_SELECTION, DEVICE_MODEL, now),
+            )
+            db.execute("DELETE FROM provider_catalog_omissions WHERE model_id=?", (DEVICE_SELECTION,))
+            db.execute("COMMIT")
+
     def register_catalog(self, model_ids: Iterable[str]) -> None:
         """Trusted migration helper, never exposed to desktop requests."""
         normalized = list(dict.fromkeys(_normalize_model_id(item) for item in model_ids))
@@ -310,6 +324,10 @@ class PolicyStore:
         if any(group_for_selection(item["model_id"]) != group_id
             or selection_for_model(group_id, item["model"]) != item["model_id"] for item in models):
             raise ValueError("model does not belong to provider")
+        # The device shares the relay protocol, not the external provider's inventory.
+        models = [item for item in models if not is_device_model(group_id, item["model"])]
+        if not models:
+            raise ValueError("no provider models after excluding reserved device names")
         now = _now()
         with self._guard, self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -317,6 +335,8 @@ class PolicyStore:
             previous = db.execute("SELECT model_id FROM provider_catalog WHERE group_id=?", (group_id,)).fetchall()
             for row in previous:
                 model_id = row["model_id"]
+                if model_id == DEVICE_SELECTION:
+                    continue
                 if model_id in incoming:
                     db.execute("DELETE FROM provider_catalog_omissions WHERE model_id=?", (model_id,))
                     continue

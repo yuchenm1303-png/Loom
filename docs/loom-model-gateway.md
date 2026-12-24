@@ -36,3 +36,37 @@ Admins can change a user's model access from `admin.smirel.com`. The gateway che
 ## Deployment secrets
 
 The gateway reads Ant Ling's upstream secret from `LOOM_ANT_LING_API_KEY`. A populated `.env.models` must never be committed. The desktop must never receive this value.
+
+## Qwen device in the managed relay group
+
+The optional selection `managed:qwen3.5-9b-local` uses the existing Loom model
+policy and the managed relay picker. The gateway routes only that model to a
+single outbound HTTPS worker. It never sends device prompts to Muxway. The
+computer owner controls the inference process and can see input. Tell users
+which computer will process their data before granting access.
+
+1. Generate a random 32-byte key on the Windows device. Save the lowercase
+   64-character hex string without a newline in the current user's private
+   `%LOCALAPPDATA%\Loom\QwenDevice\device.key`. Restrict the directory to the
+   device user. Set `LOOM_QWEN_DEVICE_SHA256` on the gateway to the SHA-256
+   hex digest of that ASCII string. Never put the key in the repository.
+2. Deploy the gateway and policy together. In the policy container, call
+   `PolicyStore(Path("/data/model-policy.db")).register_device_model()` once
+   using the installed policy module. A fresh entry is disabled globally.
+   Re-registering preserves the administrator's rules. External catalog
+   refreshes cannot replace the device entry.
+3. Run `node scripts/loom-qwen-device.cjs --check` with Node 24 and a local
+   OpenAI-compatible text model named `qwen-local` on 127.0.0.1 port 18981.
+   Run without the flag to start the visible worker. Closing it stops sharing.
+   Only the device API uses the device key. The local model receives no
+   account headers. Polling does not call the local inference server.
+4. Review account and group denials before enabling the model globally under
+   Muxway Relay. As for other built-ins, a global denial wins over individual
+   grants, and an enabled global rule allows accounts without overrides.
+   Disable the rule to stop new requests. Rotate the digest and device key
+   together to revoke a connector.
+
+The broker is in memory and requires one gateway process. It handles one
+device generation at a time, returns 429 when occupied and 503 when offline.
+The worker accepts text, supports streaming and limits output to 8192 tokens.
+No jobs are persisted or replayed on restart. Keep the PC awake and online.
