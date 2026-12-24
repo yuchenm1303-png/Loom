@@ -138,9 +138,9 @@ html[data-loom-surface="mobile"] :is(.m-row, .m-choice, .m-wait-card, .m-button,
 html[data-loom-surface="mobile"] .m-round::after { inset: 3px; }
 html[data-loom-surface="mobile"] :is(.m-row, .m-choice, .m-wait-card, .m-button, .m-icon-button, .m-tool, .m-round-tool, .m-disclosure-head, .m-inline-button, .m-attachment-action, .m-sheet-close, .m-new button, .m-round)[data-pressed]::after { opacity: 1; transition: none; }
 /* The chip's button is 44 tall for the thumb; its press belongs to the 30px words. */
-.m-chip > span { transition: background-color var(--loom-dur-base) var(--loom-ease-out); }
+.m-chip > span, .m-place > span { transition: background-color var(--loom-dur-base) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-segments.is-capsule button { background-image: none !important; }
-html[data-loom-surface="mobile"] .m-chip[data-pressed] > span { background-color: var(--m-press-wash); transition: none; }
+html[data-loom-surface="mobile"] .m-chip[data-pressed] > span, html[data-loom-surface="mobile"] .m-place[data-pressed] > span { background-color: var(--m-press-wash); transition: none; }
 /* Controls that came from the desktop's components take the same marking through press.css's wash. */
 html[data-loom-surface="mobile"] .m-stage :is(button, summary, [role="button"], [role="radio"])[data-pressed]:not(:disabled, [data-press="none"]) { background-image: linear-gradient(var(--loom-press-wash), var(--loom-press-wash)); }
 

@@ -46,9 +46,15 @@ threads.forEach((thread) => { thread.projectId = "p1"; });
 if (params.has("proposal")) { threads[2].status = "completed"; threads[2].currentTurnId = null; }
 if (params.has("readability")) { threads[0].weave = true; threads[0].status = "completed"; threads[0].active = false; }
 if (params.has("decision")) { Object.assign(threads[0], { status: "completed", active: false, currentTurnId: null, weave: params.get("decision") === "build" }); }
+if (params.has("ended")) {  // conversations that did not end well, for the lists (?ended=1)
+  threads.push({ ...threads[3], id: "thread-failed", title: "整理发布说明", status: "failed", currentTurnId: null, active: false },
+    { ...threads[3], id: "thread-stopped", title: "清理旧分支", status: "cancelled", currentTurnId: null, active: false });
+}
 threads.push({ ...threads[0], id: "agent-1", title: "执行 Agent", parentThreadId: "thread-build", status: "waiting_approval" });
 const workspace = { path: "D:/work/Loom", status: "ready" as const, git: true, branch: "main", head: "123abcd", changeCount: 0, changes: [] };
 const projects: ProjectRecord[] = [{ id: "p1", name: "Loom", root: workspace.path, instructions: "", threadCount: 4 }];
+// Enough projects to scroll the list (?projects=many)
+if (params.get("projects") === "many") for (let index = 2; index < 16; index += 1) projects.push({ id: `p${index}`, name: `项目 ${index}`, root: `D:/work/project-${index}`, instructions: "", threadCount: 0 });
 const buildOverview: ProjectOverview = {
   run: params.has("proposal") ? null : { id: "run-1", revision: 1, sourceThreadId: "thread-build", objective: "重做账号页并独立验收", repository: "D:/work/Loom", state: "running", control: "active", phase: "implementing", workflowControl: "active", workflowStatus: "running", completionPolicy: "local_integrate", tokensUsed: 15000, tokenBudget: 1000000, episodesUsed: 3, maxEpisodes: 400, maxWorkers: 2, permissionMode: "workspace", plan: [{ id: "task-1", instructions: "实现账号页布局", acceptance: ["窄屏无横向溢出", "测试通过"], state: "pending" }], knowledge: { acceptedChecks: 2, notes: ["保持现有登录流程"], recoveries: {} } },
   program: params.has("proposal") ? null : { id: "program-1", objective: "重做账号页并独立验收", state: "running", tokenBudget: 1000000, maxEpisodes: 400, maxWorkers: 2, permissionMode: "workspace", milestones: [], references: [] },

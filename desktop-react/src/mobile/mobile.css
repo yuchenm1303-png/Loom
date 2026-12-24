@@ -121,6 +121,7 @@ html[data-loom-surface="mobile"] button.m-row:disabled { opacity: 1; }
 .m-dot.is-wait { color: var(--m-wait); }
 .m-dot.is-wait { background: var(--m-wait); }
 .m-dot.is-on { background: var(--m-on); }
+.m-dot.is-bad { background: var(--m-bad); }
 html[data-loom-surface="mobile"] .m-wait-card {
   width: 100%; box-sizing: border-box; min-height: 68px; padding: 12px 14px; display: flex; align-items: center; gap: 12px;
   border: 1px solid var(--m-wait-line); border-radius: var(--m-radius); background: var(--m-wait-soft); text-align: left;
@@ -318,6 +319,11 @@ html[data-loom-surface="mobile"] .m-stage .user-message-file-copy > span { font-
 html[data-loom-surface="mobile"] .m-stage .user-message-file-copy > [role="alert"] { color: var(--m-wait-ink); }
 html[data-loom-surface="mobile"] .user-message-image-lightbox-actions button { min-width: 44px; min-height: 44px; }
 html[data-loom-surface="mobile"] .m-alert { white-space: pre-line; overflow-wrap: anywhere; }
+/* Where a new conversation will run, named right above what is written, so it is never started in the wrong project. */
+html[data-loom-surface="mobile"] .m-place { align-self: flex-start; max-width: 100%; min-height: 44px; margin: -6px 0 -4px 4px; display: flex; align-items: center; }
+.m-place > span { min-width: 0; height: 32px; padding: 0 12px 0 11px; display: flex; align-items: center; gap: 7px; border-radius: 16px; background: var(--m-fill); font-size: 13px; color: var(--loom-workspace-secondary); }
+.m-place b { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.m-place svg { flex: none; color: var(--loom-workspace-muted); }
 .m-composer-box {
   display: flex; flex-direction: column; border-radius: 24px; background: var(--m-surface);
   box-shadow: 0 0 0 1px var(--loom-workspace-line) inset;
@@ -714,8 +720,10 @@ html[data-loom-surface="mobile"] .m-card.m-model-row:disabled { opacity: .55; }
 .m-events > li + li { border-top: 1px solid var(--loom-workspace-line); }
 .m-events small { font-size: 12px; color: var(--loom-workspace-muted); }
 
-/* The dock's card is read in a glance and answered on the spot: its buttons always show. */
-.m-build-dock > .is-wait { order: -1; max-height: min(36dvh, 260px); overflow-y: auto; margin-bottom: 4px; padding: 12px; }
+/* The dock's card is read in a glance and answered on the spot: its buttons always show. A long command scrolls inside
+   its own box, so it can be read to the end without ever pushing the answer off the card. */
+.m-build-dock > .is-wait { order: -1; max-height: min(56dvh, 380px); overflow-y: auto; margin-bottom: 4px; padding: 12px; }
+.m-build-dock .m-approval-item .m-code { max-height: min(20dvh, 132px); overflow-y: auto; overscroll-behavior: contain; }
 .m-build-dock > .is-wait h2 { font-size: 13px; line-height: 1.4; }
 .m-build-dock > .is-wait > * + * { margin-top: 8px; }
 .m-build-dock > .is-wait p { margin: 0; font-size: 13px; line-height: 1.5; }
@@ -773,10 +781,27 @@ html[data-loom-surface="mobile"] .m-composer-box textarea { padding: 10px 14px 2
 .m-composer-tools { padding-bottom: 3px; }
 @media (max-height: 600px) {
   .m-thread:has(.m-composer-input:focus) .m-composer-input { max-height: 96px; }
-  .m-thread:has(.m-composer-input:focus) .m-branch-track { display: none; }
-  .m-thread:has(.m-composer-input:focus) .m-build-summary { font-size: 12px; }
+  .m-thread:has(.m-composer-input:focus) :is(.m-branch-track, .m-build-summary) { display: none; }
   .m-thread:has(.m-composer-input:focus) .m-attachment-list { max-height: 90px; }
+  /* With the keyboard up an approval keeps its command and its two answers; the heading says nothing they do not. */
+  .m-build-dock > .is-wait { padding: 10px; }
+  .m-build-dock > .is-wait:has(.m-approval-item) > h2 { display: none; }
+  .m-build-dock > .is-wait > h2 + .m-approval-item { margin-top: 0; }
+  .m-build-dock .m-approval-item .m-code { max-height: 54px; }
+  .m-build-dock .m-approval-item > p:not(.m-code) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .m-build-dock .m-approval-item .m-button { min-height: 44px; }
 }
+/* Sideways there is no height to share: the page reads, and the dock and composer keep one row each. */
+@media (max-height: 420px) and (orientation: landscape) {
+  .m-thread .m-build-summary { display: none; }
+  .m-build-dock .m-approval-item { flex-direction: row; align-items: center; }
+  .m-build-dock .m-approval-item .m-code { flex: 1; min-width: 0; }
+  .m-build-dock .m-approval-item > p:not(.m-code) { display: none; }
+  .m-build-dock .m-approval-item .m-actions { flex: none; flex-wrap: nowrap; }
+}
+/* An empty conversation says its one line in whatever room is left. */
+.m-stage .m-empty { min-height: 0; }
+@media (max-height: 600px) { .m-thread:has(.m-build-dock > .is-wait) .m-stage .m-empty > span { display: none; } }
 
 /* Conversation pass 2026-11-08 (filmed on the ?live= fixture turn).
    Tool flow, compact: a 34px row (the desktop's 28px plus room for a thumb), a 20px node, the stage's

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Roll } from "../components/RollText";
 import { MorphText } from "./MotionRows";
 import { AnimatedFold } from "../motion/AnimatedFold";
@@ -14,7 +14,7 @@ import {
 } from "../components/icons";
 import type { useLoom } from "../state/useLoom";
 import type { ProjectRecord, ThreadRecord } from "../types/loom";
-import { inProject, searchThreads } from "./mobileProjectState";
+import { inProject, searchThreads, threadOutcome } from "./mobileProjectState";
 import { withProjectReadTimeout } from "../state/projectRead";
 import { Disclosure } from "./Disclosure";
 
@@ -79,21 +79,26 @@ export function ProjectReadStatus({
   );
 }
 
-function threadState(thread: ThreadRecord): { text: string; tone?: "wait" | "run" } {
+function threadState(thread: ThreadRecord): { text: string; tone?: "wait" | "run" | "bad" } {
   if (thread.archived) return { text: "已归档" };
   if (thread.status === "waiting_approval") return { text: "等待批准", tone: "wait" };
   if (thread.status === "running") return { text: "运行中", tone: "run" };
+  const outcome = threadOutcome(thread);
+  if (outcome) return { text: outcome.text, tone: outcome.bad ? "bad" : undefined };
   return { text: thread.weave ? "建造" : "对话" };
 }
 
 export function MobileProjects({
   loom,
+  active,
   online,
   threads,
   onOpen,
   onBegin,
 }: {
   loom: Loom;
+  /** On screen: its tab is chosen and no conversation covers it. */
+  active: boolean;
   online: boolean;
   threads: ThreadRecord[];
   onOpen(thread: ThreadRecord): void;
@@ -107,6 +112,31 @@ export function MobileProjects({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const project = loom.projects.find((item) => item.id === selected);
+  // The list and a project share the tab's one scroller: a project opens at its top, and the list comes back where it was.
+  const view = useRef<HTMLDivElement>(null);
+  const listTop = useRef(0);
+  const choose = (id: string) => {
+    if (!selected) listTop.current = view.current?.closest(".m-body")?.scrollTop ?? 0;
+    setSelected(id);
+  };
+  useLayoutEffect(() => {
+    const page = view.current?.closest(".m-body");
+    if (page) page.scrollTop = selected ? 0 : listTop.current;
+  }, [selected]);
+  // The system's Back goes from a project to the list, and closes the form that adds one, before it leaves the tab.
+  // The event is sent to the window itself, where listeners run in the order they were added, capturing or not: the
+  // session's own handler came first, so it looks for [data-back] and stands aside.
+  useEffect(() => {
+    if (!active || (!selected && !adding)) return;
+    const back = (event: Event) => {
+      if (event.defaultPrevented || document.querySelector(".m-sheet-host:not([inert])")) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (selected) setSelected(""); else setAdding(false);
+    };
+    window.addEventListener("loom:mobile-back", back, true);
+    return () => window.removeEventListener("loom:mobile-back", back, true);
+  }, [active, selected, adding]);
   const [projectThreads, setProjectThreads] = useState<{ projectId: string; threads: ThreadRecord[] } | null>(
     null,
   );
@@ -157,7 +187,7 @@ export function MobileProjects({
     setError("");
     try {
       const created = await loom.createProject(root.trim(), name.trim());
-      setSelected(created.id);
+      choose(created.id);
       setAdding(false);
       setRoot("");
       setName("");
@@ -171,7 +201,7 @@ export function MobileProjects({
   const shown = searchThreads(currentProjectThreads || threads, query, project);
   if (project)
     return (
-      <div className="m-project-library m-project-view" key={project.id}>
+      <div ref={view} className="m-project-library m-project-view" data-back={active || undefined} key={project.id}>
         <div className="m-group-head m-back-row">
           <button
             type="button"
@@ -341,7 +371,7 @@ export function MobileProjects({
         .includes(query.trim().toLowerCase()),
   );
   return (
-    <div className="m-project-library">
+    <div ref={view} className="m-project-library" data-back={(active && adding) || undefined}>
       <div className="m-toolbar-row">
         <SearchField value={query} onChange={setQuery} label="搜索项目或对话" placeholder="项目名或目录" />
       </div>
@@ -358,7 +388,7 @@ export function MobileProjects({
               className="m-choice"
               key={item.id}
               onClick={() => {
-                setSelected(item.id);
+                choose(item.id);
                 setQuery("");
               }}
             >

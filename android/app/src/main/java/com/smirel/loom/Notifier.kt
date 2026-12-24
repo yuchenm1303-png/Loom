@@ -25,6 +25,9 @@ object Notifier {
     const val CHANNEL_NEEDS_YOU = "loom_needs_you"
     const val CHANNEL_DONE = "loom_done"
     private const val ONGOING_ID = 1
+    /** The accents of the page: the mark is Loom's, and an approval waits in amber. */
+    private const val ACCENT = 0xFFB5A7F5.toInt()
+    private const val WAITING = 0xFFE8B45A.toInt()
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -45,7 +48,8 @@ object Notifier {
     )
 
     fun ongoing(context: Context): Notification = Notification.Builder(context, CHANNEL_WORK)
-        .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setColor(ACCENT)
         .setContentTitle("Loom 已连接电脑")
         .setContentText("任务运行时保持连接")
         .setContentIntent(openApp(context))
@@ -104,7 +108,8 @@ object Notifier {
         }.build()
         val command = commandOf(approval)
         val notification = Notification.Builder(context, CHANNEL_NEEDS_YOU)
-            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(WAITING)
             .setContentTitle("${deviceName.ifBlank { "电脑" }}需要你批准")
             .setContentText(command)
             .setStyle(Notification.BigTextStyle().bigText(command))
@@ -119,7 +124,8 @@ object Notifier {
     private fun finished(context: Context, deviceName: String, threadId: String, status: String) {
         val failed = status == "failed"
         val notification = Notification.Builder(context, CHANNEL_DONE)
-            .setSmallIcon(android.R.drawable.stat_sys_upload_done)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(ACCENT)
             .setContentTitle(if (failed) "任务没有完成" else "任务已完成")
             .setContentText(deviceName.ifBlank { "电脑" })
             .setContentIntent(openApp(context))

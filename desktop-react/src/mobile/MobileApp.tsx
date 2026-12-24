@@ -10,11 +10,12 @@ import { agentRoleName } from "../components/agentPeek";
 import { playEntrance, useSheetDrag } from "./motion";
 import { recordSendOrigin } from "../sendFlight";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { AttachmentQueue, MAX_ATTACHMENTS } from "./attachmentQueue";
+import { MAX_ATTACHMENTS } from "./attachmentQueue";
 import { AttachmentTray } from "./AttachmentTray";
 import { MobileProjects, ProjectReadStatus, ProjectRefresh, SearchField } from "./MobileProjects";
 import { MobileBuildPanel } from "./MobileBuildPanel";
-import { searchThreads } from "./mobileProjectState";
+import { searchThreads, threadOutcome } from "./mobileProjectState";
+import { Drafts, placeToStart, readLastPlace, writeLastPlace, type Place } from "./drafts";
 import {
   Activity,
   Archive,
@@ -262,14 +263,15 @@ function Pair({ removed }: { removed: boolean }) {
   );
 }
 
-function ThreadRow({ thread, onOpen }: { thread: ThreadRecord; onOpen(): void }) {
-  const state = thread.status === "waiting_approval" ? "wait" : thread.status === "running" ? "run" : "idle";
-  const meta = [placeOf(thread.workspace), state === "idle" ? ago(thread.updatedAt) : ""].filter(Boolean).join(" · ");
+function ThreadRow({ thread, draft, onOpen }: { thread: ThreadRecord; draft?: boolean; onOpen(): void }) {
+  const outcome = threadOutcome(thread);
+  const state = thread.status === "waiting_approval" ? "wait" : thread.status === "running" ? "run" : outcome?.bad ? "bad" : "idle";
+  const meta = [draft ? "草稿" : "", placeOf(thread.workspace), state === "wait" || state === "run" ? "" : [outcome && !outcome.bad ? outcome.text : "", ago(thread.updatedAt)].filter(Boolean).join(" · ")].filter(Boolean).join(" · ");
   return (
     <button type="button" className="m-row" onClick={onOpen}>
       <span className={`m-dot is-${state}`} aria-hidden="true" />
       <span className="m-row-text"><strong><MorphText text={thread.title || "新对话"} /></strong>{meta ? <small><MorphText text={meta} /></small> : null}</span>
-      {state === "wait" ? <span className="m-badge is-wait"><MotionValue value={state}>等你批准</MotionValue></span> : state === "run" ? <span className="m-badge is-run"><MotionValue value={state}>{thread.weave ? "建造中" : "工作中"}</MotionValue></span> : null}
+      {state === "wait" ? <span className="m-badge is-wait"><MotionValue value={state}>等你批准</MotionValue></span> : state === "run" ? <span className="m-badge is-run"><MotionValue value={state}>{thread.weave ? "建造中" : "工作中"}</MotionValue></span> : state === "bad" ? <span className="m-badge is-bad"><MotionValue value={state}>{outcome?.text}</MotionValue></span> : null}
     </button>
   );
 }
@@ -287,7 +289,7 @@ function Empty({ icon, title, hint }: { icon: ReactNode; title: string; hint?: s
   return <div className="m-empty"><span aria-hidden="true">{icon}</span><strong>{title}</strong>{hint ? <p>{hint}</p> : null}</div>;
 }
 
-function Now({ threads, onOpen }: { threads: ThreadRecord[]; onOpen(thread: ThreadRecord): void }) {
+function Now({ threads, drafts, onOpen }: { threads: ThreadRecord[]; drafts: Drafts; onOpen(thread: ThreadRecord): void }) {
   const waiting = threads.filter((thread) => thread.status === "waiting_approval");
   const running = threads.filter((thread) => thread.status === "running");
   const recent = threads.filter((thread) => !threadBusy(thread)).slice(0, 8);
@@ -311,11 +313,11 @@ function Now({ threads, onOpen }: { threads: ThreadRecord[]; onOpen(thread: Thre
       </AnimatedFold>
       <AnimatedFold open={running.length > 0} appear={false}>
         <Group title={<>运行中 · <TickText value={String(running.length)} /></>} tone="run">
-          <MotionRows items={running} itemKey={(thread) => thread.id}>{(thread) => <ThreadRow thread={thread} onOpen={() => onOpen(thread)} />}</MotionRows>
+          <MotionRows items={running} itemKey={(thread) => thread.id}>{(thread) => <ThreadRow thread={thread} draft={drafts.has(thread.id)} onOpen={() => onOpen(thread)} />}</MotionRows>
         </Group>
       </AnimatedFold>
       <AnimatedFold open={recent.length > 0} appear={false}>
-        <Group title="最近"><MotionRows items={recent} itemKey={(thread) => thread.id}>{(thread) => <ThreadRow thread={thread} onOpen={() => onOpen(thread)} />}</MotionRows></Group>
+        <Group title="最近"><MotionRows items={recent} itemKey={(thread) => thread.id}>{(thread) => <ThreadRow thread={thread} draft={drafts.has(thread.id)} onOpen={() => onOpen(thread)} />}</MotionRows></Group>
       </AnimatedFold>
     </>
   );
@@ -484,7 +486,7 @@ function ThreadActions({ open, loom, online, running, space, modeLocked, onMode,
   </Sheet>;
 }
 
-function ProjectChooser({ open, loom, online, onChoose, onClose }: { open: boolean; loom: Loom; online: boolean; onChoose(workspace?: string, projectId?: string): void; onClose(): void }) {
+function ProjectChooser({ open, loom, online, chosen, onChoose, onClose }: { open: boolean; loom: Loom; online: boolean; chosen: Place | null; onChoose(workspace?: string, projectId?: string): void; onClose(): void }) {
   useEffect(() => { if (open && online) void loom.refreshProjects(); }, [open, online, loom.refreshProjects]);
   return (
     <Sheet open={open} label="选择项目" title="在哪个项目里开始？" close="取消" onClose={onClose}>
@@ -499,13 +501,13 @@ function ProjectChooser({ open, loom, online, onChoose, onClose }: { open: boole
           <button type="button" className="m-choice" key={project.id} disabled={!online} onClick={() => onChoose(project.root, project.id)}>
             <span className="m-tile is-accent" aria-hidden="true"><FolderOpen size={19} strokeWidth={1.75} /></span>
             <span><strong>{project.name}</strong><small className="m-path">{project.root}</small></span>
-            <ChevronRight className="m-chevron" size={18} strokeWidth={1.75} />
+            {chosen?.projectId === project.id ? <Check size={18} strokeWidth={2} aria-label="当前" /> : chosen ? null : <ChevronRight className="m-chevron" size={18} strokeWidth={1.75} />}
           </button>
         ))}
         <button type="button" className="m-choice" disabled={!online} onClick={() => onChoose()}>
           <span className="m-tile" aria-hidden="true"><Monitor size={19} strokeWidth={1.75} /></span>
           <span><strong>不选项目</strong><small>使用电脑上的默认位置</small></span>
-          <ChevronRight className="m-chevron" size={18} strokeWidth={1.75} />
+          {chosen && !chosen.projectId ? <Check size={18} strokeWidth={2} aria-label="当前" /> : chosen ? null : <ChevronRight className="m-chevron" size={18} strokeWidth={1.75} />}
         </button>
       </div>
     </Sheet>
@@ -531,7 +533,7 @@ function useApprovalOffscreen(active: boolean): boolean {
   return offscreen;
 }
 
-function ThreadView({ loom, space, online, connecting, draftWorkspace, swapped, navigationError, agentView, onBack, onMode, onOpenAgent }: { loom: Loom; space: Space; online: boolean; connecting: boolean; draftWorkspace?: string; swapped: boolean; navigationError: string; agentView: boolean; onBack(): void; onMode(mode: Space): void; onOpenAgent(id: string): void }) {
+function ThreadView({ loom, space, online, connecting, draftKey, drafts, place, onPlace, swapped, navigationError, agentView, onBack, onMode, onOpenAgent }: { loom: Loom; space: Space; online: boolean; connecting: boolean; draftKey: string; drafts: Drafts; place: Place; onPlace(): void; swapped: boolean; navigationError: string; agentView: boolean; onBack(): void; onMode(mode: Space): void; onOpenAgent(id: string): void }) {
   const thread = loom.active?.thread;
   const handoffNavigation = { current: loom.openThread };
   const handoffError = useHandoffNavigation(loom.openingThreadId || thread?.id, handoffNavigation);
@@ -539,7 +541,15 @@ function ThreadView({ loom, space, online, connecting, draftWorkspace, swapped, 
   const opening = Boolean(loom.openingThreadId && thread?.id !== loom.openingThreadId);
   const offlineNotice = useHeld(!online, OFFLINE_NOTICE_MS);
   const running = Boolean(loom.turnActive || (thread && threadBusy(thread)));
-  const [text, setText] = useState("");
+  // A new conversation's draft is kept under its space until its first message gives it an id.
+  const isNew = !thread && !opening;
+  const key = draftKey.startsWith("new:") && thread && !opening ? thread.id : draftKey;
+  const [text, setText] = useState(() => drafts.text(draftKey));
+  const written = useRef(key);
+  useLayoutEffect(() => {
+    if (written.current !== key) { drafts.write(written.current, ""); drafts.settle(written.current, key); written.current = key; }
+    drafts.write(key, text);
+  }, [drafts, key, text]);
   const [pane, setPane] = useState<"chat" | "build">("chat");
   const [branch, setBranch] = useState<BuildBranch | null>(null);
   const [buildDock, setBuildDock] = useState<HTMLDivElement | null>(null);
@@ -547,17 +557,25 @@ function ThreadView({ loom, space, online, connecting, draftWorkspace, swapped, 
   const [weaveBudget, setWeaveBudget] = useState(1000000);
   const [buildBusy, setBuildBusy] = useState(false);
   const [details, setDetails] = useState(false);
-  const [queue] = useState(() => new AttachmentQueue(uploadMobileFile));
+  const [queue] = useState(() => drafts.queue(draftKey));
   const attachments = useSyncExternalStore(queue.subscribe, queue.snapshot);
   const [picking, setPicking] = useState(false);
   const [sending, setSending] = useState(false);
   const sendLock = useRef(false);
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; queue.dispose(); }, [queue]);
+  useEffect(() => () => { alive.current = false; }, []);
   const attachmentsReady = attachments.every((item) => item.status === "ready");
   const [controls, setControls] = useState(false);
   const [error, setError] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
+  // A new task is there to be written: the field takes the cursor once the screen has arrived.
+  useEffect(() => {
+    if (!isNew || !online) return;
+    const timer = window.setTimeout(() => { if (!document.querySelector(".m-sheet-host:not([inert])")) field.current?.focus({ preventScroll: true }); }, RETAIN.flow);
+    return () => window.clearTimeout(timer);
+    // Only for the screen as it opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // An answered approval leaves at once and folds away, as on the desktop (App.tsx): the Host only marks it
   // approved, and left in the list it kept its buttons and split the exec row from the process it started.
   const [dismissedApprovals, setDismissedApprovals] = useState<ReadonlySet<string>>(() => new Set());
@@ -620,9 +638,10 @@ function ThreadView({ loom, space, online, connecting, draftWorkspace, swapped, 
     setText("");
     try {
       await request;
-      if (alive.current) queue.clear();
+      queue.clear();
     } catch (cause) {
-      if (alive.current) { setText(body); fail(cause); }
+      // Left meanwhile: the words go back to the draft, not away.
+      if (alive.current) { setText(body); fail(cause); } else drafts.write(written.current, body);
     } finally { sendLock.current = false; if (alive.current) setSending(false); }
   };
 
@@ -654,21 +673,25 @@ function ThreadView({ loom, space, online, connecting, draftWorkspace, swapped, 
   const mode = thread?.permissionMode || loom.draftPermissionMode || "approval";
   const blank = !loom.items.length && !opening;
   const isAgent = Boolean(thread?.agentRole || agentView);
+  const outcome = thread && !running ? threadOutcome(thread) : null;
+  const placeName = place.projectId ? loom.projects.find((project) => project.id === place.projectId)?.name || placeOf(place.workspace) : "电脑的默认位置";
   const heading = isAgent && thread ? `${agentRoleName(thread.agentRole || "worker")} · ${thread.id.slice(0, 8)}` : thread?.title || (space === "build" ? "新建造" : "新任务");
   return (
-    <div className={`m-thread${swapped ? " is-swapped" : ""}`}>
+    // Answering in the dock keeps the keyboard where it is: letting the field go moved the page between the finger
+    // going down and coming up, and the first tap on an approval was lost.
+    <div className={`m-thread${swapped ? " is-swapped" : ""}`} onMouseDown={(event) => { if ((event.target as Element).closest(".m-build-dock button")) event.preventDefault(); }}>
       <Fold open={offlineNotice}><p className="m-banner" role="status"><Roll text={connecting ? "正在重新连接…" : "电脑离线，暂时不能操作"} /></p></Fold>
       <header className="m-thread-head">
         <button type="button" className="m-icon-button" aria-label={isAgent ? "返回父对话" : "返回"} onClick={onBack}><ChevronLeft size={24} strokeWidth={1.75} /></button>
         <div>
           <h1><Swap id={opening ? "opening" : heading}>{opening ? "正在打开…" : heading}</Swap></h1>
-          <p><span className={`m-dot is-${!online ? "idle" : running ? "run" : "on"}`} aria-hidden="true" /><MotionValue value={!online ? "off" : running ? "run" : space}>{!online ? "电脑离线" : running ? "正在运行" : space === "build" ? "建造" : "对话"}</MotionValue>{thread?.workspace ? ` · ${placeOf(thread.workspace)}` : draftWorkspace ? ` · ${placeOf(draftWorkspace)}` : ""}</p>
+          <p><span className={`m-dot is-${!online ? "idle" : running ? "run" : outcome?.bad ? "bad" : "on"}`} aria-hidden="true" /><MotionValue value={!online ? "off" : running ? "run" : outcome?.bad ? "bad" : space}>{!online ? "电脑离线" : running ? "正在运行" : outcome?.bad ? outcome.text : space === "build" ? "建造" : "对话"}</MotionValue>{thread?.workspace ? ` · ${placeOf(thread.workspace)}` : isNew && place.workspace ? ` · ${placeOf(place.workspace)}` : ""}</p>
         </div>
         <button type="button" className="m-icon-button" aria-label="对话详情与操作" disabled={opening || sending || buildBusy} onClick={() => setDetails(true)}><Ellipsis size={22} /></button>
       </header>
       <AnimatedFold open={Boolean(navigationError)}><p className="m-alert m-page-alert" role="alert">{navigationError}</p></AnimatedFold>
       <ThreadHandoffPanel threadId={thread?.id} navigation={handoffNavigation} navigationError={handoffError} />
-      {space === "build" && !opening ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><MobileBuildPanel model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || draftWorkspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></div> : null}
+      {space === "build" && !opening ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><MobileBuildPanel model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></div> : null}
       {opening ? (
         <div className="m-stage is-opening"><Skeleton rows={4} /></div>
       ) : blank ? (
@@ -712,6 +735,11 @@ function ThreadView({ loom, space, online, connecting, draftWorkspace, swapped, 
         <AttachmentTray items={attachments} queue={queue} online={online} disabled={sending || buildBusy} />
         {attachments.length > 0 ? <p className="m-attachment-hint">图片和文件 · 单个最大 10 MB</p> : null}
         {attachments.some((item) => item.status === "error") ? <p className="m-attachment-hint" role="status">请重试或移除失败的附件后再发送</p> : null}
+        {isNew ? (
+          <button type="button" className="m-place" disabled={sending} aria-label={`在${placeName}开始，点按更换`} onClick={onPlace}>
+            <span><FolderOpen size={15} strokeWidth={1.75} /><b>{placeName}</b><ChevronDown size={12} strokeWidth={2} /></span>
+          </button>
+        ) : null}
         <div className="m-composer-box">
           <textarea className="m-composer-input" ref={field} rows={1} disabled={sending || buildBusy || thread?.archived} aria-label={running ? "插话" : "发消息"} placeholder={running ? "插话，下个安全点生效" : space === "build" ? "描述建造目标，或向电脑提问" : "发消息"} value={text} onChange={(event) => setText(event.target.value)} onPaste={(event) => {
             const files = Array.from(event.clipboardData.files);
@@ -864,7 +892,7 @@ function More({ shell, active }: { shell: ShellState; active: boolean }) {
 }
 
 /** The conversations of one tab: its own search box, and its own place when you come back to it. */
-function ThreadList({ loom, kind, online, threads, onOpen, onError }: { loom: Loom; kind: Space; online: boolean; threads: ThreadRecord[]; onOpen(thread: ThreadRecord): void; onError(message: string): void }) {
+function ThreadList({ loom, kind, online, threads, drafts, onOpen, onError }: { loom: Loom; kind: Space; online: boolean; threads: ThreadRecord[]; drafts: Drafts; onOpen(thread: ThreadRecord): void; onError(message: string): void }) {
   const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const list = searchThreads(threads, query);
@@ -884,7 +912,7 @@ function ThreadList({ loom, kind, online, threads, onOpen, onError }: { loom: Lo
         </div>
       </div>
       <AnimatedFold open={Boolean(list.length)} fade={false} appear={false}>
-        <Group><MotionRows items={list} itemKey={(thread) => thread.id}>{(thread) => <ThreadRow thread={thread} onOpen={() => onOpen(thread)} />}</MotionRows></Group>
+        <Group><MotionRows items={list} itemKey={(thread) => thread.id}>{(thread) => <ThreadRow thread={thread} draft={drafts.has(thread.id)} onOpen={() => onOpen(thread)} />}</MotionRows></Group>
       </AnimatedFold>
       <AnimatedFold open={!list.length} appear={false}>
         <Empty icon={kind === "build" ? <Blocks size={24} strokeWidth={1.5} /> : <MessagesSquare size={24} strokeWidth={1.5} />} title={query ? "没有匹配的对话" : archived ? "没有已归档的对话" : kind === "build" ? "还没有建造" : "还没有对话"} />
@@ -910,7 +938,10 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
   const navigationVersion = useRef(0);
   const [relatedOpening, setRelatedOpening] = useState(false);
   const [agentOrigin, setAgentOrigin] = useState<{ agentId: string; parentId: string; parentSpace: Space } | null>(null);
-  const [draftWorkspace, setDraftWorkspace] = useState("");
+  const [place, setPlace] = useState<Place>({});
+  const [draftKey, setDraftKey] = useState("");
+  const drafts = useState(() => new Drafts(shell.deviceId, uploadMobileFile))[0];
+  useEffect(() => () => drafts.dispose(), [drafts]);
   const [spaces, setSpaces] = useState<Record<string, Space>>(() => {
     try { const stored = JSON.parse(localStorage.getItem(`loom.mobile.spaces:${shell.deviceId}`) || "{}"); return Object.fromEntries(Object.entries(stored).filter(([, mode]) => mode === "chat" || mode === "build")) as Record<string, Space>; } catch { return {}; }
   });
@@ -959,22 +990,33 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
     setAgentOrigin(null);
     setViewKey((key) => key + 1);
     setViewSwapped(false);
+    setDraftKey(thread.id);
     setOpen(modeOf(thread));
     setNavigationError("");
     void loom.openThread(thread.id).catch((cause) => setNavigationError(cause instanceof Error ? cause.message : String(cause)));
   };
 
-  const begin = (space: Space, workspace?: string, projectId?: string) => {
+  const settlePlace = (next: Place) => {
+    setPlace(next);
+    writeLastPlace(shell.deviceId, next);
+    void loom.newThread(next.workspace, next.projectId);
+  };
+  const begin = (space: Space, next: Place) => {
     navigationVersion.current += 1;
     setRelatedOpening(false);
     setAgentOrigin(null);
     setViewKey((key) => key + 1);
     setViewSwapped(false);
     setChoosing(null);
+    setDraftKey(`new:${space}`);
     setOpen(space);
-    setDraftWorkspace(workspace || "");
     setNavigationError("");
-    void loom.newThread(workspace, projectId);
+    settlePlace(next);
+  };
+  // Straight to writing, in the project last used; the composer names it and changes it. Only without one to go by is it asked first.
+  const startNew = (space: Space) => {
+    const next = placeToStart(loom.projects, threads, readLastPlace(shell.deviceId));
+    if (next) begin(space, next); else setChoosing(space);
   };
 
   const openRelated = async (id: string, mode: Space, origin: typeof agentOrigin, failure: string) => {
@@ -985,6 +1027,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
       await loom.openThread(id);
       if (version !== navigationVersion.current) return;
       setAgentOrigin(origin);
+      setDraftKey(id);
       setViewKey(key => key + 1);
       setViewSwapped(true);
       setOpen(mode);
@@ -1015,16 +1058,20 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
   };
 
   useEffect(() => {
-    if (!open) return;
-    // The system Back key: cancelling the event tells the shell it was handled.
+    if (!open && tab === "now") return;
+    // The system Back key: cancelling the event tells the shell it was handled. From a tab it goes to the first one,
+    // and only from there does it leave the app.
     const back = (event: Event) => {
       if (event.defaultPrevented || document.querySelector('.m-sheet-host:not([inert]), .user-message-image-lightbox:not([inert]), .m-branch-content:not([data-branch=closed])')) return;
-      event.preventDefault(); goBack();
+      if (!open && document.querySelector(".m-project-library[data-back]")) return;
+      event.preventDefault();
+      if (open) goBack(); else setTab("now");
     };
     window.addEventListener("loom:mobile-back", back);
     return () => window.removeEventListener("loom:mobile-back", back);
-  }, [open, agentOrigin, loom.active?.thread, loom.openingThreadId, loom.openThread]);
+  }, [open, tab, agentOrigin, loom.active?.thread, loom.openingThreadId, loom.openThread]);
 
+  const unsent = drafts.text(`new:${tab === "build" ? "build" : "chat"}`).trim();
   const waitingCount = threads.filter((thread) => thread.status === "waiting_approval").length;
   const tabIndex = TABS.findIndex((entry) => entry.key === tab);
   const loading = online && loom.connection === "connecting" && !threads.length;
@@ -1059,9 +1106,9 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
                   <>
                     {showOffline ? <Offline shell={shell} cached={cached} /> : null}
                     {loading && key !== "more" && key !== "projects" ? <Skeleton rows={5} /> : null}
-                    {!showOffline && !loading && key === "now" ? <Now threads={threads} onOpen={openThread} /> : null}
-                    {!showOffline && !loading && lists ? <ThreadList loom={loom} kind={key} online={online} threads={threads.filter((thread) => modeOf(thread) === key)} onOpen={openThread} onError={setNavigationError} /> : null}
-                    {key === "projects" ? <MobileProjects loom={loom} online={online} threads={threads} onOpen={openThread} onBegin={(mode, project) => begin(mode, project.root, project.id)} /> : null}
+                    {!showOffline && !loading && key === "now" ? <Now threads={threads} drafts={drafts} onOpen={openThread} /> : null}
+                    {!showOffline && !loading && lists ? <ThreadList loom={loom} kind={key} online={online} threads={threads.filter((thread) => modeOf(thread) === key)} drafts={drafts} onOpen={openThread} onError={setNavigationError} /> : null}
+                    {key === "projects" ? <MobileProjects loom={loom} active={tab === "projects" && !open} online={online} threads={threads} onOpen={openThread} onBegin={(mode, project) => begin(mode, { workspace: project.root, projectId: project.id })} /> : null}
                     {key === "more" ? <More shell={shell} active={tab === "more"} /> : null}
                   </>
                 ) : null}
@@ -1071,8 +1118,8 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
         </main>
         <Fold open={tab !== "more" && tab !== "projects" && online}>
           <div className="m-new">
-            <button type="button" onClick={() => setChoosing(tab === "build" ? "build" : "chat")}>
-              <span><Swap id={tab === "build" ? "build" : "task"}>{tab === "build" ? "开始一个建造" : `给${shell.deviceName || "电脑"}一个新任务`}</Swap></span>
+            <button type="button" onClick={() => startNew(tab === "build" ? "build" : "chat")}>
+              <span><Swap id={`${tab === "build" ? "build" : "task"}${unsent ? ":draft" : ""}`}>{unsent ? `草稿 · ${unsent}` : tab === "build" ? "开始一个建造" : `给${shell.deviceName || "电脑"}一个新任务`}</Swap></span>
               <i aria-hidden="true"><Plus size={18} strokeWidth={2.25} /></i>
             </button>
           </div>
@@ -1092,10 +1139,10 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
       </div>
       {screen.mounted ? (
         <div ref={screenElement} className="m-screen" data-phase={screen.phase} inert={!open}>
-          <ThreadView key={viewKey} loom={loom} space={space} online={online} draftWorkspace={draftWorkspace} swapped={viewSwapped} connecting={shell.socket === "connecting"} navigationError={navigationError} agentView={Boolean(agentOrigin) && agentOrigin?.agentId === loom.active?.thread.id} onBack={goBack} onMode={setOpen} onOpenAgent={openAgent} />
+          <ThreadView key={viewKey} loom={loom} space={space} online={online} draftKey={draftKey} drafts={drafts} place={place} onPlace={() => setChoosing(open ?? "chat")} swapped={viewSwapped} connecting={shell.socket === "connecting"} navigationError={navigationError} agentView={Boolean(agentOrigin) && agentOrigin?.agentId === loom.active?.thread.id} onBack={goBack} onMode={(mode) => { setOpen(mode); setDraftKey((key) => key.startsWith("new:") ? `new:${mode}` : key); }} onOpenAgent={openAgent} />
         </div>
       ) : null}
-      <ProjectChooser open={Boolean(choosing)} loom={loom} online={online} onClose={() => setChoosing(null)} onChoose={(workspace, projectId) => begin(chosenSpace, workspace, projectId)} />
+      <ProjectChooser open={Boolean(choosing)} loom={loom} online={online} chosen={open ? place : null} onClose={() => setChoosing(null)} onChoose={(workspace, projectId) => { if (open) { setChoosing(null); settlePlace({ workspace, projectId }); } else begin(chosenSpace, { workspace, projectId }); }} />
     </div>
   );
 }

@@ -147,6 +147,23 @@ jobs:
           node scripts/tests/right-tool-dock-browser.mjs
           node scripts/tests/right-tool-dock-motion-browser.mjs
           node scripts/tests/conversation-runs-browser.mjs
+      - name: Phone interface in a real browser
+        # These went unrun for weeks and six of them broke without anyone seeing. The ones that sample frames
+        # (mobile-motion, mobile-motion-audit, mobile-nav-capsule) stay local: a shared runner drops frames.
+        shell: bash
+        run: |
+          export LOOM_PLAYWRIGHT_MODULE="$RUNNER_TEMP/loom-renderer-browser/node_modules/playwright-core/index.mjs"
+          export LOOM_CHROMIUM_PATH="$(command -v google-chrome)"
+          export LOOM_TEST_ORIGIN="http://127.0.0.1:5192"
+          node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5192 --strictPort > "$RUNNER_TEMP/loom-phone-vite.log" 2>&1 &
+          vite_pid=$!
+          trap 'kill "$vite_pid"' EXIT
+          node node_modules/wait-on/bin/wait-on --timeout 60000 "$LOOM_TEST_ORIGIN/scripts/fixtures/mobile.html"
+          node scripts/tests/mobile-basics.mjs
+          node scripts/tests/mobile-build-branches.mjs "$RUNNER_TEMP/phone-branches"
+          node scripts/tests/mobile-project-controls.mjs "$RUNNER_TEMP/phone-controls"
+          node scripts/tests/mobile-conversation-agents.mjs "$RUNNER_TEMP/phone-agents"
+          node scripts/tests/mobile-decision-browser.mjs
 
   windows-context-smoke:
     runs-on: windows-latest

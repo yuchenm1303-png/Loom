@@ -27,6 +27,13 @@ export function searchThreads(
           .includes(query)),
   );
 }
+/** How a conversation that is not working ended, when that is worth saying; a plain finish says nothing. */
+export function threadOutcome(thread: Pick<ThreadRecord, "status">): { text: string; bad: boolean } | null {
+  if (thread.status === "failed") return { text: "未能完成", bad: true };
+  if (thread.status === "limit_reached") return { text: "用量到上限", bad: true };
+  if (thread.status === "cancelled" || thread.status === "interrupted") return { text: "已停止", bad: false };
+  return null;
+}
 /** Large counts the way people say them: 1,000,000 reads as 100 万. */
 export function readableCount(value: unknown): string {
   const number = Number(value);
