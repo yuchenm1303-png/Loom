@@ -68,6 +68,11 @@ def _read_workspace_text(context: ToolContext, arguments: dict[str, Any]) -> Too
     path, _ = context.resolve_tool_path(relative)
     if not path.is_file():
         return ToolResult(ok=False, content=f"Workspace file does not exist: {relative}")
+    if path.suffix.lower() == ".zip":
+        from .zip_preview import preview_zip
+        return preview_zip(path, arguments.get("member"), arguments.get("offset", 0))
+    if "member" in arguments or "offset" in arguments:
+        return ToolResult(False, "member and offset apply only to ZIP archives")
     if path.stat().st_size > 256_000:
         return ToolResult(ok=False, content="Workspace text file exceeds the 256 KB read limit")
     text = path.read_text(encoding="utf-8")
@@ -117,11 +122,16 @@ def builtin_read_only_tools() -> ToolRegistry:
             ),
             AgentTool(
                 name="read_workspace_text",
-                description=("Read one UTF-8 text file inside this agent session workspace, "
-                             "or in the run scratch directory with a path starting with scratch:."),
+                description=("Read workspace or scratch: UTF-8 text. For ZIPs use the exact attachment path "
+                             "alone to list entries or member for UTF-8 text. Zero-based offset counts entries "
+                             "when listing and characters when reading. No extraction."),
                 input_schema={
                     "type": "object",
-                    "properties": {"path": {"type": "string"}},
+                    "properties": {
+                        "path": {"type": "string"},
+                        "member": {"type": "string", "minLength": 1},
+                        "offset": {"type": "integer", "minimum": 0},
+                    },
                     "required": ["path"],
                     "additionalProperties": False,
                 },

@@ -2,13 +2,36 @@
 from __future__ import annotations
 
 
+def failed_commands(events):
+    """Count actual command failures, excluding denials and synthetic tool receipts."""
+    started = {}
+    failures = {}
+    for event in events:
+        kind = getattr(event.kind, "value", event.kind)
+        tool = event.data.get("tool")
+        if kind in ("user_message", "turn_diff_updated") or (kind == "tool_completed" and tool == "exec"):
+            failures.clear()
+        if tool != "exec":
+            continue
+        key = event.data.get("call_id")
+        if kind == "tool_started":
+            started[key] = event.data.get("call_fingerprint")
+        elif kind == "tool_failed":
+            fingerprint = started.pop(key, None)
+            if fingerprint:
+                failures[fingerprint] = failures.get(fingerprint, 0) + 1
+    return failures
+
+
 def unresolved_operation_loop(events) -> str | None:
     failures: dict[str, int] = {}
     thresholds: dict[str, int] = {}
     for event in events:
         kind = getattr(event.kind, "value", event.kind)
-        if kind == "turn_diff_updated":
+        if kind in ("turn_diff_updated", "user_message"):
             failures.clear()
+        elif kind == "tool_completed" and event.data.get("tool") == "exec":
+            failures = {key: count for key, count in failures.items() if not key.startswith("command:")}
         elif kind == "tool_completed" and str(event.data.get("tool", "")).startswith("browser_"):
             data = event.data.get("data") or {}
             if event.data.get("tool") == "browser_state" and data.get("effect") == "unchanged":
@@ -21,7 +44,9 @@ def unresolved_operation_loop(events) -> str | None:
             data = event.data.get("data") or {}
             operation = data.get("operation_id")
             threshold = 2
-            if data.get("invalid_request_fingerprint"):
+            if data.get("failure_kind") == "command_retry_blocked" and operation:
+                operation = "command:" + str(operation)
+            elif data.get("invalid_request_fingerprint"):
                 operation = "schema:" + str(data["invalid_request_fingerprint"])
                 threshold = 3
             elif data.get("failure_kind") != "browser_operation_unresolved" or not operation:

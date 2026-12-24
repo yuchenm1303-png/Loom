@@ -372,6 +372,9 @@ def attachment_manifest(staged: tuple[StagedAttachment, ...]) -> str:
     lines = ["Attached files (already saved in this workspace):"]
     for item in staged:
         detail = "image, shown above" if item.is_image else "read it with the file tools"
+        if item.relative_path.lower().endswith(".zip"):
+            detail = ("ZIP: call read_workspace_text with this exact relative path to list files, "
+                      "then set member to read an entry. No shell or extraction needed")
         if item.extracted_relative_path:
             detail += f"; extracted text: {item.extracted_relative_path}"
         lines.append(f"- {item.name} — {item.relative_path} ({detail})")

@@ -131,11 +131,18 @@ class TurnRunner:
                 from .execution_progress import unresolved_operation_loop
                 blocked_operation = unresolved_operation_loop(rt._lifecycle_events(
                     session.session_id, turn_id=session.current_turn_id,
-                    kinds=(Event.TOOL_FAILED, Event.TOOL_COMPLETED, Event.TURN_DIFF_UPDATED)))
+                    kinds=(Event.TOOL_FAILED, Event.TOOL_COMPLETED, Event.TURN_DIFF_UPDATED, Event.USER_MESSAGE)))
                 if blocked_operation:
                     session.final_text = ("工具恢复没有取得新进展，已停止重复调用；已有工作已保留。"
                         if session.communication_language == "zh" else
                         "Tool recovery made no progress; repeated calls stopped and existing work is preserved.")
+                    if blocked_operation.startswith("command:"):
+                        session.final_text = (
+                            "同一条命令已失败两次，后续重复请求已拦截。请查看上方的最后一条错误，修正参数或改用其他工具。"
+                            if session.communication_language == "zh" else
+                            "The same command failed twice. Further retries were blocked. Check the last "
+                            "diagnostic above and change the arguments or use a different tool."
+                        )
                     return rt._limit(session, session.final_text, "no_progress")
                 if rt.limits.max_model_steps > 0 and session.model_steps >= rt.limits.max_model_steps:
                     return rt._limit(session, "model step limit reached", "model_steps")

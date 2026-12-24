@@ -104,6 +104,11 @@ def _result_from_snapshot(snapshot: ProcessSnapshot, *, content_prefix: str = ""
         parts.append(f"sandbox=not-enforced ({snapshot.sandbox.reason})")
     if snapshot.returncode is not None:
         parts.append(f"exit={snapshot.returncode}")
+    if snapshot.returncode and len(snapshot.stderr) > 512:
+        # Put the final diagnostic before noisy startup warnings for narrow UI previews.
+        last = snapshot.stderr.rstrip().splitlines()
+        if last:
+            parts.append("Last stderr line: " + last[-1][:320])
     if snapshot.output_truncated:
         parts.append(
             f"[loom: output is bounded; oldest data was dropped "

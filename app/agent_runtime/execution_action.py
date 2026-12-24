@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
@@ -254,6 +255,14 @@ class ExecActionIdentity:
         arguments = dict(call.arguments)
         _validate_exec_argument_shape(arguments)
         argv = validate_argv(arguments.get("argv"))
+        # JSON may turn a drive path into a tab, backspace or line break.
+        # Match drive prefixes, not arbitrary whitespace in multiline scripts.
+        if any(re.search(r"""(?:^|["'=])[a-zA-Z]:[\t\r\n\b\f]""", value)
+               for value in (*argv, str(arguments.get("cwd") or ""))):
+            raise ValueError(
+                "Control character after a Windows drive letter. Use forward slashes, e.g. C:/folder/file, "
+                "or the exact workspace-relative attachment path. For ZIPs use read_workspace_text."
+            )
         requested_cwd, resolved_cwd = _workspace_cwd(
             step.world_state.workspace_dir,
             arguments.get("cwd"),

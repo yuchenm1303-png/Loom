@@ -999,6 +999,14 @@ class AgentRuntime:
         _ = step
         return bool(prepared.tool.supports_parallel_tool_calls)
 
+    def _failed_commands(self, session):
+        from .execution_progress import failed_commands
+        return failed_commands(self._lifecycle_events(
+            session.session_id, turn_id=session.current_turn_id,
+            kinds=(AgentEventKind.TOOL_STARTED, AgentEventKind.TOOL_FAILED, AgentEventKind.TOOL_COMPLETED,
+                   AgentEventKind.TURN_DIFF_UPDATED, AgentEventKind.USER_MESSAGE),
+        ))
+
     def _prepare_parallel_prefix(
         self,
         session: AgentSession,
@@ -1012,7 +1020,11 @@ class AgentRuntime:
         denied, invalid, or approval-requiring call is an ordering barrier.
         """
 
+        from .execution_guidance import tool_call_fingerprint
         batch = [first]
+        # Serialize identical commands so later calls see the earlier outcome.
+        commands = {tool_call_fingerprint(first.call)} if first.call.name == "exec" else set()
+        failures = None
         limit = min(len(session.pending_tool_calls), self.max_parallel_tools)
         for offset in range(1, limit):
             call = session.pending_tool_calls[offset]
@@ -1031,6 +1043,13 @@ class AgentRuntime:
                 or not self._prepared_supports_parallel(prepared, step)
             ):
                 break
+            if call.name == "exec":
+                fingerprint = tool_call_fingerprint(call)
+                if failures is None:
+                    failures = self._failed_commands(session)
+                if fingerprint in commands or failures.get(fingerprint, 0) >= 2:
+                    break
+                commands.add(fingerprint)
             batch.append(prepared)
         return batch
 
@@ -1205,6 +1224,20 @@ class AgentRuntime:
                     step=execution_step,
                 )
                 continue
+
+            if call.name == "exec":
+                from .execution_guidance import tool_call_fingerprint
+                fingerprint = tool_call_fingerprint(call)
+                if self._failed_commands(session).get(fingerprint, 0) >= 2:
+                    session.pending_tool_calls.pop(0)
+                    self._append_tool_result(session, call, ToolResult(
+                        False, "Not executed: this identical command failed twice. Change the approach or "
+                        "report the blocker now. For ZIP files call read_workspace_text on the exact "
+                        "attachment path. Repeating this command will stop the turn.",
+                        {"failure_kind": "command_retry_blocked", "operation_id": fingerprint,
+                         "execution_status": "not_executed", "retry_policy": "do_not_repeat_unchanged"},
+                    ), failed=True, step=execution_step)
+                    continue
 
             if prepared.decision is PermissionDecision.APPROVAL:
                 session.pending_approval = PendingToolApproval(
@@ -1738,6 +1771,11 @@ class AgentRuntime:
             if step is not None and step.request_state.context_limits is not None
             else resolve_context_limits(self, session)
         )
+        if call.name == "exec" and not result.ok and result.data.get("execution_status") != "not_executed":
+            hint = "Check the error and change the failing command before retrying."
+            if ".zip" in str(call.arguments.get("argv", "")).lower():
+                hint += " For ZIP inspection use read_workspace_text with the exact staged path."
+            result = replace(result, content=hint + "\n" + result.content)
         model_payload = result.model_payload(
             max_tokens=context_limits.tool_output_token_limit,
         )
