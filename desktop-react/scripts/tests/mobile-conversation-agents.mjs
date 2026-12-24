@@ -12,12 +12,12 @@ try {
   async function open(extra = "") {
     await page.goto(`${origin}/scripts/fixtures/mobile.html?goalagents=1${extra}`, { waitUntil: "domcontentloaded" });
     await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "建造", exact: true }).click();
-    await page.locator('.m-body[data-side="0"]').getByText("Loom 账号页重做", { exact: true }).click();
+    await page.locator('.m-body[data-side="0"]').getByRole("button", { name: /Loom 账号页重做/ }).click();
     await page.getByRole("navigation", { name: "建造支路" }).getByRole("button", { name: "Agent", exact: true }).click();
   }
   await open();
   const checker = page.locator(".m-agent-card").filter({ has: page.getByRole("heading", { name: "独立检查", exact: true }) });
-  await checker.getByText("运行中", { exact: true }).waitFor();
+  await checker.getByRole("status").filter({ hasText: "运行中" }).waitFor();
   await page.getByRole("heading", { name: "并行支路", exact: true }).waitFor();
   await checker.getByText("读取 report/report.md", { exact: true }).waitFor();
   assert.equal(await page.locator(".m-agent-card").count(), 2);
@@ -28,9 +28,9 @@ try {
   }
   await page.evaluate(() => window.__shell.agentState("checker-1", "completed", false));
   await page.getByRole("button", { name: "刷新建造状态", exact: true }).click();
-  await checker.getByText("已完成 · 等待收取结果", { exact: true }).waitFor();
+  await checker.getByRole("status").filter({ hasText: "已完成 · 等待收取结果" }).waitFor();
   // A tap opens a compact run box (what it said and ran), with a way on to the full conversation.
-  await checker.getByText("已完成 · 等待收取结果", { exact: true }).click();
+  await checker.getByRole("status").filter({ hasText: "已完成 · 等待收取结果" }).click();
   await page.locator(".m-agent-peek .ar-row").first().waitFor();
   assert.ok(await page.locator(".m-agent-peek .ar-row").count() >= 3);
   await page.getByText("检查结果已生成：表 2 的 3 个数字与 JSON 一致。").waitFor();

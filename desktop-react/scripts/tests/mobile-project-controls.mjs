@@ -14,7 +14,7 @@ async function open(query = "", width = 390, height = 844) {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${origin}/scripts/fixtures/mobile.html${query}`);
   await page.getByRole("navigation", { name: "主导航" }).waitFor();
-  await page.getByText("修复 Host git 挂起", { exact: true }).first().waitFor();
+  await page.getByRole("button", { name: /修复 Host git 挂起/ }).first().waitFor();
   return page;
 }
 async function calls(page, method) { return page.evaluate((method) => window.__shell.calls.filter((call) => call.operation === "call" && call.args[0] === method).map((call) => call.args[1]), method); }
@@ -47,7 +47,7 @@ try {
   await page.waitForFunction(() => window.__shell.calls.some((call) => call.args[0] === "project/set_instructions"));
   assert.deepEqual((await calls(page, "project/set_instructions")).at(-1), { projectId: "p1", instructions: "构建完成后运行测试。" });
 
-  await page.locator('.m-body[data-side="0"]').getByText("Loom 账号页重做", { exact: true }).click();
+  await page.locator('.m-body[data-side="0"]').getByRole("button", { name: /Loom 账号页重做/ }).click();
   await page.getByRole("button", { name: "仅允许这次", exact: true }).waitFor();
   await shot(page, "03-live-build-and-approval");
   await page.getByRole("button", { name: "仅允许这次", exact: true }).click();
@@ -84,7 +84,7 @@ try {
 
   const proposal = await open("?proposal=1", 320, 700);
   await proposal.getByRole("navigation").getByRole("button", { name: "建造", exact: true }).click();
-  await proposal.locator('.m-body[data-side="0"]').getByText("Loom 账号页重做", { exact: true }).click();
+  await proposal.locator('.m-body[data-side="0"]').getByRole("button", { name: /Loom 账号页重做/ }).click();
   await proposal.getByRole("navigation", { name: "建造支路" }).getByRole("button", { name: "运行", exact: true }).click();
   await proposal.getByLabel("总 token 预算", { exact: true }).fill("750000");
   await proposal.getByLabel("并发 Agent 数", { exact: true }).fill("3");

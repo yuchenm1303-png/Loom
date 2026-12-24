@@ -40,6 +40,8 @@ import { confirmBiometric } from "./mobileBridge";
 import { Disclosure } from "./Disclosure";
 import {
   buildStartParams,
+  readableCount,
+  readableUnits,
   resumeBudgetParams,
   type BuildSettings,
 } from "./mobileProjectState";
@@ -86,16 +88,6 @@ function StateMark({ state, label }: { state: string; label: string }) {
   );
 }
 
-/** Large counts the way people say them: 1,000,000 reads as 100 万. */
-export function readableCount(value: unknown): string {
-  const number = Number(value);
-  if (!Number.isFinite(number) || number <= 0) return "";
-  const trim = (n: number) => String(Math.round(n * 10) / 10);
-  if (number >= 1e8) return `${trim(number / 1e8)} 亿`;
-  if (number >= 1e4) return `${trim(number / 1e4)} 万`;
-  return number.toLocaleString();
-}
-
 function NumberField({
   label,
   value,
@@ -136,6 +128,7 @@ const STATE: Record<string, string> = {
   running: "运行中",
   paused: "已暂停",
   needs_you: "需要你处理",
+  proposal: "方案待确认",
   completed: "已完成",
   starting: "正在启动",
   pending: "待开始",
@@ -173,6 +166,7 @@ const TONE: Record<string, "run" | "wait" | "on" | undefined> = {
   working: "run",
   review: "run",
   needs_you: "wait",
+  proposal: "wait",
   rework: "wait",
   completed: "on",
   integrated: "on",
@@ -471,7 +465,7 @@ export function MobileBuildPanel({
   const goalOnly = !run && overview?.goal ? overview.goal : null;
   // No project and no long goal: the draft's placeholder state is not a real one, so nothing reads "paused".
   const idle = !goalOnly && !proposal && data?.phase === "draft";
-  const state = goalOnly ? goalOnly.status === "active" ? (goalOnly.phase === "approval" ? "needs_you" : "running") : goalOnly.status === "complete" ? "completed" : goalOnly.status === "paused" ? "paused" : "needs_you" : idle ? undefined : data?.state;
+  const state = goalOnly ? goalOnly.status === "active" ? (goalOnly.phase === "approval" ? "needs_you" : "running") : goalOnly.status === "complete" ? "completed" : goalOnly.status === "paused" ? "paused" : "needs_you" : proposal ? "proposal" : idle ? undefined : data?.state;
   const idleText = chatting ? "对话进行中 · 没有项目或长目标" : "建造 · 等待方案";
   const tone = state ? TONE[state] : undefined;
   // While a build runs its folder is fixed, so the folder card steps below the live controls.
@@ -584,7 +578,7 @@ export function MobileBuildPanel({
       </Section>
   ) : null;
   return (
-    <BuildBranches dock={dock} branch={branch} onBranch={onBranch} summary={proposal ? "建造方案待确认 · 点预算查看" : goalOnly && goal ? goal.text : idle ? idleText : data ? `阶段 ${data.milestone} · ${STATE[data.state]} · ${data.tasks.filter(t => t.state === "integrated").length}/${data.tasks.length} 任务` : "建造 · 等待方案"} refresh={{ busy: reading, disabled: !online || reading, run: () => void load(true) }}><div className="m-build-panel" aria-label="建造控制面板">
+    <BuildBranches dock={dock} branch={branch} onBranch={onBranch} summary={proposal ? "建造方案待确认 · 点「运行」查看" : goalOnly && goal ? readableUnits(goal.text) : idle ? idleText : data ? `阶段 ${data.milestone} · ${STATE[data.state]} · ${data.tasks.filter(t => t.state === "integrated").length}/${data.tasks.length} 任务` : "建造 · 等待方案"} refresh={{ busy: reading, disabled: !online || reading, run: () => void load(true) }}><div className="m-build-panel" aria-label="建造控制面板">
       {data?.attention && data.attention.action !== "approval" ? <Section title="建造需要处理" tone="wait"><p>{data.attention.reason}</p><button type="button" className="m-inline-button" onClick={() => onBranch("budget")}>处理预算与运行状态</button></Section> : null}
       {turnPlan.steps.length ? <Section category="tasks" title={turnPlan.earlier ? "之前请求的任务" : "对话任务"}>{turnPlan.earlier ? <p className="m-note">{turnPlan.request ? `这份清单属于之前的请求「${turnPlan.request}」，这一轮还没有写自己的清单。` : "这份清单属于之前的请求，这一轮还没有写自己的清单。"}</p> : null}<TurnTaskList steps={turnPlan.steps} /></Section> : null}
       {!turnPlan.steps.length && !(run && data?.phase === "live") ? <BranchEmpty category="tasks">建造开始后，任务和验收会显示在这里。</BranchEmpty> : null}
@@ -804,7 +798,7 @@ export function MobileBuildPanel({
               </div>
             </Section>
           ) : null}
-          {!run && !proposal ? (
+          {idle ? (
             <BranchCard category="budget"><section className="m-card m-start">
               <span className="m-tile is-large" aria-hidden="true">
                 <MessageSquareText size={22} strokeWidth={1.75} />

@@ -27,6 +27,20 @@ export function searchThreads(
           .includes(query)),
   );
 }
+/** Large counts the way people say them: 1,000,000 reads as 100 万. */
+export function readableCount(value: unknown): string {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return "";
+  const trim = (n: number) => String(Math.round(n * 10) / 10);
+  if (number >= 1e8) return `${trim(number / 1e8)} 亿`;
+  if (number >= 1e4) return `${trim(number / 1e4)} 万`;
+  return number.toLocaleString();
+}
+/** The desktop's lines spell counts as 830K and 1.2M; on the phone every count reads one way. */
+export function readableUnits(text: string): string {
+  return text.replace(/(?<![\w.])(\d+(?:\.\d+)?)([KM])(?!\w)/g, (_, digits: string, unit: string) =>
+    readableCount(Number(digits) * (unit === "M" ? 1e6 : 1e3)) || "0");
+}
 export type BuildSettings = {
   tokens: string;
   episodes: string;

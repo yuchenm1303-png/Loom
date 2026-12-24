@@ -150,7 +150,9 @@ body {
 .settings-status-pill { font-size: 12px !important; }
 
 /* Generic semantic small text ------------------------------------------- */
-small { font-size: var(--loom-font-micro) !important; }
+/* The desktop's floor only: on the phone it beat every size its own ladder gives a row's second line (13px read as
+   11.5px). :where keeps the rule as weak as a bare `small` was. */
+:where(html:not([data-loom-surface="mobile"])) small { font-size: var(--loom-font-micro) !important; }
 
 /* Error surface ---------------------------------------------------------- */
 .boot-error-card h1 { font-size: 20px !important; }

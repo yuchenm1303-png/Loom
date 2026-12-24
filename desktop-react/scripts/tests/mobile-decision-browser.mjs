@@ -9,7 +9,7 @@ try {
     page.setDefaultTimeout(15000);
     const errors = []; page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`${origin}/scripts/fixtures/mobile.html?decision=1`);
-    await page.getByText("修复 Host git 挂起", { exact: true }).click();
+    await page.getByRole("button", { name: /修复 Host git 挂起/ }).first().click();
     const option = page.locator(".decision-option").first();
     await option.waitFor();
     assert.equal(await option.isEnabled(), true, "the options take a tap");

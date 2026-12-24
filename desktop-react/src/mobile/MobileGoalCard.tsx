@@ -7,12 +7,12 @@ import { Check, Circle, Compass, Minus, X } from "../components/icons";
 import type { FlowData } from "../components/ProjectFlow";
 import type { LongGoal } from "../components/projectOverview";
 import { TickText } from "../components/TickText";
+import { readableCount, readableUnits } from "./mobileProjectState";
 
 /** The long goal on the phone, read top to bottom: what state it is in and what it has spent, what it set out
  *  to deliver, where along its phases it is, then each criterion with a mark. Long prose folds to a few lines. */
 type Goal = NonNullable<FlowData["goal"]>;
 
-const money = (value: number) => value >= 1_000_000 ? `${Number((value / 1_000_000).toFixed(1))}M` : `${Math.round(value / 1000)}K`;
 const MARK = { running: <Circle size={12} strokeWidth={2} />, done: <Check size={13} strokeWidth={2.4} />, failed: <X size={13} strokeWidth={2.4} />,
                claimed: <Check size={12} strokeWidth={1.6} /> };
 
@@ -65,7 +65,7 @@ export function MobileGoalCard({ goal, raw, children }: { goal: Goal; raw: LongG
 
       <div className="m-goal-meter" role="group" aria-label={raw.hours ? "长目标时间与用量" : "长目标用量"}>
         <div className="m-goal-meter-row">
-          <span><b><TickText value={money(raw.tokens)} /></b> / {money(raw.tokenBudget)}</span>
+          <span><b><TickText value={readableCount(raw.tokens) || "0"} /></b> / {readableCount(raw.tokenBudget)} token</span>
           <span>{raw.startedAt ? <TickText value={`已运行 ${elapsed}${raw.hours ? ` / ${raw.hours} 小时` : ""}`} /> : ""}</span>
         </div>
         <div className="m-goal-bar" aria-hidden="true"><span style={{ transform: `scaleX(${Math.max(share, 0.004)})` }} /></div>
@@ -113,7 +113,7 @@ export function MobileGoalCard({ goal, raw, children }: { goal: Goal; raw: LongG
             {goal.lines.map((line) => (
               <li key={line.title} data-state={line.state === "done" ? "done" : line.state === "failed" ? "failed" : "running"}>
                 <span className="m-goal-mark" aria-hidden="true">{line.state === "done" ? MARK.done : line.state === "failed" ? MARK.failed : MARK.running}</span>
-                <span className="m-goal-criterion"><span>{line.title}</span><small>{line.label}</small></span>
+                <span className="m-goal-criterion"><span>{line.title}</span><small>{readableUnits(line.label)}</small></span>
               </li>
             ))}
           </ul>

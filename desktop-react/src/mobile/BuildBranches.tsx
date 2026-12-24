@@ -155,6 +155,12 @@ export function BuildBranches({
     window.addEventListener("loom:mobile-back", back, true);
     return () => window.removeEventListener("loom:mobile-back", back, true);
   }, [branch, onBranch]);
+  // The branches share one scroller: each opens at its top, not at the depth the last one was read to.
+  const page = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const scroller = page.current?.closest(".m-build-stage");
+    if (scroller) scroller.scrollTop = 0;
+  }, [branch]);
   const title = entries.find(([key]) => key === branch)?.[1];
   return (
     <BuildBranchContext.Provider value={{ dock, branch }}>
@@ -229,6 +235,7 @@ export function BuildBranches({
           )
         : null}
       <div
+        ref={page}
         id="mobile-build-branch"
         className="m-branch-content"
         data-branch={branch || "closed"}

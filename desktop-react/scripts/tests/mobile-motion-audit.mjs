@@ -41,7 +41,7 @@ try {
   await frame(4);
   await page.evaluate(() => window.motionAudit.rows([{ id: "a", state: "等待批准" }, { id: "b", state: "已完成" }]));
   assert.ok(await page.evaluate(() => window.rowA === document.querySelector('[data-id="a"]')), "returning identity reverses its exit rather than duplicating the row");
-  await page.getByText("等待批准", { exact: true }).waitFor();
+  await page.locator('[data-id="a"] .m-motion-value').filter({ hasText: "等待批准" }).waitFor();
   await page.evaluate(() => window.motionAudit.rows([{ id: "b", state: "已完成" }]));
   await page.locator('[data-id="a"]').waitFor({ state: "detached" });
   await page.getByRole("button", { name: "调整长目标预算", exact: true }).click();

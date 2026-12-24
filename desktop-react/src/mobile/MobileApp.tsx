@@ -169,7 +169,7 @@ function useLatchedWhile<T>(open: boolean, value: T): T {
   return latched.current;
 }
 
-function Sheet({ open, label, title, onClose, children }: { open: boolean; label: string; title?: string; onClose(): void; children: ReactNode }) {
+function Sheet({ open, label, title, close = "完成", onClose, children }: { open: boolean; label: string; title?: string; close?: string; onClose(): void; children: ReactNode }) {
   const { mounted, phase } = useMotionPresence(open, RETAIN.flow);
   const content = useLatchedWhile(open, children);
   const panel = useRef<HTMLElement>(null);
@@ -205,7 +205,7 @@ function Sheet({ open, label, title, onClose, children }: { open: boolean; label
         <header className="m-sheet-head">
           <span className="m-grip" aria-hidden="true" />
           <h2>{title ?? label}</h2>
-          <button type="button" className="m-sheet-close" onClick={onClose} aria-label={`关闭${label}`}>完成</button>
+          <button type="button" className="m-sheet-close" onClick={onClose} aria-label={`关闭${label}`}>{close}</button>
         </header>
         {content}
       </section>
@@ -248,7 +248,7 @@ function Pair({ removed }: { removed: boolean }) {
         <img className="m-logo" src={`${import.meta.env.BASE_URL}loom-icon.png`} alt="" />
         <h1>连接你的电脑</h1>
         <p>{removed ? "这部手机已在电脑上被移除，重新配对后才能继续使用。" : "手机发消息，电脑照常工作。"}</p>
-        <ol className="m-steps">
+        <ol className="m-pair-steps">
           <li>在电脑上打开 Loom</li>
           <li>进入「设置 › 设备」，点「添加手机」</li>
           <li>扫描电脑上的二维码</li>
@@ -487,7 +487,7 @@ function ThreadActions({ open, loom, online, running, space, modeLocked, onMode,
 function ProjectChooser({ open, loom, online, onChoose, onClose }: { open: boolean; loom: Loom; online: boolean; onChoose(workspace?: string, projectId?: string): void; onClose(): void }) {
   useEffect(() => { if (open && online) void loom.refreshProjects(); }, [open, online, loom.refreshProjects]);
   return (
-    <Sheet open={open} label="选择项目" title="在哪个项目里开始？" onClose={onClose}>
+    <Sheet open={open} label="选择项目" title="在哪个项目里开始？" close="取消" onClose={onClose}>
       <div className="m-group-head">
         <h2 className="m-sheet-title">电脑上的项目</h2>
         <ProjectRefresh loom={loom} online={online} />
@@ -752,7 +752,7 @@ function ThreadView({ loom, space, online, connecting, draftWorkspace, swapped, 
 function ConnectionLog({ open, onClose }: { open: boolean; onClose(): void }) {
   const events = useMemo(() => (open ? readConnectionLog() : []), [open]);
   return (
-    <Sheet open={open} label="连接记录" onClose={onClose}>
+    <Sheet open={open} label="连接记录" close="关闭" onClose={onClose}>
       <p className="m-note">最近的连接变化，最新的在最上面。</p>
       {events.length ? (
         <div className="m-rows">
@@ -805,7 +805,7 @@ function More({ shell, active }: { shell: ShellState; active: boolean }) {
           </button>
         )) : <p className="m-rows-note">没有在线的电脑。</p>}
         <div className="m-row is-static">
-          <span className="m-row-icon" aria-hidden="true"><Monitor {...ICON} /></span>
+          <span className="m-tile" aria-hidden="true"><Monitor {...ICON} /></span>
           <span className="m-row-text"><strong>电脑版 Loom</strong><small>{desktopVersion ? `v${desktopVersion.replace(/^v/, "")}` : "未连接"}</small></span>
         </div>
       </Group>
@@ -1092,7 +1092,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
       </div>
       {screen.mounted ? (
         <div ref={screenElement} className="m-screen" data-phase={screen.phase} inert={!open}>
-          <ThreadView key={viewKey} loom={loom} space={space} online={online} draftWorkspace={draftWorkspace} swapped={viewSwapped} connecting={shell.socket === "connecting"} navigationError={navigationError} agentView={agentOrigin?.agentId === loom.active?.thread.id} onBack={goBack} onMode={setOpen} onOpenAgent={openAgent} />
+          <ThreadView key={viewKey} loom={loom} space={space} online={online} draftWorkspace={draftWorkspace} swapped={viewSwapped} connecting={shell.socket === "connecting"} navigationError={navigationError} agentView={Boolean(agentOrigin) && agentOrigin?.agentId === loom.active?.thread.id} onBack={goBack} onMode={setOpen} onOpenAgent={openAgent} />
         </div>
       ) : null}
       <ProjectChooser open={Boolean(choosing)} loom={loom} online={online} onClose={() => setChoosing(null)} onChoose={(workspace, projectId) => begin(chosenSpace, workspace, projectId)} />

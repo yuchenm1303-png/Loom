@@ -177,7 +177,7 @@ html[data-loom-surface="mobile"] .m-new button {
   background: var(--loom-workspace-navigation); box-shadow: 0 -1px 0 rgba(224, 230, 242, .06);
 }
 html[data-loom-surface="mobile"] .m-nav button {
-  position: relative; z-index: 1; min-width: 0; padding: 8px 0 7px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
+  position: relative; z-index: 1; min-width: 0; padding: 8px 0 4px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
   color: var(--loom-workspace-muted);
 
 }
@@ -227,10 +227,10 @@ html[data-loom-surface="mobile"] .m-button.is-block { width: 100%; }
 .m-pair h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; }
 .m-pair p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--loom-workspace-secondary); }
 .m-logo { width: 64px; height: 64px; margin-bottom: 14px; border-radius: 18px; filter: drop-shadow(0 8px 24px rgba(140, 120, 245, .35)); }
-.m-steps { margin: 22px 0 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--m-radius); background: var(--m-surface); }
-.m-steps li { counter-increment: step; min-height: 58px; box-sizing: border-box; padding: 10px 16px; display: flex; align-items: center; gap: 14px; font-size: 15px; line-height: 1.45; }
-.m-steps li + li { border-top: 1px solid var(--loom-workspace-line); }
-.m-steps li::before { content: counter(step); width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--m-run-soft); color: var(--m-run); font-size: 13px; font-weight: 650; }
+.m-pair-steps { margin: 22px 0 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--m-radius); background: var(--m-surface); }
+.m-pair-steps li { counter-increment: step; min-height: 58px; box-sizing: border-box; padding: 10px 16px; display: flex; align-items: center; gap: 14px; font-size: 15px; line-height: 1.45; }
+.m-pair-steps li + li { border-top: 1px solid var(--loom-workspace-line); }
+.m-pair-steps li::before { content: counter(step); width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--m-run-soft); color: var(--m-run); font-size: 13px; font-weight: 650; }
 .m-pair.is-confirming .m-pair-center { align-items: center; text-align: center; }
 .m-eyebrow { color: var(--loom-workspace-muted) !important; font-size: 14px !important; }
 .m-confirm-code { display: flex; margin: 10px 0 18px; padding: 14px 22px; border-radius: 20px; background: var(--m-surface); font-family: var(--m-mono); font-size: 32px; font-weight: 600; letter-spacing: 4px; font-variant-numeric: tabular-nums; }
@@ -256,6 +256,8 @@ html[data-loom-surface="mobile"] .m-stage .transcript-scroll { flex: 1; min-heig
 html[data-loom-surface="mobile"] .m-stage .transcript-scroll > * { max-width: none; }
 /* Hover chrome has no finger to wake it, and text can be selected and copied directly. */
 html[data-loom-surface="mobile"] .m-stage .message-meta { display: none; }
+/* Its hover bar sticks after a tap, and there is no gutter for it: it showed as a sliver on the screen's edge. */
+html[data-loom-surface="mobile"] .m-stage .assistant-message::before { content: none; }
 html[data-loom-surface="mobile"] .m-stage .chat-ambient { display: none; }
 html[data-loom-surface="mobile"] .m-stage .user-message { background: #262338; border: 0; border-radius: 20px 20px 6px 20px; }
 /* Long code and wide tables scroll inside themselves; the page itself never moves sideways. */
@@ -359,6 +361,8 @@ html[data-loom-surface="mobile"] .m-scrim { flex: 1; min-height: 72px; backgroun
 .m-sheet-head h2 { min-width: 0; margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 html[data-loom-surface="mobile"] .m-sheet-close { min-height: 44px; min-width: 60px; padding: 0 10px; font-size: 15px; font-weight: 600; color: var(--m-run); }
 .m-sheet-title { margin: 12px 0 0; padding-inline: 4px; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--loom-workspace-muted); }
+.m-sheet-head + .m-sheet-title, .m-group-head > .m-sheet-title { margin-top: 0; padding-inline: 0; }
+.m-sheet-head + .m-sheet-title { padding-inline: 4px; }
 .m-sheet .m-rows { flex: none; background: var(--m-raised); }
 .m-sheet .m-search, .m-sheet .m-segments, .m-sheet .m-round-tool { background: var(--m-raised); }
 html[data-loom-surface="mobile"] .m-choice {
@@ -432,12 +436,13 @@ html[data-loom-surface="mobile"] .m-field input:focus, html[data-loom-surface="m
 html[data-loom-surface="mobile"] .m-field input:disabled, html[data-loom-surface="mobile"] .m-field textarea:disabled { opacity: .55; }
 .m-field input[type="number"] { font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
 .m-field input::-webkit-outer-spin-button, .m-field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.m-field textarea { resize: vertical; line-height: 1.5; }
+.m-field textarea { resize: none; line-height: 1.5; }
 .m-field-hint { font-size: 12px; font-weight: 400; color: var(--loom-workspace-muted); font-variant-numeric: tabular-nums; }
 .m-inline-field { display: flex; align-items: flex-end; gap: 8px; }
 .m-inline-field .m-field { flex: 1; }
 .m-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-html[data-loom-surface="mobile"] .m-actions .m-button { flex: 1 1 120px; }
+/* A label is one line: two that do not fit side by side stack instead. */
+html[data-loom-surface="mobile"] .m-actions .m-button { flex: 1 1 120px; white-space: nowrap; }
 html[data-loom-surface="mobile"] .m-inline-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 8px; font-size: 14px; font-weight: 500; color: var(--m-run); }
 html[data-loom-surface="mobile"] .m-inline-button:disabled { opacity: .45; }
 .m-back-row { margin: -10px 0 -12px; padding-inline: 0; }
@@ -620,7 +625,9 @@ html[data-loom-surface="mobile"] .m-branch-ports button[aria-expanded="true"] sv
 .m-agent-item > .m-agent-card .m-agent-state { margin-top: 3px; font-size: 12px; color: var(--m-run); }
 .m-agent-item[data-open] > .m-agent-card { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
 .m-agent-item > .m-agent-peek { margin-top: 2px; padding: 10px 12px 12px; border-radius: 6px 6px 14px 14px; background: var(--m-fill); }
-.m-motion-row + .m-motion-row { margin-top: 8px; }
+/* Inside the row's own content, so the gap folds with the row. */
+.m-card > .m-motion-row + .m-motion-row { margin-top: 0; }
+.m-motion-row + .m-motion-row .m-agent-item { padding-top: 8px; }
 
 /* Tasks, opened: the words first, then the checks in a well, then who runs it as a small tag. */
 .m-task-accept { display: grid; gap: 6px; }
@@ -672,21 +679,23 @@ html[data-loom-surface="mobile"] .m-card.m-model-row:disabled { opacity: .55; }
 .m-card > .m-tasks, .m-card > .m-stages { margin-block: -8px; }
 .m-card > .m-stages + .m-events { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--loom-workspace-line); }
 .m-stages > .m-disclosure + .m-disclosure { border-top: 1px solid var(--loom-workspace-line); }
-.m-steps { margin: 0; padding: 0; list-style: none; }
-.m-steps > li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; }
+/* A conversation's own steps: number, words, state, all on the first line of the words. */
+.m-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.m-steps > li { counter-increment: step; display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; }
 .m-steps > li:first-child { padding-top: 0; }
 .m-steps > li:last-child { padding-bottom: 0; }
 .m-steps > li + li { border-top: 1px solid var(--loom-workspace-line); }
-.m-steps > li > span:first-child { min-width: 0; display: grid; gap: 2px; }
-.m-steps strong { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.m-steps > li::before { content: counter(step); width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--m-fill); color: var(--loom-workspace-secondary); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.m-steps > li > span:first-child { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.m-steps > li > .m-state { line-height: 22px; }
+.m-steps strong { font-size: 15px; font-weight: 500; line-height: 22px; overflow-wrap: anywhere; }
 .m-steps small { font-size: 13px; line-height: 1.5; color: var(--loom-workspace-muted); overflow-wrap: anywhere; }
 /* Steps a list left out unfinished: set aside, quiet, never numbered into the count. */
 .m-dropped { margin-top: 10px; }
 .m-dropped .m-disclosure-title { color: var(--loom-workspace-muted); font-size: 14px; }
 .m-dropped .m-note { padding: 0 0 8px; }
-.m-steps-dropped { counter-reset: none; }
-.m-steps-dropped li { counter-increment: none; min-height: 0; padding-block: 9px; }
-.m-steps-dropped li::before { content: "–"; width: 26px; background: transparent; color: var(--loom-workspace-muted); font-weight: 500; }
+.m-steps-dropped > li { padding-block: 9px; }
+.m-steps-dropped > li::before { content: "–"; background: transparent; color: var(--loom-workspace-muted); font-weight: 500; }
 .m-steps-dropped strong { color: var(--loom-workspace-secondary); font-weight: 400; text-decoration: line-through; text-decoration-color: rgba(224, 230, 242, .28); }
 .m-accept { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; color: var(--loom-workspace-secondary); }
 .m-accept > li { position: relative; padding-left: 14px; overflow-wrap: anywhere; }
