@@ -286,7 +286,7 @@ function Group({ title, tone, children }: { title?: ReactNode; tone?: "wait" | "
 }
 
 function Empty({ icon, title, hint }: { icon: ReactNode; title: string; hint?: string }) {
-  return <div className="m-empty"><span aria-hidden="true">{icon}</span><strong>{title}</strong>{hint ? <p>{hint}</p> : null}</div>;
+  return <div className="m-empty"><span className="m-empty-icon" aria-hidden="true">{icon}</span><strong>{title}</strong>{hint ? <p>{hint}</p> : null}</div>;
 }
 
 function Now({ threads, drafts, onOpen }: { threads: ThreadRecord[]; drafts: Drafts; onOpen(thread: ThreadRecord): void }) {

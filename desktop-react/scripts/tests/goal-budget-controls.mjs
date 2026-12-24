@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 const { chromium } = await import(process.env.LOOM_PLAYWRIGHT_MODULE || "playwright-core");
 const browser = await chromium.launch({ executablePath: process.env.LOOM_CHROMIUM_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+const origin = process.env.LOOM_TEST_ORIGIN || "http://127.0.0.1:5199";
 const out = process.argv[2] || "../.cache/goal-budget";
 fs.mkdirSync(out, { recursive: true });
 try {
@@ -9,9 +10,9 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     page.setDefaultTimeout(15000);
     const errors = []; page.on("pageerror", error => errors.push(error.message));
-    await page.goto("http://127.0.0.1:5199/scripts/fixtures/mobile.html?longgoal=1");
+    await page.goto(`${origin}/scripts/fixtures/mobile.html?longgoal=1`);
     await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "建造", exact: true }).click();
-    await page.getByText("Loom 账号页重做", { exact: true }).click();
+    await page.locator('.m-body[data-side="0"]').getByRole("button", { name: /Loom 账号页重做/ }).click();
     await page.getByRole("navigation", { name: "建造支路" }).getByRole("button", { name: "运行", exact: true }).click();
     await page.getByRole("button", { name: "调整长目标预算", exact: true }).click();
     const editor = page.locator(".goal-budget-control");
@@ -39,7 +40,7 @@ try {
   }
   const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   desktop.setDefaultTimeout(15000);
-  await desktop.goto("http://127.0.0.1:5199/scripts/fixtures/project-flow.html?at=0&longgoal=1");
+  await desktop.goto(`${origin}/scripts/fixtures/project-flow.html?at=0&longgoal=1`);
   await desktop.getByRole("button", { name: "调整长目标预算", exact: true }).click();
   await desktop.locator(".goal-budget-editor input").fill("4800000");
   await desktop.getByRole("button", { name: "保存预算并继续", exact: true }).click();
@@ -49,9 +50,9 @@ try {
   await desktop.close();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(15000);
-  await page.goto("http://127.0.0.1:5199/scripts/fixtures/mobile.html?longgoal=1&spent=1");
+  await page.goto(`${origin}/scripts/fixtures/mobile.html?longgoal=1&spent=1`);
   await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "建造", exact: true }).click();
-  await page.getByText("Loom 账号页重做", { exact: true }).click();
+  await page.locator('.m-body[data-side="0"]').getByRole("button", { name: /Loom 账号页重做/ }).click();
   await page.getByRole("navigation", { name: "建造支路" }).getByRole("button", { name: "运行", exact: true }).click();
   await page.locator(".goal-budget-editor").waitFor();
   assert.equal(await page.getByRole("button", { name: "继续目标", exact: true }).isEnabled(), false);

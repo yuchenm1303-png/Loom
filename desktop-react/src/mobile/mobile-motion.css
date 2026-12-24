@@ -66,7 +66,7 @@ html[data-loom-surface="mobile"] [data-phase="exiting"] > .m-scrim { opacity: 0;
 .m-sheet-host[data-drag] > .m-sheet, html[data-loom-surface="mobile"] .m-sheet-host[data-drag] > .m-scrim { transition: none; }
 .m-sheet-head { touch-action: none; }
 .m-grip { transition: background-color var(--loom-dur-fast) var(--loom-ease-out); }
-.m-sheet-host[data-drag] .m-grip { background: rgba(224, 230, 242, .42); }
+.m-sheet-host[data-drag] .m-grip { background: var(--loom-workspace-muted); }
 
 /* Marks -------------------------------------------------------------------------------------------------- */
 .m-nav button[aria-current="page"] i svg { animation: m-glyph-land var(--loom-dur-slow) var(--m-lively); }

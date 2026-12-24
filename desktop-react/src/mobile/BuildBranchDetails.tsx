@@ -107,7 +107,7 @@ export function BuildBranchDetails({
             <span>
               <strong>{model?.name || model?.model || "模型信息尚未就绪"}</strong>
               <small>
-                {[model?.groupName || model?.adapter, `推理 ${model?.reasoning?.value || "模型默认"}`]
+                {[model?.groupName || model?.adapter, `推理 ${model?.reasoning?.options?.find((option) => option.value === model.reasoning?.value)?.label || model?.reasoning?.value || "模型默认"}`]
                   .filter(Boolean)
                   .join(" · ")}
               </small>
