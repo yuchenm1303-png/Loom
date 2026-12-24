@@ -1,0 +1,70 @@
+/* The pinwheel companion (PinwheelCompanion.tsx). A perch without height stands in the flow right above the composer, on
+   its column; the figure hangs from it and is drawn before the composer, which covers whatever reaches below its top edge. */
+.pinwheel-perch {
+  position: relative;
+  /* Over the conversation and the fade at its foot (3), under the composer (.composer-wrap, 5) and all that opens from it. */
+  z-index: 4;
+  box-sizing: border-box;
+  height: 0;
+  width: min(var(--content-width), calc(100% - 2 * (var(--ws-gutter) + var(--ws-scroll-inset, 0px))));
+  margin-inline: auto;
+}
+
+.pinwheel {
+  --pinwheel-unit: .255;
+  --pinwheel-under: 24px;
+  --pinwheel-past: 34px;
+  position: absolute;
+  /* The composer's box starts 12px below the perch (.composer-wrap's own inset). */
+  bottom: calc(-12px - var(--pinwheel-under));
+  right: calc(-1 * var(--pinwheel-past));
+  width: 460px;
+  max-width: calc(100% + var(--pinwheel-past));
+  height: 290px;
+  overflow: hidden;
+  /* Nothing that happens in here can concern the page around it. */
+  contain: strict;
+  pointer-events: none;
+}
+
+.pinwheel > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pinwheel > button {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.pinwheel > button:focus-visible {
+  outline: 2px solid var(--pl-focus, rgba(167, 151, 245, .55));
+  outline-offset: 3px;
+}
+
+/* The conversation ends above her, and the project line keeps to her left. */
+:root .app-shell .workspace[data-companion="pinwheel"] .transcript:not(.is-empty) { padding-bottom: 188px; }
+:root .app-shell .workspace[data-companion="pinwheel"] .project-git-bar { box-sizing: border-box; padding-right: 356px; }
+
+/* A narrow column (a split view, a small window): a size smaller, and the project line gets what that frees. */
+@container loom-workspace (max-width: 680px) {
+  .pinwheel { --pinwheel-unit: .2; height: 250px; }
+  :root .app-shell .workspace[data-companion="pinwheel"] .transcript:not(.is-empty) { padding-bottom: 156px; }
+  :root .app-shell .workspace[data-companion="pinwheel"] .project-git-bar { padding-right: 276px; }
+}
+/* Narrower still, the project line would be pushed into a column of single words: she steps aside. */
+@container loom-workspace (max-width: 460px) {
+  .pinwheel-perch { display: none; }
+  :root .app-shell .workspace[data-companion="pinwheel"] .transcript:not(.is-empty) { padding-bottom: 28px; }
+  :root .app-shell .workspace[data-companion="pinwheel"] .project-git-bar { padding-right: 0; }
+}

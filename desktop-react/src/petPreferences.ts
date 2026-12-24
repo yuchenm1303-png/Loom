@@ -1,27 +1,36 @@
 import { useSyncExternalStore } from "react";
 
 export const DESKTOP_SETTINGS_STORAGE_KEY = "loom.settings.desktop.v2";
-export const DEFAULT_PET_ENABLED = false;
-const PET_CHANGED_EVENT = "loom:pet-visibility-changed";
-let sessionPreference: boolean | undefined;
 
-function readPersistedPreference(): boolean {
+/** Who keeps the message box company: one at a time, they share its top edge. */
+export type Companion = "pinwheel" | "pet" | "off";
+export const DEFAULT_COMPANION: Companion = "pinwheel";
+const COMPANION_CHANGED_EVENT = "loom:companion-changed";
+let sessionPreference: Companion | undefined;
+
+/** Reads the saved appearance. Before there was a choice the pet had a switch of its own: whoever turned it on keeps it. */
+export function companionOf(appearance: { companion?: unknown; petEnabled?: unknown } | null | undefined): Companion {
+  const saved = appearance?.companion;
+  if (saved === "pinwheel" || saved === "pet" || saved === "off") return saved;
+  return appearance?.petEnabled === true ? "pet" : DEFAULT_COMPANION;
+}
+
+function readPersistedPreference(): Companion {
   try {
-    const settings = JSON.parse(window.localStorage.getItem(DESKTOP_SETTINGS_STORAGE_KEY) || "{}");
-    return settings?.appearance?.petEnabled === true;
+    return companionOf(JSON.parse(window.localStorage.getItem(DESKTOP_SETTINGS_STORAGE_KEY) || "{}")?.appearance);
   } catch {
-    return DEFAULT_PET_ENABLED;
+    return DEFAULT_COMPANION;
   }
 }
 
-function snapshot(): boolean {
+function snapshot(): Companion {
   return sessionPreference ?? readPersistedPreference();
 }
 
 /** Settings owns persistence; this also works when local storage is unavailable. */
-export function applyPetVisibility(enabled: unknown): void {
-  sessionPreference = enabled === true;
-  window.dispatchEvent(new Event(PET_CHANGED_EVENT));
+export function applyCompanion(companion: Companion): void {
+  sessionPreference = companion;
+  window.dispatchEvent(new Event(COMPANION_CHANGED_EVENT));
 }
 
 function subscribe(onChange: () => void): () => void {
@@ -30,14 +39,14 @@ function subscribe(onChange: () => void): () => void {
     sessionPreference = readPersistedPreference();
     onChange();
   };
-  window.addEventListener(PET_CHANGED_EVENT, onChange);
+  window.addEventListener(COMPANION_CHANGED_EVENT, onChange);
   window.addEventListener("storage", onStorage);
   return () => {
-    window.removeEventListener(PET_CHANGED_EVENT, onChange);
+    window.removeEventListener(COMPANION_CHANGED_EVENT, onChange);
     window.removeEventListener("storage", onStorage);
   };
 }
 
-export function usePetEnabled(): boolean {
-  return useSyncExternalStore(subscribe, snapshot, () => DEFAULT_PET_ENABLED);
+export function useCompanion(): Companion {
+  return useSyncExternalStore(subscribe, snapshot, () => DEFAULT_COMPANION);
 }

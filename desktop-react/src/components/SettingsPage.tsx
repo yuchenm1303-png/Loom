@@ -55,7 +55,7 @@ import { useI18n } from "../i18n";
 import { isLoomWebRuntime } from "../webBridge";
 import { applyThemePreference, type LoomThemePreference } from "../theme";
 import { applyProgressFeedback } from "../progressFeedback";
-import { applyPetVisibility, DEFAULT_PET_ENABLED, DESKTOP_SETTINGS_STORAGE_KEY } from "../petPreferences";
+import { applyCompanion, companionOf, DEFAULT_COMPANION, DESKTOP_SETTINGS_STORAGE_KEY, type Companion } from "../petPreferences";
 import { useMotionPresence } from "../motion/useMotionPresence";
 import { usePaintedOnce } from "../motion/usePaintedOnce";
 import { RETAIN } from "../motion/tokens";
@@ -130,7 +130,7 @@ type AppearanceSettings = {
   chatFontSize: number;
   messageLineHeight: "compact" | "comfortable" | "relaxed";
   ambientEffects: boolean;
-  petEnabled: boolean;
+  companion: Companion;
   codeFont: string;
   codeFontSize: number;
   codeLineHeight: "compact" | "comfortable" | "relaxed";
@@ -227,7 +227,7 @@ const DEFAULT_APPEARANCE: AppearanceSettings = {
   chatFontSize: 14,
   messageLineHeight: "comfortable",
   ambientEffects: true,
-  petEnabled: DEFAULT_PET_ENABLED,
+  companion: DEFAULT_COMPANION,
   codeFont: "system",
   codeFontSize: 12,
   codeLineHeight: "comfortable",
@@ -467,7 +467,7 @@ function mergedSettings(runtime: RuntimeView): DesktopSettings {
       ...(server.capabilities ?? {}),
       ...(local.capabilities ?? {}),
     },
-    appearance: { ...DEFAULT_APPEARANCE, ...(server.appearance ?? {}), ...(local.appearance ?? {}) },
+    appearance: { ...DEFAULT_APPEARANCE, ...(server.appearance ?? {}), ...(local.appearance ?? {}), companion: companionOf(local.appearance) },
     shortcuts: mergeShortcutSettings({ ...(server.shortcuts ?? {}), ...(local.shortcuts ?? {}) }),
     terminal: { ...DEFAULT_TERMINAL, ...(server.terminal ?? {}), ...(local.terminal ?? {}) },
     browser: { ...DEFAULT_BROWSER, ...(server.browser ?? {}), ...(local.browser ?? {}) },
@@ -503,7 +503,7 @@ function applyAppearance(settings: DesktopSettings): void {
   document.documentElement.dataset.loomReducedMotion = String(appearance.reducedMotion);
   document.documentElement.dataset.loomDensity = appearance.density;
   document.documentElement.dataset.loomAmbientEffects = String(appearance.ambientEffects);
-  applyPetVisibility(appearance.petEnabled);
+  applyCompanion(companionOf(settings.appearance));
   document.documentElement.dataset.loomCodeWrap = String(appearance.codeWrap);
   document.documentElement.style.setProperty("--content-width", CONVERSATION_WIDTH_VALUES[appearance.conversationWidth] ?? CONVERSATION_WIDTH_VALUES.balanced);
   document.documentElement.style.setProperty("--sidebar-width", SIDEBAR_WIDTH_VALUES[appearance.sidebarWidth] ?? SIDEBAR_WIDTH_VALUES.standard);
@@ -566,6 +566,7 @@ function SelectControl({ value, options, onChange, label }: { value: string; opt
   );
 }
 
+const COMPANION_OPTIONS: { value: Companion; label: string }[] = [{ value: "pinwheel", label: "Pinwheel" }, { value: "pet", label: "Loom pet" }, { value: "off", label: "Hidden" }];
 const SCALE_OPTIONS = (["90", "100", "110", "120", "130"] as const).map((value) => ({ value, label: `${value}%` }));
 
 // A summary value that plays a one-off "settled" cue when it changes. Nothing
@@ -696,7 +697,7 @@ export function SettingsPage({ runtime, models, threadId, running, onRefreshMode
           ...local,
           agent: result.settings.agent,
           capabilities: { ...DEFAULT_CAPABILITIES, ...(result.settings.capabilities ?? {}), ...(local.capabilities ?? {}) },
-          appearance: { ...DEFAULT_APPEARANCE, ...(result.settings.appearance ?? {}), ...(local.appearance ?? {}) },
+          appearance: { ...DEFAULT_APPEARANCE, ...(result.settings.appearance ?? {}), ...(local.appearance ?? {}), companion: companionOf(local.appearance) },
           shortcuts: mergeShortcutSettings({ ...(result.settings.shortcuts ?? {}), ...(local.shortcuts ?? {}) }),
           terminal: { ...DEFAULT_TERMINAL, ...(result.settings.terminal ?? {}), ...(local.terminal ?? {}) },
           browser: { ...DEFAULT_BROWSER, ...(result.settings.browser ?? {}), ...(local.browser ?? {}) },
@@ -1082,7 +1083,7 @@ export function SettingsPage({ runtime, models, threadId, running, onRefreshMode
             <PreferenceRow icon={Gauge} title="Content density" detail="Set the spacing between interface elements."><SelectControl label="Content density" value={appearance.density} options={[{ value: "compact", label: "Compact" }, { value: "comfortable", label: "Comfortable" }, { value: "spacious", label: "Spacious" }]} onChange={(value) => void saveSetting("appearance.density", value)} /></PreferenceRow>
             <PreferenceRow icon={Moon} title="Reduce motion" detail="Minimize decorative transitions, pulses, and status animation."><SettingSwitch checked={appearance.reducedMotion} label="Reduce motion" onChange={(value) => void saveSetting("appearance.reducedMotion", value)} /></PreferenceRow>
             <PreferenceRow icon={Sparkles} title="Ambient effects" detail="Show the subtle conversation glow and background atmosphere behind messages."><SettingSwitch checked={appearance.ambientEffects} label="Ambient conversation effects" onChange={(value) => void saveSetting("appearance.ambientEffects", value)} /></PreferenceRow>
-            <PreferenceRow icon={Bot} title="Loom pet" detail="Show the interactive companion above the message box. Hidden by default."><SettingSwitch checked={appearance.petEnabled === true} label="Loom pet" onChange={(value) => void saveSetting("appearance.petEnabled", value)} /></PreferenceRow>
+            <PreferenceRow icon={Bot} title="Companion" detail="Choose who sits on the message box. Decorative only."><SegmentedControl label="Companion" value={appearance.companion} options={COMPANION_OPTIONS} onChange={(value) => void saveSetting("appearance.companion", value)} /></PreferenceRow>
           </div>
         </Section>
 

@@ -17,7 +17,7 @@ const result = await build({
     import {createRoot} from 'react-dom/client';
     import {LoomPet} from './src/loomPetRuntime';
     import {LoomPetArt} from './src/LoomPetArt';
-    import {usePetEnabled, applyPetVisibility, DESKTOP_SETTINGS_STORAGE_KEY} from './src/petPreferences';
+    import {useCompanion, applyCompanion, DESKTOP_SETTINGS_STORAGE_KEY} from './src/petPreferences';
     import './src/components/composer.css';
     import './src/components/composer-stability.css';
     function Harness() {
@@ -25,10 +25,10 @@ const result = await build({
       const [approval,setApproval]=useState(false);
       const [completed,setCompleted]=useState(false);
       const [thread,setThread]=useState(1);
-      const enabled=usePetEnabled();
+      const enabled=useCompanion()==='pet';
       const enablePet=(value)=>{
-        localStorage.setItem(DESKTOP_SETTINGS_STORAGE_KEY,JSON.stringify({appearance:{petEnabled:value}}));
-        applyPetVisibility(value);
+        localStorage.setItem(DESKTOP_SETTINGS_STORAGE_KEY,JSON.stringify({appearance:{companion:value?'pet':'off'}}));
+        applyCompanion(value?'pet':'off');
       };
       window.petControls={setRunning,setApproval,setCompleted,setThread,enablePet};
       return <><div className="workspace"><div className="approval-card" hidden={!approval}><button onClick={()=>window.approved=true}>Approve</button></div>

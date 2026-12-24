@@ -29,7 +29,8 @@ import { ReviewInteractionBridge } from "./components/ReviewInteractionBridge";
 import { ReviewWorkspace } from "./components/ReviewWorkspace";
 import { RunProgress } from "./components/RunProgress";
 import { LoomPet } from "./loomPetRuntime";
-import { usePetEnabled } from "./petPreferences";
+import { PinwheelCompanion } from "./components/pinwheel/PinwheelCompanion";
+import { useCompanion } from "./petPreferences";
 import { SettingsComputerLogExport } from "./components/SettingsComputerLogExport";
 import { SettingsPage } from "./components/SettingsPage";
 import { Sidebar } from "./components/Sidebar";
@@ -416,7 +417,7 @@ export default function App() {
     const timer = window.setTimeout(() => window.dispatchEvent(new Event("loom:renderer-healthy")), 1000);
     return () => window.clearTimeout(timer);
   }, []);
-  const petEnabled = usePetEnabled();
+  const companion = useCompanion();
   const loom = useLoom();
   const account = useAccount();
   useEffect(() => {
@@ -1787,6 +1788,7 @@ export default function App() {
 
       <section
         className={`workspace ${threadSwitching ? "is-thread-switching" : ""}`.trim()}
+        data-companion={companion}
         data-handoff={handoffPresence.id === activeThreadId && handoffPresence.visible || undefined}
         style={splitThreadId ? { "--loom-split-ratio": splitRatio } as CSSProperties : undefined}
         aria-busy={threadSwitching ? true : undefined}
@@ -1944,7 +1946,8 @@ export default function App() {
               </div>
             </div>
           ) : null}
-          {petEnabled && thread && <LoomPet key={thread.id} running={running}
+          {companion === "pinwheel" && <PinwheelCompanion />}
+          {companion === "pet" && thread && <LoomPet key={thread.id} running={running}
             approval={thread.status === "waiting_approval" || visibleApproval}
             completed={thread.status === "completed"} />}
           <Composer
