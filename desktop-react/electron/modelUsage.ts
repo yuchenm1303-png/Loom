@@ -122,7 +122,7 @@ export class ModelUsageService {
   async query(spec: ModelLaunchSpec, force = false, accountToken?: string): Promise<ModelUsage> {
     const account = spec.authMode === "loom-account";
     const accountUrl = accountUsageEndpoint(spec);
-    const names: Record<string, string> = { minimax: "MiniMax", deepseek: "DeepSeek", intern: "Intern Discovery", "ant-ling": "Ant Ling", "opencode-go": "OpenCode Go", "opencode-console": "OpenCode Console", "managed-relay": "Muxway Relay" };
+    const names: Record<string, string> = { minimax: "MiniMax", deepseek: "DeepSeek", intern: "Intern Discovery", "ant-ling": "Ant Ling", "opencode-go": "OpenCode Go", "opencode-console": "OpenCode Console", "local-device": "本地模型", "managed-relay": "Muxway Relay" };
     const group = spec.selection?.startsWith("managed:") ? "managed-relay" : spec.selection?.split(":")[1];
     const target = account ? (accountUrl ? { provider: names[group || ""] || "Loom", url: accountUrl } : null) : usageEndpoint(spec.baseUrl);
     const credential = account ? accountToken : spec.apiKey;

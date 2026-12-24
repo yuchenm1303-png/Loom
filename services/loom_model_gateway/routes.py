@@ -13,7 +13,7 @@ PROVIDERS = {
 
 
 def gateway_path(group_id: str) -> str:
-    if group_id not in PROVIDERS:
+    if group_id != "local-device" and group_id not in PROVIDERS:
         raise ValueError("unknown built-in provider group")
     return "" if group_id == "ant-ling" else "/" + group_id
 
@@ -52,7 +52,7 @@ def request_route(path: str) -> tuple[str, str]:
     rest = path[len("/v1/"):]
     group = "ant-ling"
     prefix, _, suffix = rest.partition("/")
-    if prefix in PROVIDERS:
+    if prefix == "local-device" or prefix in PROVIDERS:
         group, rest = prefix, suffix
     allowed = {"models", "chat/completions", "usage"}
     if group == "opencode-go":

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from loom_image_capability import image_capability
 
-from .catalog import GROUPS, OPENCODE_CONSOLE_FREE_MODELS, is_opencode_console_free, selection_for_model
+from .catalog import OPENCODE_CONSOLE_FREE_MODELS, is_opencode_console_free, selection_for_model
 from .image_catalog import ImageCatalog
 
 
@@ -115,8 +115,8 @@ class CatalogSynchronizer:
             try:
                 manifest = self._manifest()
             except Exception:
-                for group in GROUPS:
-                    self.store.catalog_failure(group.id, "Catalog manifest is invalid; last successful catalog retained.")
+                for group in PROVIDERS:
+                    self.store.catalog_failure(group, "Catalog manifest is invalid; last successful catalog retained.")
                 return False
             with ThreadPoolExecutor(max_workers=len(PROVIDERS), thread_name_prefix="model-discovery") as pool:
                 list(pool.map(lambda group: self._refresh_provider(group, manifest), PROVIDERS))

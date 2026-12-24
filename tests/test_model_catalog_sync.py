@@ -119,13 +119,15 @@ def test_all_provider_discovery_is_independent_of_clients_and_keeps_global_denie
     store.set_global_model_group(1, "deepseek", False)
     sync.refresh()
     access = store.effective_access(7, {"enabled": True})
-    for group in GROUPS:
-        selection = selection_for_model(group.id, "future-model")
+    assert {group.id for group in GROUPS} == set(PROVIDERS) | {"local-device"}
+    assert not any(row["group_id"] == "local-device" for row in access["catalog"]["models"])
+    for group in PROVIDERS:
+        selection = selection_for_model(group, "future-model")
         # Metered Console discoveries deliberately start disabled.
-        assert decision(access, selection)["enabled"] == (group.id not in {"deepseek", "opencode-console"})
+        assert decision(access, selection)["enabled"] == (group not in {"deepseek", "opencode-console"})
     discovered = [row for row in access["catalog"]["models"]
                   if row["model"] == "future-model" and row["catalog_state"] == "available"]
-    assert len(discovered) == len(GROUPS)
+    assert len(discovered) == len(PROVIDERS)
     assert any(row["model"] == OPENCODE_CONSOLE_FREE_MODELS[0] and row["available"]
                for row in access["catalog"]["models"])
     # Discovery on a subsequent run must not reset individual rules.

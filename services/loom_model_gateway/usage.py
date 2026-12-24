@@ -12,7 +12,7 @@ import urllib.request
 from datetime import datetime
 
 NAMES = {"minimax": "MiniMax", "deepseek": "DeepSeek", "opencode-go": "OpenCode Go", "opencode-console": "OpenCode Console",
-         "intern": "Intern Discovery", "ant-ling": "Ant Ling", "managed-relay": "Muxway Relay"}
+         "intern": "Intern Discovery", "ant-ling": "Ant Ling", "local-device": "本地模型", "managed-relay": "Muxway Relay"}
 CONSOLES = {"intern": "https://discovery.intern-ai.org.cn/token-plan/home",
             "ant-ling": "https://chat.ant-ling.com", "opencode-go": "https://opencode.ai/console", "opencode-console": "https://opencode.ai/console"}
 

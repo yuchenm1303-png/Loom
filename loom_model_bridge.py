@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from loom_image_capability import ImageCapabilityStore, image_capability, image_support
 from loom_builtin_models import account_builtin_profile, validate_model_connection
+from services.loom_model_policy.catalog import DEVICE_MODEL, DEVICE_SELECTION, LEGACY_DEVICE_SELECTION
 
 import hashlib
 import json
@@ -1174,6 +1175,10 @@ def _safe_intern(model: str) -> dict[str, Any]:
 
 def _base_profile_for_selection(store: ModelConfigStore, selection: str) -> dict[str, Any]:
     requested = str(selection or "").strip()
+    if requested in {DEVICE_SELECTION, LEGACY_DEVICE_SELECTION}:
+        return {"selection": DEVICE_SELECTION, "model": DEVICE_MODEL, "kind": "builtin",
+                "id": "local-device-" + DEVICE_MODEL, "groupId": "local-device",
+                "groupName": "本地模型", "groupOrder": 44, "available": True}
     if requested.startswith(INTERN_SELECTION_PREFIX):
         return _safe_intern(urllib.parse.unquote(requested[len(INTERN_SELECTION_PREFIX):]))
     minimax_model = _minimax_model_from_selection(requested)

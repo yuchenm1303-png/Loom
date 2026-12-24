@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
-from .catalog import DEVICE_MODEL, DEVICE_SELECTION, is_device_model, GROUPS, GROUP_BY_ID, MODEL_BY_ID, MODELS, group_for_selection, model_for_selection, selection_for_model, is_opencode_console_free
+from .catalog import DEVICE_GROUP, LEGACY_DEVICE_SELECTION, DEVICE_MODEL, DEVICE_SELECTION, is_device_model, GROUPS, GROUP_BY_ID, MODEL_BY_ID, MODELS, group_for_selection, model_for_selection, selection_for_model, is_opencode_console_free
 
 DEFAULT_MODEL_IDS = tuple(item.id for item in MODELS)
 CATALOG_RETIRE_GRACE_SECONDS = 300
@@ -173,6 +173,22 @@ class PolicyStore:
                     VALUES (?, 1, ?, NULL)""",
                     (model_id, now),
                 )
+            # Move the old relay entry and all its grants together. Preserve an
+            # existing device-group decision on subsequent service starts.
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM provider_catalog WHERE model_id=? AND source='device'",
+                          (LEGACY_DEVICE_SELECTION,)).fetchone():
+                db.execute("""INSERT OR IGNORE INTO global_model_group_rules
+                    SELECT ?, enabled, updated_at, updated_by FROM global_model_group_rules
+                    WHERE group_id='managed-relay'""", (DEVICE_GROUP,))
+                for table in ("global_model_rules", "model_group_rules", "user_model_rules",
+                              "provider_image_capabilities", "provider_catalog_omissions"):
+                    db.execute(f"UPDATE OR IGNORE {table} SET model_id=? WHERE model_id=?",
+                               (DEVICE_SELECTION, LEGACY_DEVICE_SELECTION))
+                    db.execute(f"DELETE FROM {table} WHERE model_id=?", (LEGACY_DEVICE_SELECTION,))
+                db.execute("UPDATE provider_catalog SET model_id=?, group_id=? WHERE model_id=?",
+                           (DEVICE_SELECTION, DEVICE_GROUP, LEGACY_DEVICE_SELECTION))
+            db.execute("COMMIT")
             for group in GROUPS:
                 db.execute(
                     """INSERT OR IGNORE INTO global_model_group_rules(group_id, enabled, updated_at, updated_by)
@@ -279,8 +295,8 @@ class PolicyStore:
             db.execute("INSERT OR IGNORE INTO global_model_rules VALUES (?, 0, ?, NULL)", (DEVICE_SELECTION, now))
             db.execute(
                 """INSERT OR REPLACE INTO provider_catalog VALUES
-                (?, 'managed-relay', ?, 'Qwen3.5-9B · Local GPU', 1, 'device', ?)""",
-                (DEVICE_SELECTION, DEVICE_MODEL, now),
+                (?, ?, ?, 'Qwen3.5-9B · Local GPU', 1, 'device', ?)""",
+                (DEVICE_SELECTION, DEVICE_GROUP, DEVICE_MODEL, now),
             )
             db.execute("DELETE FROM provider_catalog_omissions WHERE model_id=?", (DEVICE_SELECTION,))
             db.execute("COMMIT")
@@ -319,12 +335,12 @@ class PolicyStore:
         return content
 
     def replace_provider_catalog(self, group_id: str, models: list[dict[str, Any]], source: str = "provider") -> None:
-        if group_id not in GROUP_BY_ID or not models or len(models) > 2000:
+        if group_id == DEVICE_GROUP or group_id not in GROUP_BY_ID or not models or len(models) > 2000:
             raise ValueError("invalid or empty provider catalog")
         if any(group_for_selection(item["model_id"]) != group_id
             or selection_for_model(group_id, item["model"]) != item["model_id"] for item in models):
             raise ValueError("model does not belong to provider")
-        # The device shares the relay protocol, not the external provider's inventory.
+        # Reserve the old device ID so discovery cannot route it to an external provider.
         models = [item for item in models if not is_device_model(group_id, item["model"])]
         if not models:
             raise ValueError("no provider models after excluding reserved device names")
@@ -335,8 +351,6 @@ class PolicyStore:
             previous = db.execute("SELECT model_id FROM provider_catalog WHERE group_id=?", (group_id,)).fetchall()
             for row in previous:
                 model_id = row["model_id"]
-                if model_id == DEVICE_SELECTION:
-                    continue
                 if model_id in incoming:
                     db.execute("DELETE FROM provider_catalog_omissions WHERE model_id=?", (model_id,))
                     continue

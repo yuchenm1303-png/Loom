@@ -37,10 +37,11 @@ Admins can change a user's model access from `admin.smirel.com`. The gateway che
 
 The gateway reads Ant Ling's upstream secret from `LOOM_ANT_LING_API_KEY`. A populated `.env.models` must never be committed. The desktop must never receive this value.
 
-## Qwen device in the managed relay group
+## 本地模型 (local-device)
 
-The optional selection `managed:qwen3.5-9b-local` uses the existing Loom model
-policy and the managed relay picker. The gateway routes only that model to a
+The optional selection `builtin:local-device:qwen3.5-9b-local` uses the independent
+本地模型 group and `/model/v1/local-device/chat/completions`. The policy service
+migrates the previous managed selection and its rules on startup. The gateway routes only that model to a
 single outbound HTTPS worker. It never sends device prompts to Muxway. The
 computer owner controls the inference process and can see input. Tell users
 which computer will process their data before granting access.
@@ -61,7 +62,7 @@ which computer will process their data before granting access.
    Only the device API uses the device key. The local model receives no
    account headers. Polling does not call the local inference server.
 4. Review account and group denials before enabling the model globally under
-   Muxway Relay. As for other built-ins, a global denial wins over individual
+   本地模型. As for other built-ins, a global denial wins over individual
    grants, and an enabled global rule allows accounts without overrides.
    Disable the rule to stop new requests. Rotate the digest and device key
    together to revoke a connector.

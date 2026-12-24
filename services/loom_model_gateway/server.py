@@ -11,7 +11,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from services.loom_model_policy.catalog import is_device_model, selection_for_model, is_opencode_console_free
+from services.loom_model_policy.catalog import DEVICE_GROUP, is_device_model, selection_for_model, is_opencode_console_free
 from .device import DeviceBroker, DeviceError
 from .routes import PROVIDERS, request_route, server_upstreams
 from .usage import UsageService, snapshot
@@ -61,7 +61,7 @@ class LoomModelGateway:
     def usage(self, authorization: str, group_id: str, model: str, force=False):
         self.authorize_model(authorization, model, group_id)
         if is_device_model(group_id, model):
-            return snapshot(group_id, "unsupported", code="LOCAL_DEVICE", scope="device")
+            return snapshot(DEVICE_GROUP, "unsupported", code="LOCAL_DEVICE", scope="device")
         base, key = self._upstream(group_id)
         result = self.usage_service.query(group_id, base, key, model, force)
         # These are the upstream account/key's shared limits, not an allocation
@@ -160,6 +160,10 @@ class LoomModelGateway:
         normalized = str(model or "").strip()
         if not normalized:
             raise GatewayError(HTTPStatus.BAD_REQUEST, "MODEL_REQUIRED", "model is required.")
+        if is_device_model(group_id, normalized):
+            # Older desktop clients still call the relay path. Always authorize
+            # against the independent device group before accepting the job.
+            group_id = DEVICE_GROUP
         access = self._account_access(authorization)
         supported = {item.casefold() for item in self._catalog_models(access, group_id)}
         if normalized.casefold() not in supported:

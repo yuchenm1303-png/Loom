@@ -73,3 +73,14 @@ test("cross-provider identity substitution is rejected for both affected provide
   assert.ok(result.catalog.providers.every(item => item.client_error === "invalid-provider-catalog"));
   assert.deepEqual(new Set(result.catalog.models.map(item => item.model)), new Set(["omen-alpha", "big-pickle"]));
 });
+
+test("device catalog is independent of relay permissions and discovery", () => {
+  const local = { ...row("local-device", "qwen3.5-9b-local"), group_name: "本地模型", source: "device" };
+  const relay = { ...row("managed-relay", "other"), model_id: "managed:other" };
+  const data = payload([local, relay]);
+  data.decisions[1].enabled = false;
+  const synced = reconcileModelCatalog(data, null);
+  assert.equal(synced.catalog.models.find(m => m.model_id === local.model_id).group_name, "本地模型");
+  assert.deepEqual(synced.models, [local.model_id]);
+  assert.equal(synced.catalog.providers.find(p => p.group_id === "local-device").client_error, undefined);
+});

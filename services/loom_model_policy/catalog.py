@@ -5,11 +5,13 @@ from urllib.parse import quote, unquote
 
 
 DEVICE_MODEL = "qwen3.5-9b-local"
-DEVICE_SELECTION = "managed:" + DEVICE_MODEL
+DEVICE_GROUP = "local-device"
+DEVICE_SELECTION = "builtin:local-device:" + DEVICE_MODEL
+LEGACY_DEVICE_SELECTION = "managed:" + DEVICE_MODEL
 
 
 def is_device_model(group: str, model: str) -> bool:
-    return group == "managed-relay" and model.strip().casefold() == DEVICE_MODEL
+    return group in {DEVICE_GROUP, "managed-relay"} and model.strip().casefold() == DEVICE_MODEL
 
 
 @dataclass(frozen=True)
@@ -111,6 +113,7 @@ GROUPS = (
     CatalogGroup("ant-ling", "Ant Ling", ("builtin:ant-ling",)),
     CatalogGroup("opencode-go", "OpenCode Go", ("builtin:opencode-go:",)),
     CatalogGroup("opencode-console", "OpenCode Console", ("builtin:opencode-console:",)),
+    CatalogGroup(DEVICE_GROUP, "本地模型", ("builtin:local-device:",)),
     CatalogGroup("managed-relay", "Muxway Relay", ("managed:", "builtin:cqu")),
 )
 
