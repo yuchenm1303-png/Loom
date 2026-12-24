@@ -16,7 +16,7 @@ from app.ai import AIMessage, ChatRequest, MessageRole, ModelResponse, ModelUsag
 from .contracts import AgentEvent, AgentEventKind
 from .memory_pipeline import MemoryPipeline
 from .memory_runtime import MemoryExtractionResult, MemoryRuntime
-from .memory_store import MemoryCategory, MemoryScope, MemoryStore, redact_secrets
+from .memory_store import MAX_MEMORY_ATTEMPTS, MemoryCategory, MemoryScope, MemoryStore, redact_secrets
 from .storage import utc_now
 
 
@@ -232,6 +232,15 @@ class MemorySemanticStore:
                 (utc_now(),),
             )
 
+            # Retire old retries (including interrupted final attempts) once on upgrade.
+            connection.execute(
+                """
+                UPDATE memory_semantic_jobs SET status = 'paused', retry_at = 0
+                WHERE status IN ('retry', 'pending') AND attempts >= ?
+                """,
+                (MAX_MEMORY_ATTEMPTS,),
+            )
+
     def enqueue(self, extraction_id: str, source_session_id: str) -> bool:
         extraction = _required(extraction_id, "extraction_id")
         session = _required(source_session_id, "source_session_id")
@@ -264,11 +273,11 @@ class MemorySemanticStore:
             rows = connection.execute(
                 """
                 SELECT * FROM memory_semantic_jobs
-                WHERE status IN ('pending', 'retry')
+                WHERE status IN ('pending', 'retry') AND attempts < ?
                 ORDER BY retry_at ASC, updated_at ASC
                 LIMIT ?
                 """,
-                (cap,),
+                (MAX_MEMORY_ATTEMPTS, cap),
             ).fetchall()
         return tuple(_job_from_row(row) for row in rows)
 
@@ -289,7 +298,7 @@ class MemorySemanticStore:
                 if str(row["status"]) not in {"pending", "retry"}:
                     connection.execute("ROLLBACK")
                     return None
-                if float(row["retry_at"] or 0.0) > now_epoch:
+                if int(row["attempts"]) >= MAX_MEMORY_ATTEMPTS or float(row["retry_at"]) > now_epoch:
                     connection.execute("ROLLBACK")
                     return None
                 connection.execute(
@@ -311,7 +320,7 @@ class MemorySemanticStore:
                 raise
         return _job_from_row(row)
 
-    def fail(self, extraction_id: str, error: str) -> float:
+    def fail(self, extraction_id: str, error: str) -> float | None:
         key = _required(extraction_id, "extraction_id")
         now = utc_now()
         with self.memory_store._lock, self.memory_store._connect() as connection:
@@ -320,16 +329,17 @@ class MemorySemanticStore:
                 (key,),
             ).fetchone()
             attempts = max(1, int(row["attempts"] or 1)) if row is not None else 1
-            delay = min(900.0, 10.0 * (2 ** min(6, attempts - 1)))
-            retry_at = time.time() + delay
+            delay = 10.0 * 2**(attempts - 1) if attempts < MAX_MEMORY_ATTEMPTS else None
+            retry_at = time.time() + delay if delay is not None else 0.0
             connection.execute(
                 """
                 UPDATE memory_semantic_jobs
-                SET status = 'retry', retry_at = ?, last_error = ?,
+                SET status = ?, retry_at = ?, last_error = ?,
                     updated_at = ?
                 WHERE extraction_id = ?
                 """,
                 (
+                    "retry" if delay is not None else "paused",
                     retry_at,
                     redact_secrets(str(error or ""))[:2000],
                     now,
@@ -925,6 +935,7 @@ class SemanticMemoryRuntime(MemoryRuntime):
                 "semantic_pending": counts.get("pending", 0),
                 "semantic_running": counts.get("running", 0),
                 "semantic_retry": counts.get("retry", 0),
+                "semantic_paused": counts.get("paused", 0),
                 "semantic_completed": counts.get("completed", 0),
                 "semantic_scheduled": (
                     self._semantic_pipeline.pending_count()
@@ -991,7 +1002,7 @@ class SemanticMemoryRuntime(MemoryRuntime):
             )
         except Exception as exc:
             delay = self.memory_semantic_store.fail(extraction_id, str(exc))
-            if pipeline is not None:
+            if pipeline is not None and delay is not None:
                 pipeline.schedule(extraction_id, delay=delay)
             return
 

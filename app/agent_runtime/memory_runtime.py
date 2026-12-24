@@ -15,6 +15,7 @@ from .contracts import AgentEvent, AgentEventKind, AgentSession, AgentStatus
 from .context_state import WorldStateEnvelope
 from .memory_pipeline import MemoryPipeline
 from .memory_store import (
+    MAX_MEMORY_ATTEMPTS,
     MemoryCandidate,
     MemoryCategory,
     MemoryEvidence,
@@ -444,6 +445,7 @@ class MemoryRuntime(MultiAgentRuntime):
                 "last_turn_id": state.last_turn_id,
                 "last_success_at": state.last_success_at,
                 "failure_count": state.failure_count,
+                "extraction_paused": state.failure_count >= MAX_MEMORY_ATTEMPTS,
                 "retry_at": state.retry_at,
                 "last_error": state.last_error,
             }
@@ -577,8 +579,18 @@ class MemoryRuntime(MultiAgentRuntime):
         with guard:
             return bool(tokens)
 
+    def _latest_memory_terminal(self, session_id: str) -> AgentEvent | None:
+        last_event = getattr(self.store, "last_event", None)
+        if callable(last_event):
+            return last_event(session_id, _MEMORY_TERMINALS)
+        return next(
+            (event for event in reversed(self.store.events(session_id)) if event.kind in _MEMORY_TERMINALS),
+            None,
+        )
+
     def _process_memory_session(self, session_id: str) -> None:
         pipeline = self._memory_pipeline
+        terminal = None
         try:
             session = self.store.load(session_id)
             if (session.status in {AgentStatus.RUNNING, AgentStatus.WAITING_APPROVAL}
@@ -587,12 +599,27 @@ class MemoryRuntime(MultiAgentRuntime):
                     # At least a second: with a tiny idle setting this would otherwise spin for the whole turn.
                     pipeline.schedule(session_id, delay=max(1.0, self.memory_idle_seconds))
                 return
+            terminal = self._latest_memory_terminal(session_id)
+            if terminal is None:
+                return
+            state = self.memory_store.thread_state(session_id)
+            if state.failed_for(terminal.event_id, terminal.created_at):
+                if state.failure_count >= MAX_MEMORY_ATTEMPTS:
+                    return
+                remaining = state.retry_at - time.time()
+                if remaining > 0 and pipeline is not None:
+                    pipeline.schedule(session_id, delay=remaining)
+                    return
             self.extract_memory_from_events(session_id)
         except FileNotFoundError:
             return
         except Exception as exc:
-            delay = self.memory_store.mark_thread_failure(session_id, str(exc))
-            if pipeline is not None:
+            delay = self.memory_store.mark_thread_failure(
+                session_id, str(exc),
+                terminal_id=terminal.event_id if terminal else "",
+                created_at=terminal.created_at if terminal else "",
+            )
+            if pipeline is not None and delay is not None:
                 pipeline.schedule(session_id, delay=delay)
 
     def _ensure_memory_backlog_scheduled(self) -> None:
@@ -634,25 +661,18 @@ class MemoryRuntime(MultiAgentRuntime):
                 # Only the newest completed turn matters here. This runs for every
                 # session once per run, so parsing each whole log would cost the
                 # size of the store.
-                last_event = getattr(self.store, "last_event", None)
-                if callable(last_event):
-                    terminal = last_event(session_id, _MEMORY_TERMINALS)
-                else:
-                    terminal = next(
-                        (
-                            event
-                            for event in reversed(self.store.events(session_id))
-                            if event.kind in _MEMORY_TERMINALS
-                        ),
-                        None,
-                    )
+                terminal = self._latest_memory_terminal(session_id)
                 if terminal is None:
                     continue
                 self._capture_memory_handoff(terminal)
                 state = self.memory_store.thread_state(session_id)
                 if state.last_event_id == terminal.event_id:
                     continue
-                delay = max(0.0, state.retry_at - now) if state.retry_at else 0.0
+                delay = 0.0
+                if state.failed_for(terminal.event_id, terminal.created_at):
+                    if state.failure_count >= MAX_MEMORY_ATTEMPTS:
+                        continue
+                    delay = max(0.0, state.retry_at - now)
                 pipeline.schedule(session_id, delay=delay)
             except Exception:
                 continue

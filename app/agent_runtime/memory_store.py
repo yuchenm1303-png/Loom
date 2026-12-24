@@ -19,6 +19,9 @@ from .memory_retrieval import rank as rank_memory
 from .storage import utc_now
 
 
+MAX_MEMORY_ATTEMPTS = 3
+
+
 class MemoryScope(str, Enum):
     GLOBAL = "global"
     WORKSPACE = "workspace"
@@ -180,10 +183,19 @@ class MemoryThreadState:
     last_event_id: str = ""
     last_turn_id: str = ""
     last_success_at: str = ""
+    failed_terminal_id: str = ""
     failure_count: int = 0
     retry_at: float = 0.0
     last_error: str = ""
     updated_at: str = ""
+
+    def failed_for(self, terminal_id: str, created_at: str) -> bool:
+        if not self.failure_count:
+            return False
+        # Older databases have only the time of the last failure.
+        if not self.failed_terminal_id:
+            return created_at <= self.updated_at
+        return self.failed_terminal_id == terminal_id
 
 
 _SECRET_ASSIGNMENT_RE = re.compile(
@@ -362,6 +374,11 @@ class MemoryStore:
                     PRIMARY KEY(session_id, turn_id)
                 );
                 """
+            )
+            _ensure_column(connection, "memory_thread_state", "failed_terminal_id", "TEXT NOT NULL DEFAULT ''")
+            connection.execute(
+                "UPDATE memory_thread_state SET retry_at = 0 WHERE failure_count >= ? AND retry_at != 0",
+                (MAX_MEMORY_ATTEMPTS,),
             )
             _ensure_column(
                 connection,
@@ -1480,6 +1497,7 @@ class MemoryStore:
             last_event_id=str(row["last_event_id"] or ""),
             last_turn_id=str(row["last_turn_id"] or ""),
             last_success_at=str(row["last_success_at"] or ""),
+            failed_terminal_id=str(row["failed_terminal_id"] or ""),
             failure_count=int(row["failure_count"] or 0),
             retry_at=float(row["retry_at"] or 0.0),
             last_error=str(row["last_error"] or ""),
@@ -1507,6 +1525,7 @@ class MemoryStore:
                     last_event_id = excluded.last_event_id,
                     last_turn_id = excluded.last_turn_id,
                     last_success_at = excluded.last_success_at,
+                    failed_terminal_id = '',
                     failure_count = 0,
                     retry_at = 0,
                     last_error = '',
@@ -1522,47 +1541,40 @@ class MemoryStore:
             )
         return self.thread_state(key)
 
-    def mark_thread_failure(self, session_id: str, error: str) -> float:
+    def mark_thread_failure(
+        self, session_id: str, error: str, *, terminal_id: str = "", created_at: str = "",
+    ) -> float | None:
         key = _key(session_id, "session_id")
         now = utc_now()
-        with self._lock, self._connect() as connection:
-            row = connection.execute(
-                """
-                SELECT failure_count FROM memory_thread_state
-                WHERE session_id = ?
-                """,
-                (key,),
-            ).fetchone()
-            failure_count = (
-                int(row["failure_count"] or 0) + 1
-                if row is not None
-                else 1
-            )
-            delay = min(
-                300.0,
-                5.0 * (2 ** min(6, failure_count - 1)),
-            )
-            retry_at = time.time() + delay
-            connection.execute(
-                """
-                INSERT INTO memory_thread_state(
-                    session_id, failure_count, retry_at,
-                    last_error, updated_at
-                ) VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT(session_id) DO UPDATE SET
-                    failure_count = excluded.failure_count,
-                    retry_at = excluded.retry_at,
-                    last_error = excluded.last_error,
-                    updated_at = excluded.updated_at
-                """,
-                (
-                    key,
-                    failure_count,
-                    retry_at,
-                    redact_secrets(str(error or ""))[:2000],
-                    now,
-                ),
-            )
+        with self._lock:
+            state = self.thread_state(key)
+            failures = state.failure_count if state.failed_for(terminal_id, created_at) else 0
+            failure_count = failures + 1
+            delay = 5.0 * 2**failures if failure_count < MAX_MEMORY_ATTEMPTS else None
+            retry_at = time.time() + delay if delay is not None else 0.0
+            with self._connect() as connection:
+                connection.execute(
+                    """
+                    INSERT INTO memory_thread_state(
+                        session_id, failed_terminal_id, failure_count, retry_at,
+                        last_error, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(session_id) DO UPDATE SET
+                        failed_terminal_id = excluded.failed_terminal_id,
+                        failure_count = excluded.failure_count,
+                        retry_at = excluded.retry_at,
+                        last_error = excluded.last_error,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        key,
+                        terminal_id,
+                        failure_count,
+                        retry_at,
+                        redact_secrets(str(error or ""))[:2000],
+                        now,
+                    ),
+                )
         return delay
 
 

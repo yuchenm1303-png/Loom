@@ -465,3 +465,92 @@ def test_background_extraction_waits_while_any_turn_is_running(tmp_path):
     assert runtime.memory_store.counts(workspace=workspace)["total"] == 1
     runtime._memory_pipeline = None
     runtime.close()
+
+
+class _RetryQueue:
+    def __init__(self):
+        self.calls = []
+
+    def schedule(self, key, *, delay=None):
+        self.calls.append((key, delay))
+
+    def pending_count(self):
+        return 0
+
+    def stop(self):
+        pass
+
+
+def test_extraction_stops_after_three_failures_until_a_new_turn(tmp_path, monkeypatch):
+    platform = ScriptedPlatform([
+        ModelResponse(text="done"), ModelResponse(text="done"), ModelResponse(text=_memory_payload()),
+    ])
+    runtime, _ = _runtime(tmp_path, platform, memory_enabled=True, memory_auto_extract=False,
+                          memory_semantic_auto=False)
+    session = runtime.create_session(AGENT_FAST_ROLE.role_id, workspace_dir=tmp_path)
+    sid = session.session_id
+    assert runtime.start_turn(sid, "Use pytest.").status is AgentStatus.COMPLETED
+    queue = _RetryQueue()
+    runtime._memory_pipeline = queue
+    runtime.memory_auto_extract = True
+    attempts = []
+
+    def invalid(**kwargs):
+        attempts.append(kwargs["source_turn_id"])
+        raise ValueError("invalid JSON")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(runtime, "_perform_memory_extraction", invalid)
+        for _ in range(4):
+            with runtime.memory_store._lock, runtime.memory_store._connect() as db:
+                db.execute("UPDATE memory_thread_state SET retry_at = 0 WHERE session_id = ?", (sid,))
+            runtime._process_memory_session(sid)
+        runtime._schedule_memory_backlog(queue)
+        assert len(attempts) == 3
+        assert queue.calls == [(sid, 5.0), (sid, 10.0)]
+        assert runtime.memory_status(sid)["extraction_paused"]
+        state = runtime.memory_store.thread_state(sid)
+        assert not state.last_event_id and state.retry_at == 0 and state.last_error == "invalid JSON"
+
+    assert runtime.start_turn(sid, "Use pytest for this workspace.").status is AgentStatus.COMPLETED
+    runtime._process_memory_session(sid)
+    state = runtime.memory_store.thread_state(sid)
+    assert state.last_event_id and state.failure_count == 0 and not state.failed_terminal_id
+    runtime.close()
+
+
+def test_semantic_budget_survives_duplicate_delivery_and_restart(tmp_path, monkeypatch):
+    from app.agent_runtime.memory_semantic import MemorySemanticStore
+
+    runtime, _ = _runtime(tmp_path, ScriptedPlatform(), memory_enabled=True,
+                          memory_auto_extract=False, memory_semantic_auto=False)
+    runtime.memory_semantic_auto = True
+    queue = _RetryQueue()
+    runtime._semantic_pipeline = queue
+    store = runtime.memory_semantic_store
+    store.enqueue("bad", "session")
+
+    def invalid(*args, **kwargs):
+        raise ValueError("crosses scope")
+
+    monkeypatch.setattr(store, "bundle", invalid)
+    for _ in range(4):
+        with runtime.memory_store._lock, runtime.memory_store._connect() as db:
+            db.execute("UPDATE memory_semantic_jobs SET retry_at = 0 WHERE extraction_id = 'bad'")
+        runtime._process_semantic_job("bad")
+    assert queue.calls == [("bad", 10.0), ("bad", 20.0)]
+    job = store.job("bad")
+    assert job.status == "paused" and job.attempts == 3 and job.retry_at == 0
+    assert job.last_error == "crosses scope"
+    assert not store.enqueue("bad", "session")
+    for key in ("old", "interrupted", "fresh"):
+        store.enqueue(key, "session")
+    with runtime.memory_store._lock, runtime.memory_store._connect() as db:
+        db.execute("UPDATE memory_semantic_jobs SET status='retry', attempts=439 WHERE extraction_id='old'")
+        db.execute("UPDATE memory_semantic_jobs SET status='running', attempts=3 WHERE extraction_id='interrupted'")
+    assert store.claim("old") is None
+    resumed = MemorySemanticStore(runtime.memory_store)
+    assert resumed.counts()["paused"] == 3
+    assert [job.extraction_id for job in resumed.scheduled_jobs()] == ["fresh"]
+    assert resumed.claim("bad") is None and resumed.claim("fresh").attempts == 1
+    runtime.close()

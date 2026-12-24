@@ -162,3 +162,43 @@ def test_bilingual_homepage_ranks_above_old_domain_and_frequent_noise(tmp_path):
     assert all(hit.record.memory_id != noise.memory_id for hit in hits)
     assert store.search_hits("无关西瓜乐团", workspace=tmp_path, require_query_match=True) == ()
     runtime.close()
+
+
+def test_legacy_retry_upgrade_preserves_progress_and_allows_new_events(tmp_path):
+    import sqlite3
+
+    from app.agent_runtime.memory_semantic import MemorySemanticStore
+    from app.agent_runtime.memory_store import MemoryStore
+
+    store = MemoryStore(tmp_path)
+    jobs = MemorySemanticStore(store)
+    jobs.enqueue("done", "session")
+    jobs.enqueue("old", "session")
+    store.mark_thread_success("session", last_event_id="saved", last_turn_id="previous")
+    store.close_connection()
+    with sqlite3.connect(tmp_path / "state.db") as db:
+        db.execute("ALTER TABLE memory_thread_state DROP COLUMN failed_terminal_id")
+        db.execute(
+            "UPDATE memory_thread_state SET failure_count=346, retry_at=30, "
+            "updated_at='2026-12-24T08:48:00.000+00:00', last_error='invalid JSON'"
+        )
+        db.execute("UPDATE memory_semantic_jobs SET status='completed', attempts=10 WHERE extraction_id='done'")
+        db.execute("UPDATE memory_semantic_jobs SET status='retry', attempts=439 WHERE extraction_id='old'")
+
+    for _ in range(2):
+        store = MemoryStore(tmp_path)
+        jobs = MemorySemanticStore(store)
+        state = store.thread_state("session")
+        assert state.last_event_id == "saved" and state.last_turn_id == "previous"
+        assert state.last_error == "invalid JSON" and state.retry_at == 0
+        assert state.failed_for("old", "2026-12-24T08:13:45.000+00:00")
+        assert not state.failed_for("new", "2026-12-24T08:49:00.000+00:00")
+        assert jobs.job("done").status == "completed"
+        assert jobs.job("old").status == "paused" and jobs.scheduled_jobs() == ()
+        store.close_connection()
+
+    assert store.mark_thread_failure(
+        "session", "temporary", terminal_id="new", created_at="2026-12-24T08:49:00.000+00:00",
+    ) == 5
+    assert store.thread_state("session").failure_count == 1
+    store.close_connection()
