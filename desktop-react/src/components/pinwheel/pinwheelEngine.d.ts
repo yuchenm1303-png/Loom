@@ -1,5 +1,7 @@
 export interface PinwheelControls {
-  start(): Promise<void>;
+  prepare(): Promise<void>;
+  start(after?: number): Promise<void>;
+  wake(): void;
   stop(): void;
   setCalm(on: boolean): void;
   toggle(): void;
@@ -12,4 +14,5 @@ export function createPinwheel(options: {
   hit: HTMLButtonElement;
   art: { n56: string; n59: string };
   calm?: boolean;
+  awake?: () => boolean;
 }): PinwheelControls;

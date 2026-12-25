@@ -180,7 +180,7 @@ const initialSettings: BuildSettings = {
 };
 
 export function MobileBuildPanel({
-  dock, branch, onBranch, items, model, onModelSettings,
+  dock, branch, onBranch, companion, items, model, onModelSettings,
   threadId,
   workspace,
   online,
@@ -193,7 +193,7 @@ export function MobileBuildPanel({
   onBusy,
   onOpenAgent,
 }: {
-  dock: HTMLElement | null; branch: BuildBranch | null; onBranch(branch: BuildBranch | null): void;
+  dock: HTMLElement | null; branch: BuildBranch | null; onBranch(branch: BuildBranch | null): void; companion?: ReactNode;
   items: TranscriptItem[]; model?: CurrentModel | null; onModelSettings(): void;
   threadId?: string;
   workspace?: string;
@@ -422,7 +422,7 @@ export function MobileBuildPanel({
   );
   if (!threadId)
     return (
-      <BuildBranches dock={dock} branch={branch} onBranch={onBranch} summary="建造准备 · 描述目标后确认方案"><div className="m-build-panel">
+      <BuildBranches dock={dock} branch={branch} onBranch={onBranch} companion={companion} summary="建造准备 · 描述目标后确认方案"><div className="m-build-panel">
         <BranchCard category="budget"><section className="m-card m-start">
           <span className="m-tile is-accent is-large" aria-hidden="true">
             <Blocks size={24} strokeWidth={1.75} />
@@ -578,7 +578,7 @@ export function MobileBuildPanel({
       </Section>
   ) : null;
   return (
-    <BuildBranches dock={dock} branch={branch} onBranch={onBranch} summary={proposal ? "建造方案待确认 · 点「运行」查看" : goalOnly && goal ? readableUnits(goal.text) : idle ? idleText : data ? `阶段 ${data.milestone} · ${STATE[data.state]} · ${data.tasks.filter(t => t.state === "integrated").length}/${data.tasks.length} 任务` : "建造 · 等待方案"} refresh={{ busy: reading, disabled: !online || reading, run: () => void load(true) }}><div className="m-build-panel" aria-label="建造控制面板">
+    <BuildBranches dock={dock} branch={branch} onBranch={onBranch} companion={companion} summary={proposal ? "建造方案待确认 · 点「运行」查看" : goalOnly && goal ? readableUnits(goal.text) : idle ? idleText : data ? `阶段 ${data.milestone} · ${STATE[data.state]} · ${data.tasks.filter(t => t.state === "integrated").length}/${data.tasks.length} 任务` : "建造 · 等待方案"} refresh={{ busy: reading, disabled: !online || reading, run: () => void load(true) }}><div className="m-build-panel" aria-label="建造控制面板">
       {data?.attention && data.attention.action !== "approval" ? <Section title="建造需要处理" tone="wait"><p>{data.attention.reason}</p><button type="button" className="m-inline-button" onClick={() => onBranch("budget")}>处理预算与运行状态</button></Section> : null}
       {turnPlan.steps.length ? <Section category="tasks" title={turnPlan.earlier ? "之前请求的任务" : "对话任务"}>{turnPlan.earlier ? <p className="m-note">{turnPlan.request ? `这份清单属于之前的请求「${turnPlan.request}」，这一轮还没有写自己的清单。` : "这份清单属于之前的请求，这一轮还没有写自己的清单。"}</p> : null}<TurnTaskList steps={turnPlan.steps} /></Section> : null}
       {!turnPlan.steps.length && !(run && data?.phase === "live") ? <BranchEmpty category="tasks">建造开始后，任务和验收会显示在这里。</BranchEmpty> : null}

@@ -16,7 +16,7 @@
   --pinwheel-past: 34px;
   position: absolute;
   /* The composer's box starts 12px below the perch (.composer-wrap's own inset). */
-  bottom: calc(-12px - var(--pinwheel-under));
+  bottom: calc(-1 * var(--pinwheel-drop, 12px) - var(--pinwheel-under));
   right: calc(-1 * var(--pinwheel-past));
   /* What she needs when open, with the bits she throws; it grows with her size. */
   width: calc(var(--pinwheel-unit) * 1670px + var(--pinwheel-past));

@@ -94,6 +94,12 @@ html[data-loom-surface="mobile"] .m-branch-ports button, html[data-loom-surface=
 .m-goal-phases li, .m-goal-mark { transition: background-color var(--loom-dur-base) var(--loom-ease-out), color var(--loom-dur-base) var(--loom-ease-out); }
 .m-goal-state { transition: color var(--loom-dur-base) var(--loom-ease-out); }
 
+/* The companion never slides from one place to another: she goes out and comes in. */
+.pinwheel-perch[data-place="phone"] { transition: opacity var(--loom-dur-base) var(--loom-ease-out); }
+.pinwheel-perch[data-place="phone"][data-aside] { transition: opacity var(--loom-dur-fast-out) var(--loom-ease-exit), visibility 0s linear var(--loom-dur-fast-out); }
+.m-switch { transition: background-color var(--loom-dur-fast) var(--loom-ease-out); }
+.m-switch::before { transition: transform var(--loom-dur-base) var(--m-settle), background-color var(--loom-dur-fast) var(--loom-ease-out); }
+
 /* Colour answers a state ---------------------------------------------------------------------------------- */
 .m-dot { transition: background-color var(--loom-dur-base) var(--loom-ease-out), border-color var(--loom-dur-base) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-badge { transition: color var(--loom-dur-base) var(--loom-ease-out), background-color var(--loom-dur-base) var(--loom-ease-out); }

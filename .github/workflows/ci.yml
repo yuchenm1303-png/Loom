@@ -164,6 +164,7 @@ jobs:
           node scripts/tests/mobile-project-controls.mjs "$RUNNER_TEMP/phone-controls"
           node scripts/tests/mobile-conversation-agents.mjs "$RUNNER_TEMP/phone-agents"
           node scripts/tests/mobile-decision-browser.mjs
+          node scripts/tests/mobile-companion.mjs
           node scripts/tests/goal-budget-controls.mjs "$RUNNER_TEMP/phone-budget"
 
   windows-context-smoke:

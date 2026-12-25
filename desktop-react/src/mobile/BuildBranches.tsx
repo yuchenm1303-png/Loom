@@ -94,6 +94,7 @@ export function BuildBranches({
   branch,
   onBranch,
   summary,
+  companion,
   refresh,
   children,
 }: {
@@ -101,6 +102,8 @@ export function BuildBranches({
   branch: BuildBranch | null;
   onBranch(branch: BuildBranch | null): void;
   summary: string;
+  /** Who stands on the rail. */
+  companion?: ReactNode;
   refresh?: { busy: boolean; disabled: boolean; run(): void };
   children: ReactNode;
 }) {
@@ -168,6 +171,7 @@ export function BuildBranches({
         ? createPortal(
             <div className="m-branches">
               <p className="m-build-summary"><TickText value={summary} /></p>
+              {companion}
               <div className="m-branch-track">
                 <nav
                   ref={rail}

@@ -22,6 +22,17 @@ function quietMoment(): Promise<void> {
   });
 }
 
+/** A phone has no other window to be in use instead, but it has a battery: there she rests once nobody has touched the
+ *  screen for a while, and goes on at the next touch. */
+const PHONE_RESTS_MS = 30_000;
+let touchedAt = 0;
+function wakeOnTouch(controls: PinwheelControls): void {
+  const wake = () => { touchedAt = performance.now(); controls.wake(); };
+  wake();
+  window.addEventListener("pointerdown", wake, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+}
+
 function summon(): Promise<Figure> {
   figure ??= (async () => {
     await quietMoment();
@@ -34,7 +45,10 @@ function summon(): Promise<Figure> {
     hit.type = "button";
     hit.setAttribute("aria-pressed", "false");
     host.append(canvas, hit);
-    const controls = createPinwheel({ host, canvas, hit, art: { n56, n59 }, calm: prefersReducedMotionNow() });
+    const phone = document.documentElement.dataset.loomSurface === "mobile";
+    const controls = createPinwheel({ host, canvas, hit, art: { n56, n59 }, calm: prefersReducedMotionNow(),
+      awake: phone ? () => performance.now() - touchedAt < PHONE_RESTS_MS : undefined });
+    if (phone) wakeOnTouch(controls);
     onReducedMotionChange(() => controls.setCalm(prefersReducedMotionNow()));
     ready = { host, hit, controls };
     return ready;
@@ -44,38 +58,68 @@ function summon(): Promise<Figure> {
   return figure;
 }
 
+/** A conversation that slides in or out has the phone to itself; she moves on once it is there. */
+const SLIDE_MS = 480;
+
+/** On the phone a conversation slides over the list, and both have a perch for her. The one she leaves keeps her picture. */
+function leaveStill(stand: HTMLElement, { host }: Figure): void {
+  const from = host.querySelector("canvas")!;
+  if (!from.width || !from.height) return;
+  const still = host.cloneNode(false) as HTMLElement;
+  still.dataset.still = "";
+  const picture = document.createElement("canvas");
+  picture.width = from.width;
+  picture.height = from.height;
+  picture.setAttribute("aria-hidden", "true");
+  picture.getContext("2d")?.drawImage(from, 0, 0);
+  still.append(picture);
+  stand.append(still);
+}
+
 /** On the composer: stands right above it in the page's flow, so she follows its edge by layout alone.
- *  In the build space: a corner the hub's cards leave free (buildSeat.ts). The switch between the two is a fade, by CSS. */
-export const PinwheelCompanion = memo(function PinwheelCompanion({ place: space = "composer" }: { place?: "composer" | "build" }) {
+ *  In the build space: a corner the hub's cards leave free (buildSeat.ts). The switch between the two is a fade, by CSS.
+ *  On the phone (mobile/companion.tsx): `holds` says which of its perches has her, `away` that she should not be seen. */
+export const PinwheelCompanion = memo(function PinwheelCompanion({ place: space = "composer", holds = true, away = false }: {
+  place?: "composer" | "build" | "phone"; holds?: boolean; away?: boolean;
+}) {
   const { language } = useI18n();
   const perch = useRef<HTMLDivElement>(null);
+  const placed = useRef<Figure | undefined>(undefined);
+  const seated = useRef(true);
   const label = language === "zh-CN" ? "风车" : "Pinwheel";
 
+  const seat = (next: boolean) => {
+    seated.current = next;
+    if (next) void placed.current?.controls.start(); else placed.current?.controls.stop(); // away, she draws nothing
+  };
+
   useLayoutEffect(() => {
+    if (!holds) return;
     const stand = perch.current!;
     let gone = false;
-    let seated = true;
-    let placed: Figure | undefined;
-    const place = (next: Figure) => {
+    const take = (next: Figure, moved = false) => {
       if (gone) return;
-      placed = next;
-      stand.append(next.host);
-      if (seated) void next.controls.start();
+      placed.current = next;
+      stand.replaceChildren(next.host);
+      if (seated.current) void next.controls.start(moved && space === "phone" ? SLIDE_MS : 0);
+      else if (space === "phone") void next.controls.prepare(); // baked while nothing moves, not on the way to where she is seen first
     };
-    const leaveSeat = space === "build" ? keepSeat(stand, (seat) => {
-      seated = seat;
-      if (seat) void placed?.controls.start(); else placed?.controls.stop(); // away, she draws nothing
-    }) : undefined;
-    if (ready) place(ready);
-    else void summon().then(place, () => undefined);
+    const leaveSeat = space === "build" ? keepSeat(stand, seat) : undefined;
+    if (ready) take(ready, true);
+    else void summon().then((next) => take(next), () => undefined);
     return () => {
       gone = true;
       leaveSeat?.();
-      if (placed?.host.parentElement !== stand) return; // the other space has her already
-      placed.controls.stop();
-      placed.host.remove();
+      const had = placed.current;
+      placed.current = undefined;
+      if (had?.host.parentElement !== stand) return; // the other space has her already
+      had.controls.stop();
+      had.host.remove();
+      if (space === "phone") leaveStill(stand, had);
     };
-  }, [space]);
+  }, [space, holds]);
+
+  useLayoutEffect(() => { if (space === "phone") seat(!away); }, [space, away]);
 
   useEffect(() => {
     let gone = false;
@@ -83,5 +127,5 @@ export const PinwheelCompanion = memo(function PinwheelCompanion({ place: space 
     return () => { gone = true; };
   }, [label]);
 
-  return <div ref={perch} className="pinwheel-perch" data-place={space} />;
+  return <div ref={perch} className="pinwheel-perch" data-place={space} data-aside={space === "phone" && away ? "" : undefined} />;
 });

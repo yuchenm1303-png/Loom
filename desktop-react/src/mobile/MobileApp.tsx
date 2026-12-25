@@ -14,6 +14,7 @@ import { MAX_ATTACHMENTS } from "./attachmentQueue";
 import { AttachmentTray } from "./AttachmentTray";
 import { MobileProjects, ProjectReadStatus, ProjectRefresh, SearchField } from "./MobileProjects";
 import { MobileBuildPanel } from "./MobileBuildPanel";
+import { DockCompanion, PhoneCompanion, showCompanion, useCompanionShown } from "./companion";
 import { searchThreads, threadOutcome } from "./mobileProjectState";
 import { Drafts, placeToStart, readLastPlace, writeLastPlace, type Place } from "./drafts";
 import {
@@ -43,6 +44,7 @@ import {
   RotateCw,
   Send,
   ShieldCheck,
+  Sparkles,
   Square,
   WifiOff,
 } from "../components/icons";
@@ -533,7 +535,7 @@ function useApprovalOffscreen(active: boolean): boolean {
   return offscreen;
 }
 
-function ThreadView({ loom, space, online, connecting, draftKey, drafts, place, onPlace, swapped, navigationError, agentView, onBack, onMode, onOpenAgent }: { loom: Loom; space: Space; online: boolean; connecting: boolean; draftKey: string; drafts: Drafts; place: Place; onPlace(): void; swapped: boolean; navigationError: string; agentView: boolean; onBack(): void; onMode(mode: Space): void; onOpenAgent(id: string): void }) {
+function ThreadView({ loom, shown, space, online, connecting, draftKey, drafts, place, onPlace, swapped, navigationError, agentView, onBack, onMode, onOpenAgent }: { loom: Loom; shown: boolean; space: Space; online: boolean; connecting: boolean; draftKey: string; drafts: Drafts; place: Place; onPlace(): void; swapped: boolean; navigationError: string; agentView: boolean; onBack(): void; onMode(mode: Space): void; onOpenAgent(id: string): void }) {
   const thread = loom.active?.thread;
   const handoffNavigation = { current: loom.openThread };
   const handoffError = useHandoffNavigation(loom.openingThreadId || thread?.id, handoffNavigation);
@@ -675,11 +677,14 @@ function ThreadView({ loom, space, online, connecting, draftKey, drafts, place, 
   const isAgent = Boolean(thread?.agentRole || agentView);
   const outcome = thread && !running ? threadOutcome(thread) : null;
   const placeName = place.projectId ? loom.projects.find((project) => project.id === place.projectId)?.name || placeOf(place.workspace) : "电脑的默认位置";
+  const companion = useCompanionShown();
+  // What the companion stands over: the conversation, once it is there to be read.
+  const perch = { over: ".m-thread .transcript-scroll", page: `${thread?.id ?? ""}:${opening}:${blank}`, follows: true, holds: shown };
   const heading = isAgent && thread ? `${agentRoleName(thread.agentRole || "worker")} · ${thread.id.slice(0, 8)}` : thread?.title || (space === "build" ? "新建造" : "新任务");
   return (
     // Answering in the dock keeps the keyboard where it is: letting the field go moved the page between the finger
     // going down and coming up, and the first tap on an approval was lost.
-    <div className={`m-thread${swapped ? " is-swapped" : ""}`} onMouseDown={(event) => { if ((event.target as Element).closest(".m-build-dock button")) event.preventDefault(); }}>
+    <div className={`m-thread${swapped ? " is-swapped" : ""}`} data-companion={companion ? "" : undefined} onMouseDown={(event) => { if ((event.target as Element).closest(".m-build-dock button, .pinwheel > button")) event.preventDefault(); }}>
       <Fold open={offlineNotice}><p className="m-banner" role="status"><Roll text={connecting ? "正在重新连接…" : "电脑离线，暂时不能操作"} /></p></Fold>
       <header className="m-thread-head">
         <button type="button" className="m-icon-button" aria-label={isAgent ? "返回父对话" : "返回"} onClick={onBack}><ChevronLeft size={24} strokeWidth={1.75} /></button>
@@ -691,7 +696,7 @@ function ThreadView({ loom, space, online, connecting, draftKey, drafts, place, 
       </header>
       <AnimatedFold open={Boolean(navigationError)}><p className="m-alert m-page-alert" role="alert">{navigationError}</p></AnimatedFold>
       <ThreadHandoffPanel threadId={thread?.id} navigation={handoffNavigation} navigationError={handoffError} />
-      {space === "build" && !opening ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><MobileBuildPanel model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></div> : null}
+      {space === "build" && !opening ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><MobileBuildPanel companion={<DockCompanion dock={buildDock} {...perch} away={pane === "build"} />} model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></div> : null}
       {opening ? (
         <div className="m-stage is-opening"><Skeleton rows={4} /></div>
       ) : blank ? (
@@ -740,6 +745,7 @@ function ThreadView({ loom, space, online, connecting, draftKey, drafts, place, 
             <span><FolderOpen size={15} strokeWidth={1.75} /><b>{placeName}</b><ChevronDown size={12} strokeWidth={2} /></span>
           </button>
         ) : null}
+        {space === "chat" ? <PhoneCompanion {...perch} away={Boolean(thread?.archived || error || attachments.length)} /> : null}
         <div className="m-composer-box">
           <textarea className="m-composer-input" ref={field} rows={1} disabled={sending || buildBusy || thread?.archived} aria-label={running ? "插话" : "发消息"} placeholder={running ? "插话，下个安全点生效" : space === "build" ? "描述建造目标，或向电脑提问" : "发消息"} value={text} onChange={(event) => setText(event.target.value)} onPaste={(event) => {
             const files = Array.from(event.clipboardData.files);
@@ -798,6 +804,7 @@ function ConnectionLog({ open, onClose }: { open: boolean; onClose(): void }) {
 }
 
 function More({ shell, active }: { shell: ShellState; active: boolean }) {
+  const companion = useCompanionShown();
   const [confirming, setConfirming] = useState(false);
   const [devices, setDevices] = useState<AccountDevices | null>(null);
   const [log, setLog] = useState(false);
@@ -872,6 +879,11 @@ function More({ shell, active }: { shell: ShellState; active: boolean }) {
         </button>
       </Group>
       <Group title="这部手机">
+        <button type="button" role="switch" aria-checked={companion} className="m-row" onClick={() => showCompanion(!companion)}>
+          <span className="m-row-icon" aria-hidden="true"><Sparkles {...ICON} /></span>
+          <span className="m-row-text"><strong>风车挂件</strong><small>站在输入框上，只是装饰</small></span>
+          <i className="m-switch" aria-hidden="true" />
+        </button>
         <AnimatedFold open={confirming} appear={false}>
           <div className="m-confirm">
             <p>解除后这部手机不能再控制电脑，需要重新扫码配对。</p>
@@ -1074,6 +1086,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
   const unsent = drafts.text(`new:${tab === "build" ? "build" : "chat"}`).trim();
   const waitingCount = threads.filter((thread) => thread.status === "waiting_approval").length;
   const tabIndex = TABS.findIndex((entry) => entry.key === tab);
+  const companion = useCompanionShown();
   const loading = online && loom.connection === "connecting" && !threads.length;
   const title = tab === "now" ? shell.deviceName || "Loom" : TABS.find((entry) => entry.key === tab)?.label;
   return (
@@ -1097,6 +1110,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
                 key={key}
                 className="m-body"
                 aria-label={label}
+                data-companion={companion && key !== "projects" && key !== "more" ? "" : undefined}
                 aria-hidden={tab !== key}
                 inert={tab !== key}
                 data-side={Math.sign(index - tabIndex)}
@@ -1116,6 +1130,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
             );
           })}
         </main>
+        <PhoneCompanion over={'.m-body[data-side="0"]'} page={tab} holds={!open} away={tab === "more" || tab === "projects" || !online} />
         <Fold open={tab !== "more" && tab !== "projects" && online}>
           <div className="m-new">
             <button type="button" onClick={() => startNew(tab === "build" ? "build" : "chat")}>
@@ -1139,7 +1154,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
       </div>
       {screen.mounted ? (
         <div ref={screenElement} className="m-screen" data-phase={screen.phase} inert={!open}>
-          <ThreadView key={viewKey} loom={loom} space={space} online={online} draftKey={draftKey} drafts={drafts} place={place} onPlace={() => setChoosing(open ?? "chat")} swapped={viewSwapped} connecting={shell.socket === "connecting"} navigationError={navigationError} agentView={Boolean(agentOrigin) && agentOrigin?.agentId === loom.active?.thread.id} onBack={goBack} onMode={(mode) => { setOpen(mode); setDraftKey((key) => key.startsWith("new:") ? `new:${mode}` : key); }} onOpenAgent={openAgent} />
+          <ThreadView key={viewKey} loom={loom} shown={Boolean(open)} space={space} online={online} draftKey={draftKey} drafts={drafts} place={place} onPlace={() => setChoosing(open ?? "chat")} swapped={viewSwapped} connecting={shell.socket === "connecting"} navigationError={navigationError} agentView={Boolean(agentOrigin) && agentOrigin?.agentId === loom.active?.thread.id} onBack={goBack} onMode={(mode) => { setOpen(mode); setDraftKey((key) => key.startsWith("new:") ? `new:${mode}` : key); }} onOpenAgent={openAgent} />
         </div>
       ) : null}
       <ProjectChooser open={Boolean(choosing)} loom={loom} online={online} chosen={open ? place : null} onClose={() => setChoosing(null)} onChoose={(workspace, projectId) => { if (open) { setChoosing(null); settlePlace({ workspace, projectId }); } else begin(chosenSpace, { workspace, projectId }); }} />

@@ -7,8 +7,8 @@
 import { LAYERS, TRACKS } from './pinwheelTracks.js';
 import { paintGirl } from './pinwheelFigure.js';
 
-/* host > canvas + button. Returns the controls; nothing is drawn before start(). */
-export function createPinwheel({ host, canvas, hit, art, calm = false }) {
+/* host > canvas + button. Returns the controls; nothing is drawn before start(). `awake` says whether anybody may be looking: asked while she is at rest. */
+export function createPinwheel({ host, canvas, hit, art, calm = false, awake = () => document.hasFocus() }) {
 let shown = -1, spot = [0, 0, 0];
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = t => t * t * (3 - 2 * t);
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
@@ -67,7 +67,7 @@ function step(dt) {
 
 /* ---------- drawing ---------- */
 let c = canvas.getContext('2d'); // swapped while a layer is being painted
-let W = 1, H = 1, D = 1, K = 1, OX = 0, OY = 0;
+let W = 1, H = 1, D = 1, K = .215, OX = 0, OY = 0;
 const put = (n, k = 6) => c.drawImage(IMG[n], LAYERS[n][0], LAYERS[n][1], IMG[n].naturalWidth / k, IMG[n].naturalHeight / k);
 const move = (p, ox, oy, dx = 0, dy = 0) => { c.translate(ox + p[0] + dx, oy + p[1] + dy); c.rotate(p[2]); c.scale(1 + p[3], 1 + p[3]); c.translate(-ox, -oy); };
 // sticker corners are rounded
@@ -379,10 +379,15 @@ function drawBits() {
 function twinkle(s, g) { for (const [x, y, r] of [[985, 545, 60], [925, 568, 24]]) { c.save(); c.translate(x, y); c.fillStyle = '#d0762f'; star4(c, r * s, .2); c.fill(); c.fillStyle = '#ffd48a'; star4(c, r * s * .8, .17); c.fill(); c.restore(); } }
 
 // --pinwheel-unit: CSS pixels per drawing unit; --pinwheel-under: how far the box reaches down behind the composer; --pinwheel-past: how far past its right edge
+let fitted = '';
 function size() {
-  const css = getComputedStyle(host), v = n => parseFloat(css.getPropertyValue(n)) || 0, w = host.offsetWidth, h = host.offsetHeight; if ((hidden = !w || !h)) return; // a column too narrow for her
+  const css = getComputedStyle(host), v = n => parseFloat(css.getPropertyValue(n)) || 0, w = host.offsetWidth, h = host.offsetHeight; if (!w || !h) { hidden = true; return; } // a column too narrow for her
+  if (hidden) { hidden = false; S.alpha = 0; } // back, she fades in
   const scale = host.getBoundingClientRect().width / w || 1; // Settings can zoom the whole interface
-  W = w; H = h; D = Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * scale)); K = v('--pinwheel-unit') || .255; OX = W - v('--pinwheel-past') - 1336 * K; // the set ends just before the composer's round corner
+  D = Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * scale));
+  // The same size in another place: her picture and everything baked for it still hold.
+  const fit = [w, h, D, v('--pinwheel-unit'), v('--pinwheel-past'), v('--pinwheel-under')].join(); if (LIVE && fit === fitted) { wake(); return; } fitted = fit;
+  W = w; H = h; K = v('--pinwheel-unit') || .255; OX = W - v('--pinwheel-past') - 1336 * K; // the set ends just before the composer's round corner
   OY = H - v('--pinwheel-under') - 720 * K; canvas.width = Math.round(W * D); canvas.height = Math.round(H * D); SPR = {};
   if (painted && sharp() > painted * 1.1) { paintParts(); soft?.warm(); }
   if (LIVE) { draw(); wake(); }
@@ -390,16 +395,21 @@ function size() {
 
 const number = n => { if (S.n !== n) { S.n = n; S.pop.s = 9; } };
 function reset() { S.on = false; S.t = 4; for (const k of ['lift', 'petal', 'lit', 'tag', 'pop', 'flare']) S[k].snap(0); S.jag.snap(1); for (const p of Object.values(Q)) { p.q.snap(0); p.goal = p.left = 0; } S.alpha = S.burst = 0; LIVE = null; J.on = false; REST.fill(0); PUSH.fill(0); PACE.fill(0); bits = []; S.n = 56; }
-function tap() { if (!S.on) number(S.n === 56 ? 59 : 56); set(!S.on); }
+function tap() { quiet = 0; if (!S.on) number(S.n === 56 ? 59 : 56); set(!S.on); }
 
 /* ---------- the clock ---------- */
 // A frame per vsync only while something is being thrown about. At rest she breathes at a fraction of that, while another
 // window is in use not at all, and a still picture (reduced motion) is drawn once. `rest` is the pause between two frames at rest, in milliseconds.
 const REST_MS = { open: 1000 / 60, folded: 1000 / 30 }, LIVELY = 2.4;
 const count = { frames: 0, ms: 0 };
-let playing = false, loaded = false, hidden = false, raf = 0, timer = 0, last = 0, due = 0;
+let playing = false, loaded = false, hidden = false, raf = 0, timer = 0, last = 0, due = 0, quiet = 0;
 const lively = () => S.t < LIVELY || S.alpha !== S.alphaTo;
-function wake() { if (!playing || !loaded || hidden || raf) return; clearTimeout(timer); timer = 0; raf = requestAnimationFrame(frame); }
+function wake() {
+  if (!playing || !loaded || hidden || raf) return;
+  clearTimeout(timer); timer = 0;
+  const wait = quiet - performance.now(); if (wait > 0 && S.alpha === S.alphaTo) { timer = window.setTimeout(wake, Math.ceil(wait)); return; }
+  raf = requestAnimationFrame(frame);
+}
 function frame(now) {
   raf = 0; if (!playing || hidden) { last = 0; return; }
   const dt = last ? Math.min(.05, Math.max(0, now - last) / 1000) : 0, t0 = performance.now(); last = now;
@@ -407,27 +417,33 @@ function frame(now) {
   moveBits(dt); draw(); count.frames++; count.ms += performance.now() - t0;
   if (calm) { last = 0; return; }
   if (lively()) { due = now; raf = requestAnimationFrame(frame); return; }
-  // Another window is in use: she stops, eyes open, and picks up where she was when this one is back.
-  if (!document.hasFocus() && J.oL.v > .8) { last = 0; return; }
+  // Another window is in use, or the phone lies there untouched: she stops, eyes open, and picks up where she was at the next wake().
+  if (!awake() && J.oL.v > .8) { last = 0; return; }
   // Aim at the next beat rather than a fixed pause from here, or every frame would slip by a vsync.
   const beat = S.on ? REST_MS.open : REST_MS.folded; due = Math.max(due + beat, now + 1);
   timer = window.setTimeout(() => { timer = 0; raf = requestAnimationFrame(frame); }, Math.max(0, due - now - 5));
 }
 function pause() { playing = false; cancelAnimationFrame(raf); clearTimeout(timer); raf = timer = last = 0; }
 
-const press = e => { if (e.button === 0) tap(); }; // answers on press, not on release
+// Answers a mouse on press, not on release. A finger that comes down may be about to scroll: it counts when it lifts, as a click.
+let answered = false;
+const press = e => { if (answered = e.button === 0 && e.pointerType !== 'touch') tap(); };
+const click = () => { if (!answered) tap(); answered = false; };
 const key = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); tap(); } };
-hit.addEventListener('pointerdown', press); window.addEventListener('focus', wake); hit.addEventListener('keydown', key);
+hit.addEventListener('pointerdown', press); hit.addEventListener('click', click); window.addEventListener('focus', wake); hit.addEventListener('keydown', key);
 const watch = new ResizeObserver(size);
+/* Bakes the layers, once. */
+async function prepare() {
+  if (!loaded) await ready;
+  if (!loaded) { size(); paintParts(); soft?.warm(); if (calm) settle(); LIVE = score(); jelly(0); loaded = true; }
+}
 reset();
 return {
-  /* Bakes the layers (once) and draws her; the promise settles when she is on screen. */
-  async start() {
-    playing = true; watch.observe(host);
-    if (!loaded) await ready;
-    if (!loaded) { size(); paintParts(); soft?.warm(); if (calm) settle(); LIVE = score(); jelly(0); loaded = true; }
-    wake();
-  },
+  prepare,
+  /* Draws her, baked or not; the promise settles when she is on screen. `after`: for so long she keeps the picture she has. */
+  async start(after = 0) { if (after) quiet = performance.now() + after; playing = true; watch.observe(host); await prepare(); wake(); },
+  /* Something happened after `awake` had said no. */
+  wake,
   /* Off the page: keeps the picture and its place in the performance, spends nothing. */
   stop() { pause(); watch.disconnect(); },
   setCalm(on) { if (calm === on) return; calm = on; if (LIVE) { if (on) settle(); else carry(); } wake(); },
