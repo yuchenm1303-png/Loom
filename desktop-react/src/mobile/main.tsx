@@ -17,7 +17,7 @@ installMobileBridge();
 installTouchPress();
 installHaptics();
 installKeyboard();
-buildOnlyAhead(4);
+buildOnlyAhead(6);
 // The code highlighter learns its languages once; better now, while nothing moves, than inside the first conversation.
 window.setTimeout(rehypeHighlightOnce, 1500);
 installRubberBand();

@@ -96,6 +96,9 @@ html[data-loom-surface="mobile"] .m-branch-ports button, html[data-loom-surface=
 .m-goal-phases li, .m-goal-mark { transition: background-color var(--loom-dur-base) var(--loom-ease-out), color var(--loom-dur-base) var(--loom-ease-out); }
 .m-goal-state { transition: color var(--loom-dur-base) var(--loom-ease-out); }
 
+/* What a finger scrolls, pulls past its end or drags away is a layer of its own from the start (rubberBand.ts, motion.ts). */
+.m-body[data-side="0"], .m-build-stage, .m-stage .transcript-scroll, .m-sheet { will-change: transform; }
+
 /* The companion never slides from one place to another: she goes out and comes in. */
 .pinwheel-perch[data-place="phone"] { transition: opacity var(--loom-dur-base) var(--loom-ease-out); }
 .pinwheel-perch[data-place="phone"][data-aside], html[data-keyboard="rising"] .m-stage:not(.is-blank) ~ .m-composer > .pinwheel-perch { transition: opacity var(--loom-dur-fast-out) var(--loom-ease-exit), visibility 0s linear var(--loom-dur-fast-out); }

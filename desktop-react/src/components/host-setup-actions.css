@@ -8,7 +8,7 @@
 .loom-host-launch-guide summary { cursor: pointer; padding: 4px 0; }
 .loom-host-launch-guide[open] ol { margin-top: 10px; }
 .loom-host-launch-guide ol { margin: 0; padding-left: 19px; color: var(--loom-muted, #b5c5d2); font-size: 12px; line-height: 1.65; }
-.loom-host-launch-guide li + li { margin-top: 8px; }
+.loom-host-launch-guide li:where(:not(:first-child)) { margin-top: 8px; }
 .loom-host-launch-guide .loom-host-setup-note { margin: 12px 0 0; }
 .loom-host-setup-retry { border: 0; background: transparent; color: var(--loom-muted, #b5c5d2); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; padding: 8px 0; }
 .loom-host-setup :is(a, button):focus-visible { outline: 2px solid #b5dbea; outline-offset: 4px; }

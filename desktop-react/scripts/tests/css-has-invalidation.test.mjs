@@ -12,6 +12,12 @@
 // Keep the rightmost compound of every `:has()` selector keyed on a class, id
 // or attribute. State that depends on page or content (`data-settings-page`,
 // `.has-capability-list`) should be set by the component instead.
+//
+// Sibling selectors have the same trap. `+` and `~` are indexed by the class, id or attribute on their LEFT; one that
+// has only a tag or `*` there (`span + span`, `> * + *`) counts for every element put anywhere in the document, and
+// restyles whatever its right side can match among the siblings and all that is inside them: with a bare tag on the
+// right, too, that was the whole conversation for every block built while a phone was being scrolled (up to 34 ms).
+// Say `span:where(:not(:first-child))` instead, or give the elements a class.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -152,4 +158,40 @@ test("no :has() is anchored on a container that holds the whole transcript", () 
     }
   }
   assert.deepEqual(offenders, [], "publish the state as a data attribute from the owning component instead");
+});
+
+/** The compounds of a selector with the combinator in front of each, e.g. [["", ".a"], [">", "span"], ["+", "span"]]. */
+function compounds(selector) {
+  const found = [];
+  let depth = 0;
+  let current = "";
+  let combinator = "";
+  const push = () => { if (current) found.push([combinator, current]); if (current) combinator = " "; current = ""; };
+  for (const char of selector) {
+    if (char === "(" || char === "[") depth += 1;
+    if (char === ")" || char === "]") depth -= 1;
+    if (depth === 0 && /[\s>+~]/.test(char) && !(current && /\\$/.test(current))) {
+      push();
+      if (/[>+~]/.test(char)) combinator = char;
+    } else current += char;
+  }
+  push();
+  return found;
+}
+const KEYED = /[.#[]/;
+
+test("sibling selectors have a class, id or attribute on one side at least", () => {
+  assert.deepEqual(compounds(".a > span + span::before"), [["", ".a"], [">", "span"], ["+", "span::before"]]);
+  const loose = [];
+  for (const file of cssFiles(SRC)) {
+    for (const prelude of preludes(readFileSync(file, "utf8"))) {
+      for (const selector of splitSelectorList(prelude)) {
+        const parts = compounds(selector);
+        parts.forEach(([combinator, compound], index) => {
+          if ((combinator === "+" || combinator === "~") && !KEYED.test(compound) && !KEYED.test(parts[index - 1]?.[1] ?? "")) loose.push(`${relative(SRC, file)}: ${selector}`);
+        });
+      }
+    }
+  }
+  assert.deepEqual(loose, []);
 });

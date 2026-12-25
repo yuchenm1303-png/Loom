@@ -395,23 +395,24 @@ function size() {
 
 const number = n => { if (S.n !== n) { S.n = n; S.pop.s = 9; } };
 function reset() { S.on = false; S.t = 4; for (const k of ['lift', 'petal', 'lit', 'tag', 'pop', 'flare']) S[k].snap(0); S.jag.snap(1); for (const p of Object.values(Q)) { p.q.snap(0); p.goal = p.left = 0; } S.alpha = S.burst = 0; LIVE = null; J.on = false; REST.fill(0); PUSH.fill(0); PACE.fill(0); bits = []; S.n = 56; }
-function tap() { quiet = 0; if (!S.on) number(S.n === 56 ? 59 : 56); set(!S.on); }
+function tap() { quiet = held = 0; if (!S.on) number(S.n === 56 ? 59 : 56); set(!S.on); }
 
 /* ---------- the clock ---------- */
 // A frame per vsync only while something is being thrown about. At rest she breathes at a fraction of that, while another
 // window is in use not at all, and a still picture (reduced motion) is drawn once. `rest` is the pause between two frames at rest, in milliseconds.
 const REST_MS = { open: 1000 / 60, folded: 1000 / 30 }, LIVELY = 2.4;
 const count = { frames: 0, ms: 0 };
-let playing = false, loaded = false, hidden = false, raf = 0, timer = 0, last = 0, due = 0, quiet = 0;
+let playing = false, loaded = false, hidden = false, raf = 0, timer = 0, last = 0, due = 0, quiet = 0, held = 0;
 const lively = () => S.t < LIVELY || S.alpha !== S.alphaTo;
 function wake() {
   if (!playing || !loaded || hidden || raf) return;
   clearTimeout(timer); timer = 0;
-  const wait = quiet - performance.now(); if (wait > 0 && S.alpha === S.alphaTo) { timer = window.setTimeout(wake, Math.ceil(wait)); return; }
+  const now = performance.now(), wait = Math.max(held - now, S.alpha === S.alphaTo ? quiet - now : 0); if (wait > 0) { timer = window.setTimeout(wake, Math.ceil(wait)); return; }
   raf = requestAnimationFrame(frame);
 }
 function frame(now) {
   raf = 0; if (!playing || hidden) { last = 0; return; }
+  if (held > performance.now()) { last = 0; wake(); return; }
   const dt = last ? Math.min(.05, Math.max(0, now - last) / 1000) : 0, t0 = performance.now(); last = now;
   if (calm) S.alpha = S.alphaTo; else for (let left = dt; left > 1e-6; left -= 1 / 240) step(Math.min(left, 1 / 240));
   moveBits(dt); draw(); count.frames++; count.ms += performance.now() - t0;
@@ -444,6 +445,8 @@ return {
   async start(after = 0) { if (after) quiet = performance.now() + after; playing = true; watch.observe(host); await prepare(); wake(); },
   /* Something happened after `awake` had said no. */
   wake,
+  /* She keeps the picture she has for so long, whatever she was in the middle of; a tap on her ends it. */
+  hold(ms) { held = performance.now() + ms; },
   /* Off the page: keeps the picture and its place in the performance, spends nothing. */
   stop() { pause(); watch.disconnect(); },
   setCalm(on) { if (calm === on) return; calm = on; if (LIVE) { if (on) settle(); else carry(); } wake(); },

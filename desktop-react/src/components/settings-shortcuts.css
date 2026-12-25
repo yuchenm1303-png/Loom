@@ -66,7 +66,7 @@
   gap: 2px;
 }
 
-.shortcuts-overview-stats > div + div {
+.shortcuts-overview-stats > div:where(:not(:first-child)) {
   border-left: 1px solid var(--settings-divider, rgba(255,255,255,.055));
 }
 

@@ -235,7 +235,7 @@
   padding: 12px 15px;
 }
 
-.models-active-meta > div + div {
+.models-active-meta > div:where(:not(:first-child)) {
   border-left: 1px solid rgba(255,255,255,.05);
 }
 

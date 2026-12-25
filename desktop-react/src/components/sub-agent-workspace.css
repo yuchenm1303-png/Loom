@@ -220,7 +220,7 @@
   text-overflow: ellipsis;
 }
 
-.sub-agent-card-meta span + span::before {
+.sub-agent-card-meta span:where(:not(:first-child))::before {
   content: "·";
   margin-right: 6px;
   color: #424851;
@@ -407,7 +407,7 @@ html[data-loom-theme="light"] .sub-agent-card-meta {
   color: #939aa3;
 }
 
-html[data-loom-theme="light"] .sub-agent-card-meta span + span::before {
+html[data-loom-theme="light"] .sub-agent-card-meta span:where(:not(:first-child))::before {
   color: #c4c8ce;
 }
 
@@ -992,7 +992,7 @@ html[data-loom-theme="light"] .sub-agent-workspace.is-docked .sub-agent-card.sta
   color: #737c88;
 }
 
-.sub-agent-workspace.is-docked .sub-agent-card-meta span + span::before {
+.sub-agent-workspace.is-docked .sub-agent-card-meta span:where(:not(:first-child))::before {
   margin-right: 5px;
   color: #3f4650;
 }
@@ -1127,7 +1127,7 @@ html[data-loom-theme="light"] .sub-agent-workspace.is-docked .sub-agent-context-
   color: #818a94;
 }
 
-html[data-loom-theme="light"] .sub-agent-workspace.is-docked .sub-agent-card-meta span + span::before {
+html[data-loom-theme="light"] .sub-agent-workspace.is-docked .sub-agent-card-meta span:where(:not(:first-child))::before {
   color: #c7cbd0;
 }
 
@@ -1490,7 +1490,7 @@ html[data-loom-theme="light"] .sub-agent-workspace.is-docked .sub-agent-card.sta
   font-weight: 600;
 }
 
-.sub-agent-workspace.is-docked .sub-agent-card-meta span + span::before {
+.sub-agent-workspace.is-docked .sub-agent-card-meta span:where(:not(:first-child))::before {
   margin-right: 5px;
   color: #3f4650;
 }
@@ -1705,7 +1705,7 @@ html[data-loom-theme="light"] .sub-agent-workspace.is-docked .sub-agent-context-
   color: #848d97;
 }
 
-html[data-loom-theme="light"] .sub-agent-workspace.is-docked .sub-agent-card-meta span + span::before {
+html[data-loom-theme="light"] .sub-agent-workspace.is-docked .sub-agent-card-meta span:where(:not(:first-child))::before {
   color: #c9cdd2;
 }
 

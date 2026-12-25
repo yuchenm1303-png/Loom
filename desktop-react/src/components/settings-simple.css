@@ -45,7 +45,7 @@
   gap: 14px;
 }
 
-.settings-nav section + section {
+.settings-nav section:where(:not(:first-child)) {
   margin-top: 8px;
 }
 

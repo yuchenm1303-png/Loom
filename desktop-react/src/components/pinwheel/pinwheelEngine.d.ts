@@ -2,6 +2,7 @@ export interface PinwheelControls {
   prepare(): Promise<void>;
   start(after?: number): Promise<void>;
   wake(): void;
+  hold(ms: number): void;
   stop(): void;
   setCalm(on: boolean): void;
   toggle(): void;

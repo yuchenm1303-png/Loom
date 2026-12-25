@@ -25,11 +25,22 @@ function quietMoment(): Promise<void> {
 /** A phone has no other window to be in use instead, but it has a battery: there she rests once nobody has touched the
  *  screen for a while, and goes on at the next touch. */
 const PHONE_RESTS_MS = 30_000;
+/** Every picture of her is drawn by the thread that also has to keep up with the finger, and takes a phone most of a
+ *  frame. So while the page moves, under the finger or by its own momentum, she stands still. */
+const PAGE_MOVES_MS = 400;
+/** The longest a page runs on by itself; what scrolls later follows new text, not a finger. */
+const MOMENTUM_MS = 4000;
 let touchedAt = 0;
 function wakeOnTouch(controls: PinwheelControls): void {
   const wake = () => { touchedAt = performance.now(); controls.wake(); };
   wake();
-  window.addEventListener("pointerdown", wake, { capture: true, passive: true });
+  let movedAt = -Infinity;
+  let until = 0;
+  const hold = () => { until = performance.now() + PAGE_MOVES_MS; controls.hold(PAGE_MOVES_MS); };
+  // A finger that comes down may be about to scroll: she waits to see, and is not drawn on the frame it sets off.
+  window.addEventListener("pointerdown", () => { hold(); wake(); }, { capture: true, passive: true });
+  window.addEventListener("touchmove", () => { movedAt = performance.now(); hold(); }, { capture: true, passive: true });
+  document.addEventListener("scroll", () => { const now = performance.now(); if (now < until && now - movedAt < MOMENTUM_MS) hold(); }, { capture: true, passive: true });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
 }
 

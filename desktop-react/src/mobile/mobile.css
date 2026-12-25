@@ -100,7 +100,7 @@ html[data-loom-surface="mobile"] button:focus-visible, html[data-loom-surface="m
 .m-rows { display: flex; flex: none; flex-direction: column; overflow: hidden; border-radius: var(--m-radius); background: var(--m-surface); }
 .m-rows > * { flex-shrink: 0; }
 /* Hairlines start after the leading mark, as a list's own grouping does. */
-html[data-loom-surface="mobile"] .m-rows > * + * { border-top: 1px solid var(--loom-workspace-line); }
+html[data-loom-surface="mobile"] .m-rows > :where(:not(:first-child)) { border-top: 1px solid var(--loom-workspace-line); }
 .m-rows-note { margin: 0; padding: 16px; font-size: 14px; color: var(--loom-workspace-muted); }
 html[data-loom-surface="mobile"] .m-row {
   width: 100%; min-height: 60px; box-sizing: border-box; padding: 10px 14px 10px 16px;
@@ -262,7 +262,7 @@ html[data-loom-surface="mobile"] .m-button.is-block { width: 100%; }
 .m-logo { width: 64px; height: 64px; margin-bottom: 14px; border-radius: var(--m-radius); filter: drop-shadow(0 8px 24px rgba(140, 120, 245, .35)); }
 .m-pair-steps { margin: 22px 0 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--m-radius); background: var(--m-surface); }
 .m-pair-steps li { counter-increment: step; min-height: 58px; box-sizing: border-box; padding: 10px 16px; display: flex; align-items: center; gap: 14px; font-size: 15px; line-height: 1.45; }
-.m-pair-steps li + li { border-top: 1px solid var(--loom-workspace-line); }
+.m-pair-steps li:where(:not(:first-child)) { border-top: 1px solid var(--loom-workspace-line); }
 .m-pair-steps li::before { content: counter(step); width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--m-run-soft); color: var(--m-run); font-size: 13px; font-weight: 650; }
 .m-pair.is-confirming .m-pair-center { align-items: center; text-align: center; }
 .m-eyebrow { color: var(--loom-workspace-muted); font-size: 14px; }
@@ -525,7 +525,7 @@ html[data-loom-surface="mobile"] .m-segments.is-capsule button:focus-visible { o
 .m-build-panel { display: flex; flex-direction: column; gap: 12px; padding: 14px var(--m-gutter) 20px; min-width: 0; }
 .m-card { flex: none; display: flex; flex-direction: column; padding: 16px; border-radius: var(--m-radius); background: var(--m-surface); min-width: 0; }
 .m-card > * { margin-block: 0; }
-.m-card > * + * { margin-top: 10px; }
+.m-card > :where(:not(:first-child)) { margin-top: 10px; }
 .m-card-head { display: flex; align-items: center; gap: 12px; }
 .m-card-head > div { min-width: 0; flex: 1; }
 .m-card h2 { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
@@ -601,7 +601,7 @@ html[data-loom-surface="mobile"] .m-disclosure[data-open] > .m-disclosure-head {
 .m-card > .m-disclosure:only-child[data-open] > .m-disclosure-head { margin-bottom: 4px; }
 .m-card > .m-disclosure:only-child .m-disclosure-inner { padding-bottom: 0; gap: 0; }
 .m-build-list { margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
-.m-build-list > li + li { border-top: 1px solid var(--loom-workspace-line); }
+.m-build-list > li:where(:not(:first-child)) { border-top: 1px solid var(--loom-workspace-line); }
 .m-build-list > li.m-path { padding: 6px 0; }
 .m-task .m-disclosure-head { min-height: 46px; padding-block: 9px; }
 /* The changed-files card under a finished turn (MobileTurnChanges.tsx). The summary is meta, the file names are the
@@ -727,7 +727,7 @@ html[data-loom-surface="mobile"] .m-branch-ports button[aria-expanded="true"] sv
 .m-agent-tile p { margin: 0; }
 .m-agent-line { font-size: 14px; line-height: 1.5; color: var(--loom-workspace-secondary); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .m-agent-meta { display: flex; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--loom-workspace-muted); }
-.m-agent-meta > span + span::before { content: "·"; margin-right: 8px; }
+.m-agent-meta > span:where(:not(:first-child))::before { content: "·"; margin-right: 8px; }
 /* The dashes: sixteen cells, the lit ones as many as the fill says, in the colour of what the agent is. */
 .m-agent-dashes {
   display: block; height: 3px; margin-top: 7px; position: relative; background: var(--m-fill-strong);
@@ -801,7 +801,7 @@ html[data-loom-surface="mobile"] .m-card.m-model-row:disabled { opacity: .55; }
 .m-steps > li { counter-increment: step; display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; }
 .m-steps > li:first-child { padding-top: 0; }
 .m-steps > li:last-child { padding-bottom: 0; }
-.m-steps > li + li { border-top: 1px solid var(--loom-workspace-line); }
+.m-steps > li:where(:not(:first-child)) { border-top: 1px solid var(--loom-workspace-line); }
 .m-steps > li::before { content: counter(step); width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--m-fill); color: var(--loom-workspace-secondary); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .m-steps > li > span:first-child { min-width: 0; flex: 1; display: grid; gap: 2px; }
 .m-steps > li > .m-state { line-height: 22px; }
@@ -821,14 +821,14 @@ html[data-loom-surface="mobile"] .m-card.m-model-row:disabled { opacity: .55; }
 .m-kv { margin: 0; }
 .m-card > .m-kv { margin-block: -6px; }
 .m-kv > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 9px 0; }
-.m-kv > div + div { border-top: 1px solid var(--loom-workspace-line); }
+.m-kv > div:where(:not(:first-child)) { border-top: 1px solid var(--loom-workspace-line); }
 .m-kv dt { flex: none; font-size: 13px; color: var(--loom-workspace-muted); }
 .m-kv dd { margin: 0; min-width: 0; font-size: 14px; text-align: right; overflow-wrap: anywhere; color: var(--loom-workspace-ink); }
 .m-kv dd.is-wait { color: var(--m-wait); }
 .m-card > .m-kv + .m-note { margin-top: 12px; }
 .m-events { margin: 0; padding: 0; list-style: none; }
 .m-events > li { display: flex; flex-direction: column; gap: 1px; padding: 8px 0; font-size: 13px; line-height: 1.5; color: var(--loom-workspace-secondary); overflow-wrap: anywhere; }
-.m-events > li + li { border-top: 1px solid var(--loom-workspace-line); }
+.m-events > li:where(:not(:first-child)) { border-top: 1px solid var(--loom-workspace-line); }
 .m-events small { font-size: 12px; color: var(--loom-workspace-muted); }
 
 /* The dock's card is read in a glance and answered on the spot: its buttons always show. A long command scrolls inside
@@ -836,7 +836,7 @@ html[data-loom-surface="mobile"] .m-card.m-model-row:disabled { opacity: .55; }
 .m-build-dock > .is-wait { order: -1; max-height: min(56dvh, 380px); overflow-y: auto; margin-bottom: 4px; padding: 12px; }
 .m-build-dock .m-approval-item .m-code { max-height: min(20dvh, 132px); overflow-y: auto; overscroll-behavior: contain; }
 .m-build-dock > .is-wait h2 { font-size: 13px; line-height: 1.4; }
-.m-build-dock > .is-wait > * + * { margin-top: 8px; }
+.m-build-dock > .is-wait > :where(:not(:first-child)) { margin-top: 8px; }
 .m-build-dock > .is-wait p { margin: 0; font-size: 13px; line-height: 1.5; }
 .m-build-dock > .is-wait .m-code { padding: 8px 10px; font-size: 12px; }
 .m-build-dock .m-approval-item { gap: 8px; }

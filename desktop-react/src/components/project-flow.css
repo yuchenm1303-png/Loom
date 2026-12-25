@@ -789,9 +789,9 @@ html[data-loom-theme="light"] .pf-new-thread { --pf-quill: #6152cc; }
   white-space: nowrap;
 }
 
-.pf-settings > * + * { position: relative; margin-left: 1px; }
+.pf-settings > :where(:not(:first-child)) { position: relative; margin-left: 1px; }
 
-.pf-settings > * + *::before {
+.pf-settings > :where(:not(:first-child))::before {
   content: "";
   position: absolute;
   top: 7px;

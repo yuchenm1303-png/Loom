@@ -174,11 +174,11 @@
   line-height: 1.4;
 }
 
-.settings-shell.settings-refined .software-update-footnote > span + span {
+.settings-shell.settings-refined .software-update-footnote > span:where(:not(:first-child)) {
   position: relative;
 }
 
-.settings-shell.settings-refined .software-update-footnote > span + span::before {
+.settings-shell.settings-refined .software-update-footnote > span:where(:not(:first-child))::before {
   content: "";
   position: absolute;
   left: -8px;

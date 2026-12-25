@@ -1442,7 +1442,7 @@ html[data-loom-theme="light"] .cp-mark {
 }
 
 /* Groups of tools sit apart, so a group's name reads as the start of a list rather than another row. */
-.composer-tools-list section + section {
+.composer-tools-group + .composer-tools-group {
   margin-top: 6px;
 }
 

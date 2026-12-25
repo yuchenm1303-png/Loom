@@ -59,7 +59,7 @@
   padding-bottom: 18px;
 }
 
-.settings-nav section + section {
+.settings-nav section:where(:not(:first-child)) {
   margin-top: 16px;
 }
 
@@ -678,7 +678,7 @@ button.general-default-card:hover .general-default-card-head > svg:last-child,
 .browser-extension-setup-progress .pending { color: #fde68a; background: rgba(245, 158, 11, .12); }
 .browser-extension-manual-steps strong { display: block; margin-bottom: 7px; }
 .browser-extension-manual-steps ol { margin: 0 0 12px 20px; padding: 0; color: var(--settings-muted); }
-.browser-extension-manual-steps li + li { margin-top: 6px; }
+.browser-extension-manual-steps li:where(:not(:first-child)) { margin-top: 6px; }
 .browser-extension-path { display: block; padding: 10px 12px; overflow: auto; white-space: nowrap; }
 .browser-extension-actions { margin-top: 12px; }
 

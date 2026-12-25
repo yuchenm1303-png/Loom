@@ -177,7 +177,7 @@ html[data-loom-thread-drag] .conversation-run { cursor: grabbing; }
   white-space: nowrap;
 }
 
-.conversation-run-meta > span + span::before {
+.conversation-run-meta > span:where(:not(:first-child))::before {
   content: "·";
   margin: 0 6px;
 }

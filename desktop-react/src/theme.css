@@ -827,7 +827,7 @@ html[data-loom-theme="light"] .models-active-meta {
   border-bottom-color: rgba(28,31,37,.08);
 }
 
-html[data-loom-theme="light"] .models-active-meta > div + div {
+html[data-loom-theme="light"] .models-active-meta > div:where(:not(:first-child)) {
   border-left-color: rgba(28,31,37,.075);
 }
 
@@ -1760,7 +1760,7 @@ html[data-loom-theme="light"] .shortcuts-overview-stats {
   background: #f7f8fa;
 }
 
-html[data-loom-theme="light"] .shortcuts-overview-stats > div + div {
+html[data-loom-theme="light"] .shortcuts-overview-stats > div:where(:not(:first-child)) {
   border-left-color: #d9dde3;
 }
 

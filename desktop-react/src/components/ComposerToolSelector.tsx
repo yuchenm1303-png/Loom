@@ -136,7 +136,7 @@ export function ComposerToolSelector({ threadId, workspace, selection, onChange,
             const checked = all.length > 0 && all.every(tool => selected.has(tool.name));
             const partial = !checked && all.some(tool => selected.has(tool.name));
             const label = labels[group][zh ? 0 : 1];
-            return <section key={group} aria-label={label}>
+            return <section key={group} className="composer-tools-group" aria-label={label}>
               <label className="cp-label cp-group-label composer-tools-group-title">
                 <input type="checkbox" className="cp-check" aria-label={`${zh ? "选取整组" : "Select group"} · ${label}`} checked={checked}
                   ref={element => { if (element) element.indeterminate = partial; }} disabled={readOnly || !all.length || unready}

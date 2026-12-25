@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { startTransition, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 /**
  * Entering a conversation mounts the turns the reader can see first; the older ones of the window follow once the page
@@ -45,14 +45,17 @@ let scrollReach = SCROLL_REACH_SCREENS;
 let idleStep = IDLE_STEP;
 let scrollStep = SCROLL_STEP;
 let touchedAt = -Infinity;
-const TOUCH_QUIET_MS = 500;
+const TOUCH_QUIET_MS = 350;
+let inSlices = false;
 export function buildOnlyAhead(screens: number): void {
   screensAhead = screens;
-  // A flick goes several screens on: what is above has to be on its way well before the reader is at the end of it.
-  scrollReach = screens - 1;
+  // A hard flick goes about three screens on. Nearer than that a block is built while the page moves; the rest of the way is
+  // made up when it has come to rest.
+  scrollReach = 3;
   idleStep = scrollStep = 1;
+  inSlices = true;
   const touched = () => { touchedAt = performance.now(); };
-  for (const type of ["touchstart", "touchmove", "touchend"]) window.addEventListener(type, touched, { passive: true, capture: true });
+  for (const type of ["touchstart", "touchmove", "touchend", "scroll"]) window.addEventListener(type, touched, { passive: true, capture: true });
 }
 
 /** Index of the first mounted block. A key that is no longer there mounts everything rather than hiding turns. */
@@ -102,6 +105,8 @@ interface Progress {
   firstKey: string;
   /** Whether an idle slice has been taken for this conversation yet (the first one waits for the page to be quiet). */
   sliced: boolean;
+  /** Whether blocks asked for are not on the page yet: no more are asked for meanwhile. */
+  mounting: boolean;
 }
 
 /**
@@ -113,7 +118,7 @@ interface Progress {
  * page to be quiet again). The reader scrolling toward them is not paused: that is asked for.
  */
 export function useProgressiveTurns(keys: readonly string[], threadId: string | undefined, scrollRef: RefObject<HTMLElement | null>, paused = false): number {
-  const progress = useRef<Progress>({ thread: undefined, seeded: false, startKey: null, firstKey: "", sliced: false });
+  const progress = useRef<Progress>({ thread: undefined, seeded: false, startKey: null, firstKey: "", sliced: false, mounting: false });
   const [, setRevision] = useState(0);
   const anchor = useRef<{ height: number } | null>(null);
   /** The first block of a view that stands at the very top, and how far down the conversation it was. */
@@ -128,7 +133,7 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
     state.seeded = keys.length > 0;
     state.startKey = openingStart(keys);
     state.firstKey = keys[0] ?? "";
-    state.sliced = false;
+    state.sliced = state.mounting = false;
   } else if (keys.length && state.firstKey !== keys[0]) {
     // Older turns were put in front of the ones on screen: the reader asked for them, so they appear at once.
     if (state.startKey !== null && keys.includes(state.firstKey)) state.startKey = null;
@@ -141,19 +146,22 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
     const scroller = scrollRef.current;
     const all = keysRef.current;
     const from = mountedFrom(all, progress.current.startKey);
-    if (from <= 0) return;
+    if (from <= 0 || progress.current.mounting) return;
     // A view that follows the live edge is the only thing that moves the page (scroll anchoring is off then), so the
     // height added above it has to be given back. A reader who scrolled away is kept in place by the browser.
     anchor.current = keepView && scroller && scroller.dataset.following === "true" ? { height: scroller.scrollHeight } : null;
     // Not at the very top, though: there the browser keeps the offset (0) instead of what is read, and a flick that
     // ran ahead of the building landed on the oldest turn.
-    const first = keepView && !anchor.current && scroller && scroller.scrollTop <= 1 ? scroller.querySelector(".turn-block") : null;
+    const first = keepView && !anchor.current && scroller ? scroller.querySelector(".turn-block") : null;
     topmost.current = first && scroller ? { block: first, at: placeOf(first, scroller) } : null;
     progress.current.startKey = steppedStart(all, from, step);
-    setRevision((value) => value + 1);
+    const mount = () => setRevision((value) => value + 1);
+    // On a phone a block takes several frames to draw: in slices the finger is answered in between.
+    if (inSlices) { progress.current.mounting = true; startTransition(mount); } else mount();
   }).current;
 
   useLayoutEffect(() => {
+    progress.current.mounting = false;
     const scroller = scrollRef.current;
     const pending = anchor.current;
     if (pending) {

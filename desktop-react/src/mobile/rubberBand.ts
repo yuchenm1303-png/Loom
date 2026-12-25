@@ -11,6 +11,8 @@
  *
  * Only the box's own transform moves (a compositor property); its scroll position and content are untouched, so the
  * conversation's follow-the-bottom logic never sees a thing. All listeners are passive: nothing here can delay a scroll.
+ * The way home is worked out once and handed to the compositor, which keeps it smooth whatever the page is busy with. The
+ * boxes are layers of their own (mobile-motion.css): one that is not gets drawn again, all of it, at every step of a pull.
  */
 
 import { prefersReducedMotionNow } from "../motion/useReducedMotion";
@@ -19,6 +21,7 @@ const SCROLLERS = ".m-body, .transcript-scroll, .m-build-stage, .m-sheet";
 /** Spring toward rest: a little under critical damping, so a fling returns with one soft overshoot, not a wobble. */
 const STIFFNESS = 190;
 const DAMPING_RATIO = 0.8;
+const STEP_MS = 1000 / 60;
 /** The pull's reach: the most a finger can move the box, as a share of its height (and a ceiling in px). */
 const REACH_SHARE = 0.3;
 const REACH_MAX = 190;
@@ -58,33 +61,36 @@ export function installRubberBand(): () => void {
   let lastY = 0;
   let touching = false;
   let lastTouchEnd = 0;
-  let spring: { el: HTMLElement; frame: number } | null = null;
+  let spring: { el: HTMLElement; way: Animation } | null = null;
   const lastScroll = new WeakMap<HTMLElement, { top: number; at: number }>();
 
   const place = (el: HTMLElement, offset: number) => { el.style.transform = offset ? `translate3d(0, ${offset.toFixed(2)}px, 0)` : ""; };
-  const offsetNow = (el: HTMLElement) => {
-    const match = /translate3d\(0(?:px)?, (-?[\d.]+)px/.exec(el.style.transform);
-    return match ? Number(match[1]) : 0;
+  const offsetNow = (el: HTMLElement) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+  /** `next` takes over from it; any other box gets its own scrolling back. */
+  const stopSpring = (next?: HTMLElement) => {
+    const had = spring;
+    spring = null;
+    had?.way.cancel();
+    if (had && had.el !== next) had.el.style.overflowY = "";
   };
-  const stopSpring = () => { if (spring) { cancelAnimationFrame(spring.frame); spring = null; } };
 
   const release = (el: HTMLElement, from: number, velocity: number) => {
-    stopSpring();
+    stopSpring(el);
     const omega = Math.sqrt(STIFFNESS);
     const damping = 2 * DAMPING_RATIO * omega;
-    let x = from, v = velocity, at = performance.now();
-    const state = { el, frame: 0 };
-    const step = (now: number) => {
-      const dt = Math.min(0.034, (now - at) / 1000); at = now;
-      v += (-STIFFNESS * x - damping * v) * dt;
-      x += v * dt;
-      if (Math.abs(x) < 0.25 && Math.abs(v) < 6) { place(el, 0); el.style.overflowY = ""; spring = null; return; }
-      place(el, x);
-      state.frame = requestAnimationFrame(step);
-      spring = state;
-    };
-    state.frame = requestAnimationFrame(step);
-    spring = state;
+    const steps = [from];
+    for (let x = from, v = velocity; steps.length < 180 && (steps.length === 1 || Math.abs(x) >= 0.25 || Math.abs(v) >= 6);) {
+      for (let part = 0; part < 4; part += 1) {
+        v += (-STIFFNESS * x - damping * v) * (STEP_MS / 4000);
+        x += v * (STEP_MS / 4000);
+      }
+      steps.push(x);
+    }
+    steps[steps.length - 1] = 0;
+    const way = el.animate(steps.map((x) => ({ transform: `translate3d(0, ${x.toFixed(2)}px, 0)` })), { duration: (steps.length - 1) * STEP_MS, easing: "linear" });
+    place(el, 0);
+    spring = { el, way };
+    way.onfinish = () => { if (spring?.way !== way) return; spring = null; el.style.overflowY = ""; };
   };
 
   const onStart = (event: TouchEvent) => {
@@ -96,12 +102,14 @@ export function installRubberBand(): () => void {
     if (!el) return;
     // A finger landing on a box that is still springing home takes hold of it where it is.
     const holding = spring?.el === el ? offsetNow(el) : 0;
-    stopSpring();
+    stopSpring(el);
     if (holding) {
+      place(el, holding);
       const edge: Edge = holding > 0 ? "top" : "bottom";
       pull = { el, edge, raw: edge === "top" ? rawOf(holding, el) : -rawOf(-holding, el) };
       el.style.overflowY = "hidden";
     } else {
+      el.style.overflowY = "";
       pull = { el, edge: "top", raw: 0 };
     }
   };

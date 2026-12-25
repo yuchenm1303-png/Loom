@@ -103,7 +103,7 @@
   background: #0f1115;
 }
 
-.permission-overview-facts > div + div {
+.permission-overview-facts > div:where(:not(:first-child)) {
   border-left: 1px solid rgba(255, 255, 255, 0.055);
 }
 
@@ -401,7 +401,7 @@ button.permission-boundary-row.actionable:hover {
     grid-template-columns: 1fr;
   }
 
-  .permission-overview-facts > div + div {
+  .permission-overview-facts > div:where(:not(:first-child)) {
     border-left: 0;
     border-top: 1px solid rgba(255, 255, 255, 0.055);
   }
