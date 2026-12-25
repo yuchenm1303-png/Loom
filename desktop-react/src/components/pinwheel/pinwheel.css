@@ -11,16 +11,17 @@
 }
 
 .pinwheel {
-  --pinwheel-unit: .255;
+  --pinwheel-unit: .215;
   --pinwheel-under: 24px;
   --pinwheel-past: 34px;
   position: absolute;
   /* The composer's box starts 12px below the perch (.composer-wrap's own inset). */
   bottom: calc(-12px - var(--pinwheel-under));
   right: calc(-1 * var(--pinwheel-past));
-  width: 460px;
+  /* What she needs when open, with the bits she throws; it grows with her size. */
+  width: calc(var(--pinwheel-unit) * 1670px + var(--pinwheel-past));
   max-width: calc(100% + var(--pinwheel-past));
-  height: 290px;
+  height: calc(var(--pinwheel-unit) * 1043px + var(--pinwheel-under));
   overflow: hidden;
   /* Nothing that happens in here can concern the page around it. */
   contain: strict;
@@ -52,15 +53,42 @@
   outline-offset: 3px;
 }
 
+/* The build space: the seat buildSeat.ts found for her, in the stage's own corner. Nothing there covers her foot, so her
+   box ends on the line she stands on. */
+.pinwheel-perch[data-place="build"] {
+  position: absolute;
+  z-index: 1;
+  right: var(--seat-right, 12px);
+  bottom: var(--seat-bottom, 0px);
+  width: 0;
+  margin: 0;
+  transition: opacity var(--loom-dur-base) var(--loom-ease-out);
+}
+.pinwheel-perch[data-place="build"] > .pinwheel {
+  --pinwheel-unit: var(--seat-unit, .215);
+  --pinwheel-under: 0px;
+  --pinwheel-past: 12px;
+  bottom: 0;
+  max-width: none;
+}
+/* Away while the cards need the room, and while the 对话/建造 switch carries the message box (modeMorph.ts): out with the
+   hub's words, back in when the box has landed. On the composer the stage's own rules do the same (project-mode-toggle.css). */
+.pinwheel-perch[data-place="build"][data-aside],
+.project-mode-stage:is([data-morph="lift"], [data-morph="rise"], [data-morph="unplug"], [data-morph="sink"], [data-morph="arrive"]) > .pinwheel-perch[data-place="build"] {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--loom-dur-fast-out) var(--loom-ease-exit), visibility 0s var(--loom-dur-fast-out);
+}
+
 /* The conversation ends above her, and the project line keeps to her left. */
-:root .app-shell .workspace[data-companion="pinwheel"] .transcript:not(.is-empty) { padding-bottom: 188px; }
-:root .app-shell .workspace[data-companion="pinwheel"] .project-git-bar { box-sizing: border-box; padding-right: 356px; }
+:root .app-shell .workspace[data-companion="pinwheel"] .transcript:not(.is-empty) { padding-bottom: 162px; }
+:root .app-shell .workspace[data-companion="pinwheel"] .project-git-bar { box-sizing: border-box; padding-right: 302px; }
 
 /* A narrow column (a split view, a small window): a size smaller, and the project line gets what that frees. */
 @container loom-workspace (max-width: 680px) {
-  .pinwheel { --pinwheel-unit: .2; height: 250px; }
-  :root .app-shell .workspace[data-companion="pinwheel"] .transcript:not(.is-empty) { padding-bottom: 156px; }
-  :root .app-shell .workspace[data-companion="pinwheel"] .project-git-bar { padding-right: 276px; }
+  .pinwheel { --pinwheel-unit: .17; }
+  :root .app-shell .workspace[data-companion="pinwheel"] .transcript:not(.is-empty) { padding-bottom: 136px; }
+  :root .app-shell .workspace[data-companion="pinwheel"] .project-git-bar { padding-right: 238px; }
 }
 /* Narrower still, the project line would be pushed into a column of single words: she steps aside. */
 @container loom-workspace (max-width: 460px) {

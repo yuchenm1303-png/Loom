@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef } from "react";
 import { useI18n } from "../../i18n";
 import { onReducedMotionChange, prefersReducedMotionNow } from "../../motion/useReducedMotion";
+import { keepSeat } from "./buildSeat";
 import type { PinwheelControls } from "./pinwheelEngine";
 import n56 from "./pinwheel-n56.webp";
 import n59 from "./pinwheel-n59.webp";
@@ -8,8 +9,8 @@ import "./pinwheel.css";
 
 type Figure = { host: HTMLElement; hit: HTMLButtonElement; controls: PinwheelControls };
 
-// One figure for the life of the window. The composer's stage goes away and comes back (对话/建造), and drawing her layers
-// again each time would cost that switch a tenth of a second: she is lifted off the page and put back instead.
+// One figure for the life of the window. The two spaces (对话/建造) are never on the page together, and drawing her layers
+// again for each would cost every switch a tenth of a second: she is lifted off one perch and put on the other.
 let figure: Promise<Figure> | undefined;
 let ready: Figure | undefined;
 
@@ -43,30 +44,38 @@ function summon(): Promise<Figure> {
   return figure;
 }
 
-/** Stands right above the composer in the page's flow, so she follows its edge by layout alone. */
-export const PinwheelCompanion = memo(function PinwheelCompanion() {
+/** On the composer: stands right above it in the page's flow, so she follows its edge by layout alone.
+ *  In the build space: a corner the hub's cards leave free (buildSeat.ts). The switch between the two is a fade, by CSS. */
+export const PinwheelCompanion = memo(function PinwheelCompanion({ place: space = "composer" }: { place?: "composer" | "build" }) {
   const { language } = useI18n();
   const perch = useRef<HTMLDivElement>(null);
   const label = language === "zh-CN" ? "风车" : "Pinwheel";
 
   useLayoutEffect(() => {
+    const stand = perch.current!;
     let gone = false;
+    let seated = true;
     let placed: Figure | undefined;
     const place = (next: Figure) => {
-      if (gone || !perch.current) return;
+      if (gone) return;
       placed = next;
-      perch.current.append(next.host);
-      void next.controls.start();
+      stand.append(next.host);
+      if (seated) void next.controls.start();
     };
+    const leaveSeat = space === "build" ? keepSeat(stand, (seat) => {
+      seated = seat;
+      if (seat) void placed?.controls.start(); else placed?.controls.stop(); // away, she draws nothing
+    }) : undefined;
     if (ready) place(ready);
     else void summon().then(place, () => undefined);
     return () => {
       gone = true;
-      if (!placed) return;
+      leaveSeat?.();
+      if (placed?.host.parentElement !== stand) return; // the other space has her already
       placed.controls.stop();
       placed.host.remove();
     };
-  }, []);
+  }, [space]);
 
   useEffect(() => {
     let gone = false;
@@ -74,5 +83,5 @@ export const PinwheelCompanion = memo(function PinwheelCompanion() {
     return () => { gone = true; };
   }, [label]);
 
-  return <div ref={perch} className="pinwheel-perch" />;
+  return <div ref={perch} className="pinwheel-perch" data-place={space} />;
 });

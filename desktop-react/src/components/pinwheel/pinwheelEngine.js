@@ -144,7 +144,9 @@ const RIMMED = [...Object.keys(PIECE), 'back', 'front'], STACK = [...Object.keys
 for (const [n, b] of [...Object.entries(PIECE).map(([n, p]) => [n, p.box]), ...Object.entries(FLAT), ...Object.entries(HAIR)]) { const m = RIMMED.includes(n) ? BLACK + 8 : 0; BOX[n] = [b[0] - m, b[1] - m, b[2] + m, b[3] + (HAIR[n] ? 0 : m)]; }
 for (const p of Object.values(PIECE)) { p.at = p.at.map(q => [q[0] / 4, q[1] / 4]); p.c = [0, 1].map(d => p.at.reduce((a, q) => a + q[d], 0) / p.at.length); }
 let painted = 0;
-function paintParts() { painted = clamp(K * D * 2.4, 1.4, 6); const make = (id, n, s, rim) => { const [x0, y0, x1, y1] = BOX[n], k = IMG[id] = document.createElement('canvas'); k.width = Math.round((x1 - x0) * s); k.height = Math.round((y1 - y0) * s); const q = k.getContext('2d'); q.scale(k.width / (x1 - x0), k.height / (y1 - y0)); q.translate(-x0, -y0); paintGirl(q, n, rim); };
+// Baked for the larger of her usual sizes, whichever comes first, so that changing between them never bakes again.
+const sharp = () => clamp(Math.max(K, .215) * D * 2.4, 1.4, 6);
+function paintParts() { painted = sharp(); const make = (id, n, s, rim) => { const [x0, y0, x1, y1] = BOX[n], k = IMG[id] = document.createElement('canvas'); k.width = Math.round((x1 - x0) * s); k.height = Math.round((y1 - y0) * s); const q = k.getContext('2d'); q.scale(k.width / (x1 - x0), k.height / (y1 - y0)); q.translate(-x0, -y0); paintGirl(q, n, rim); };
   for (const n of STACK) make(n, n, painted / 4); for (const n of RIMMED) { const s = painted / 4; make(n + '+', n, s, { w: BLACK, col: '#1b1418' }); make(n + '-', n, s, { w: WHITE, col: '#ffffff' }); } }
 function stiff(n) { // the stiff move closest to how the recording carried those points: [a, b, c, d, e, f]
   const p = PIECE[n], to = p.at.map(q => bend(RIG.girl, q[0], q[1])), m = [0, 1].map(d => to.reduce((a, q) => a + q[d], 0) / to.length); let s = 0, k = 0; to.forEach((q, i) => { const x = p.at[i][0] - p.c[0], y = p.at[i][1] - p.c[1], X = q[0] - m[0], Y = q[1] - m[1]; k += x * X + y * Y; s += x * Y - y * X; });
@@ -382,7 +384,7 @@ function size() {
   const scale = host.getBoundingClientRect().width / w || 1; // Settings can zoom the whole interface
   W = w; H = h; D = Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * scale)); K = v('--pinwheel-unit') || .255; OX = W - v('--pinwheel-past') - 1336 * K; // the set ends just before the composer's round corner
   OY = H - v('--pinwheel-under') - 720 * K; canvas.width = Math.round(W * D); canvas.height = Math.round(H * D); SPR = {};
-  if (painted && clamp(K * D * 2.4, 1.4, 6) > painted * 1.1) { paintParts(); soft?.warm(); }
+  if (painted && sharp() > painted * 1.1) { paintParts(); soft?.warm(); }
   if (LIVE) { draw(); wake(); }
 }
 
@@ -422,7 +424,8 @@ return {
   /* Bakes the layers (once) and draws her; the promise settles when she is on screen. */
   async start() {
     playing = true; watch.observe(host);
-    if (!loaded) { await ready; size(); paintParts(); soft?.warm(); if (calm) settle(); LIVE = score(); jelly(0); loaded = true; }
+    if (!loaded) await ready;
+    if (!loaded) { size(); paintParts(); soft?.warm(); if (calm) settle(); LIVE = score(); jelly(0); loaded = true; }
     wake();
   },
   /* Off the page: keeps the picture and its place in the performance, spends nothing. */

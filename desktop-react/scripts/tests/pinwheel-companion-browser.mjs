@@ -13,6 +13,25 @@ async function disc(page) { // it moves with the pinwheel, so it is aimed at lik
   return [box.x + box.width / 2, box.y + box.height / 2];
 }
 const tap = async (page) => page.mouse.click(...await disc(page));
+/** The update notice of the test page lies over the window's corner; people wait for it to go or close it. */
+const clearCorner = (page) => page.addStyleTag({ content: ".ui-update-notice { display: none; }" });
+/** Presses the 对话/建造 switch and tells, frame by frame, where she is and how much of her can be seen. */
+const crossing = (page, space) => page.evaluate(async (index) => {
+  const frames = [];
+  document.querySelectorAll(".thread-header-actions .pf-toggle [role=radio]")[index].click();
+  const t0 = performance.now();
+  for (let quiet = 0; quiet < 30 && performance.now() - t0 < 9000;) {
+    await new Promise(requestAnimationFrame);
+    const her = document.querySelector(".pinwheel");
+    let seen = her ? 1 : 0;
+    for (let node = her; node; node = node.parentElement) seen *= getComputedStyle(node).visibility === "hidden" ? 0 : Number(getComputedStyle(node).opacity);
+    const box = her?.getBoundingClientRect();
+    const morphing = document.querySelector("[data-morph], [data-mode-morph], .mode-shell") !== null;
+    frames.push({ seen, at: box ? `${Math.round(box.right)},${Math.round(box.bottom)}` : "", shell: document.querySelector(".mode-shell") !== null });
+    quiet = !morphing && performance.now() - t0 > 900 ? quiet + 1 : 0;
+  }
+  return frames;
+}, space === "build" ? 1 : 0);
 const choose = (page, companion) => page.evaluate((value) => {
   const key = "loom.settings.desktop.v2";
   const saved = JSON.parse(localStorage.getItem(key) || "{}");
@@ -85,7 +104,7 @@ const checks = {
       const under = document.elementFromPoint(stage.right - 60, composer.top - 40);
       return { gap: composer.top - words.bottom, passes: !under.closest(".pinwheel") };
     });
-    assert.ok(room.gap > 175, `the last words end above the open pinwheel (${room.gap})`);
+    assert.ok(room.gap > 150, `the last words end above the open pinwheel (${room.gap})`);
     assert.ok(room.passes, "a click beside the disc reaches what is under it");
     return page;
   },
@@ -101,20 +120,109 @@ const checks = {
     return page;
   },
 
-  async "is the same figure after a visit to the build space"() {
-    const page = await open();
+  async "goes along to the build space and back, and is never seen on the way"() {
+    const page = await open("?project=live", { width: 1280, height: 800 });
+    await clearCorner(page);
     await tap(page);
     await page.evaluate(() => { document.querySelector(".pinwheel").dataset.mark = "same"; });
-    const [talk, build] = [page.locator(".pf-toggle button").first(), page.locator(".pf-toggle button").last()];
-    await build.click();
-    await page.locator(".pinwheel").waitFor({ state: "detached", timeout: 8000 });
-    await page.waitForTimeout(300);
+    for (const [space, place] of [["build", "build"], ["talk", "composer"], ["build", "build"], ["talk", "composer"]]) {
+      const frames = await crossing(page, space);
+      const name = `to ${space}`;
+      assert.ok(frames.some((frame) => !frame.seen), `${name}: she fades out`);
+      const jump = frames.find((frame, index) => index && frame.at !== frames[index - 1].at && (frame.seen > .03 || frames[index - 1].seen > .03));
+      assert.equal(jump, undefined, `${name}: she changes places unseen`);
+      assert.ok(!frames.some((frame) => frame.shell && frame.seen > .5), `${name}: nor stands about while the message box flies`);
+      assert.equal(frames.at(-1).seen, 1, `${name}: she is back at the end`);
+      assert.equal(await page.locator(`.pinwheel-perch[data-place="${place}"] > .pinwheel[data-mark="same"]`).count(), 1, `${name}: the same figure`);
+      assert.equal(await isOpen(page), "true", `${name}: as she was left`);
+    }
+    await crossing(page, "build");
+    const corner = await page.evaluate(() => {
+      const [stage, disc] = [".project-mode-stage", ".pinwheel > button"].map((selector) => document.querySelector(selector).getBoundingClientRect());
+      return { below: stage.bottom - disc.bottom, right: stage.right - disc.right };
+    });
+    assert.ok(corner.below > 0 && corner.below < 90 && corner.right > 40 && corner.right < 220, `in the bottom right corner: ${JSON.stringify(corner)}`);
+    await tap(page);
+    assert.equal(await isOpen(page), "false", "and she answers there too");
+    return page;
+  },
+
+  async "gives the corner up to the hub's cards, and sits on the timeline"() {
+    const page = await open("?project=live", { width: 1280, height: 800 });
+    await clearCorner(page);
+    // The Host's answer, with as many agents as the test wants and a timeline when it wants one.
+    await page.evaluate(() => {
+      window.hub = { agents: 1, timeline: false };
+      const base = window.loom;
+      window.loom = new Proxy(base, { get: (target, key) => key !== "call" ? target[key] : async (method, args) => {
+        const result = await target.call(method, args);
+        if (method !== "projectRun/overview" || !result.run) return result;
+        result.agents = Array.from({ length: window.hub.agents }, (_, index) => ({ ...result.agents[0], id: `agent-${index}`, runId: `child-${index + 4}` }));
+        const now = Date.now() / 1000;
+        if (window.hub.timeline) result.timeline = [{ id: "span", runId: "child-1", taskId: "task-1", phase: "working", start: now - 900, end: now - 60, tokens: 1000, state: "ok" }];
+        return result;
+      } });
+    });
+    await crossing(page, "build");
+    const perch = page.locator('.pinwheel-perch[data-place="build"]');
+    const seated = () => perch.evaluate((node) => node.dataset.aside === undefined && getComputedStyle(node).opacity === "1");
+    const until = async (wanted, what) => {
+      for (let i = 0; i < 90; i += 1) { if (await seated() === wanted) return; await page.waitForTimeout(100); }
+      assert.fail(what);
+    };
+    const onCard = () => page.evaluate(() => {
+      const her = document.querySelector(".pinwheel > button").getBoundingClientRect();
+      return [...document.querySelectorAll(".pf-stage .pf-card, .pf-stage .pf-loom")].some((card) => {
+        const box = card.getBoundingClientRect();
+        return box.right > her.left && box.left < her.right && box.bottom > her.top + 2 && box.top < her.bottom - 2;
+      });
+    });
+    await until(true, "with one agent the corner is hers");
+    assert.equal(await onCard(), false);
+
+    await page.evaluate(() => { window.hub.agents = 5; });
+    await until(false, "five agents need the column down to its foot");
+    await page.waitForTimeout(400);
     const away = await drawn(page);
     await page.waitForTimeout(500);
-    assert.equal(await drawn(page), away, "off the page she draws nothing");
-    await talk.click();
-    await page.locator('.pinwheel[data-mark="same"]').waitFor({ timeout: 8000 });
-    assert.equal(await isOpen(page), "true", "and is found as she was left");
+    assert.equal(await drawn(page), away, "away she draws nothing");
+    assert.equal(await page.evaluate(() => { const hit = document.querySelector(".pinwheel > button"); hit.focus(); return document.activeElement === hit; }), false, "and cannot be reached by keyboard");
+
+    await page.evaluate(() => { window.hub.agents = 1; });
+    await until(true, "she comes back when there is room");
+    await page.evaluate(() => {
+      window.hub.timeline = true;
+      window.hops = 0;
+      const perch = document.querySelector('.pinwheel-perch[data-place="build"]');
+      let last;
+      const look = () => {
+        const { right, bottom } = perch.firstElementChild.getBoundingClientRect();
+        const now = { at: `${right},${bottom}`, seen: Number(getComputedStyle(perch).opacity) };
+        if (last && last.at !== now.at && Math.max(last.seen, now.seen) > .03) window.hops += 1;
+        last = now;
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.locator(".pf-loom").waitFor();
+    await page.waitForFunction(() => document.querySelector(".pinwheel-perch").style.getPropertyValue("--seat-bottom") !== "0px");
+    await until(true, "she sits down again");
+    await page.waitForTimeout(700);
+    assert.equal(await page.evaluate(() => window.hops), 0, "she changes seats unseen");
+    const edge = await page.evaluate(() => document.querySelector(".pf-loom").getBoundingClientRect().top - document.querySelector(".pinwheel").getBoundingClientRect().bottom);
+    assert.ok(Math.abs(edge) <= 1.5, `on the timeline's upper edge (${edge})`);
+    assert.equal(await onCard(), false);
+    return page;
+  },
+
+  async "steps aside in a build space too narrow for columns"() {
+    const page = await open("", { width: 900, height: 700 });
+    await crossing(page, "build");
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('.pinwheel-perch[data-place="build"][data-aside]').count(), 1);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(1600);
+    assert.equal(await page.locator('.pinwheel-perch[data-place="build"][data-aside]').count(), 0, "and comes back with the room");
     return page;
   },
 
@@ -157,6 +265,10 @@ const checks = {
     await choose(page, "pinwheel");
     await page.locator(".pinwheel > button").waitFor();
     assert.equal(await page.locator(".loom-pet").count(), 0);
+    await crossing(page, "build");
+    await page.locator('.pinwheel-perch[data-place="build"] > .pinwheel').waitFor();
+    await choose(page, "off");
+    await page.locator(".pinwheel-perch").waitFor({ state: "detached" });
     return page;
   },
 

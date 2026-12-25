@@ -1875,6 +1875,7 @@ export default function App() {
                            onRenameThread={loom.renameThread}
                            onArchiveThread={id => loom.archiveThread(id, true)}
                            onDeleteThread={loom.deleteThread} />
+              {companion === "pinwheel" && <PinwheelCompanion place="build" />}
           </div>
         ) : null}
         {showChat ? (<>
