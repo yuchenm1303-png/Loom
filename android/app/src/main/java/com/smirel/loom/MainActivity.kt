@@ -86,6 +86,8 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         web.setBackgroundColor(ContextCompat.getColor(this, R.color.canvas))
         // The page gives at its ends by itself (rubberBand.ts).
         web.overScrollMode = View.OVER_SCROLL_NEVER
+        web.isVerticalScrollBarEnabled = false
+        web.isHorizontalScrollBarEnabled = false
         preferFastestDisplay()
         web.settings.apply {
             javaScriptEnabled = true

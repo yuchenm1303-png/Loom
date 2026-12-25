@@ -3,11 +3,11 @@
 // Counted, not timed, so that a slow machine reads the same.
 import assert from "node:assert/strict";
 const { chromium } = await import(process.env.LOOM_PLAYWRIGHT_MODULE || "playwright-core");
-const browser = await chromium.launch({ executablePath: process.env.LOOM_CHROMIUM_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+const browser = await chromium.launch({ executablePath: process.env.LOOM_CHROMIUM_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true, ignoreDefaultArgs: ["--hide-scrollbars"] });
 const origin = process.env.LOOM_TEST_ORIGIN || "http://127.0.0.1:5199";
 const errors = [];
-async function open(query = "") {
-  const context = await browser.newContext({ viewport: { width: 360, height: 792 }, hasTouch: true, isMobile: true, colorScheme: "dark" });
+async function open(query = "", { height = 792, older = false } = {}) {
+  const context = await browser.newContext({ viewport: { width: 360, height }, hasTouch: true, isMobile: true, colorScheme: "dark" });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   page.setDefaultTimeout(15000);
@@ -18,6 +18,7 @@ async function open(query = "") {
     const clear = CanvasRenderingContext2D.prototype.clearRect;
     CanvasRenderingContext2D.prototype.clearRect = function (...args) { if (this.canvas.isConnected) window.__drawn += 1; return clear.apply(this, args); };
   });
+  if (older) await page.route(/\.css(\?|$)/, async (route) => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace(/scrollbar-(?=width|color)/g, "--unknown-") }); });
   await page.goto(`${origin}/scripts/fixtures/mobile.html${query}`);
   await page.locator('.m-body[data-side="0"] .m-row').first().waitFor();
   const touch = (type, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 180, y }] });
@@ -138,6 +139,34 @@ const checks = {
     const most = Math.max(...styles.map((event) => event.args?.elementCount ?? 0));
     assert.ok(all > one * 5 && most < one * 2.5, `${most} elements were styled at once; a turn has ${one}, the conversation ${all}`);
     return page;
+  },
+  async "no scrollbar anywhere: not over the text, and no room taken from it"() {
+    // A web view older than Chrome 121 knows only ::-webkit-scrollbar; a newer one goes by scrollbar-width and -color where they are set. Both are looked at.
+    for (const older of [false, true]) {
+      const { page } = await open("?changes=many", { height: 520, older });
+      const seen = new Set(), bars = new Set();
+      const look = async (place) => {
+        const found = await page.evaluate(() => [...document.querySelectorAll("*")].flatMap((element) => {
+          const style = getComputedStyle(element), told = style.scrollbarWidth !== "auto" || style.scrollbarColor !== "auto", px = (name) => parseFloat(style[name]) || 0;
+          if (!element.getClientRects().length || !/auto|scroll/.test(style.overflowX + style.overflowY)) return [];
+          if (element.scrollHeight <= element.clientHeight + 1 && element.scrollWidth <= element.clientWidth + 1) return [];
+          const taken = Math.max(element.offsetWidth - element.clientWidth - px("borderLeftWidth") - px("borderRightWidth"), element.offsetHeight - element.clientHeight - px("borderTopWidth") - px("borderBottomWidth"));
+          return [{ name: element.tagName.toLowerCase() + "." + (element.classList[0] ?? ""), shown: told ? style.scrollbarWidth !== "none" : getComputedStyle(element, "::-webkit-scrollbar").display !== "none", taken: Math.round(taken) }];
+        }));
+        for (const { name, shown, taken } of found) { seen.add(name); if (shown || taken > 0) bars.add(`${place}: ${name} takes ${taken} px`); }
+      };
+      await look("now");
+      for (const tab of [1, 2, 3, 4]) { await page.locator(".m-nav button").nth(tab).click(); await page.waitForTimeout(350); await look(`tab ${tab}`); }
+      await page.locator(".m-nav button").nth(1).click(); await page.waitForTimeout(350);
+      await page.locator(".m-body[data-side=\"0\"]").getByRole("button", { name: /修复 Host git/ }).first().click();
+      await page.locator(".m-screen .transcript-scroll pre").first().waitFor(); await page.waitForTimeout(700);
+      await page.locator(".m-composer textarea").fill("一行\n".repeat(30)); await look("conversation");
+      await page.locator(".m-chip").click(); await page.locator(".m-sheet").waitFor(); await page.waitForTimeout(350); await look("sheet");
+      for (const name of ["section.m-body", "div.transcript-scroll", "pre.", "table.", "textarea.m-composer-input", "section.m-sheet"]) assert.ok(seen.has(name), `${name} scrolls, so it was looked at (${[...seen]})`);
+      assert.deepEqual([...bars], [], older ? "in an older web view" : "in a new one");
+      if (older) return page;
+      await page.context().close();
+    }
   },
 };
 

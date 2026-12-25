@@ -57,6 +57,10 @@ html[data-loom-surface="mobile"], html[data-loom-surface="mobile"] body, html[da
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
 }
+/* Nothing on the phone shows a scrollbar: a new web view lays it over the text, an older one takes 9 px of the line for it,
+   and each goes by its own one of these two lines. The shared sheets give several boxes a bar of their own, hence !important. */
+html[data-loom-surface="mobile"], html[data-loom-surface="mobile"] * { scrollbar-width: none !important; }
+html[data-loom-surface="mobile"]::-webkit-scrollbar, html[data-loom-surface="mobile"] *::-webkit-scrollbar { display: none !important; }
 html[data-loom-surface="mobile"] #root {
   display: flex; flex-direction: column; box-sizing: border-box;
   padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
