@@ -44,6 +44,37 @@ function wakeOnTouch(controls: PinwheelControls): void {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
 }
 
+/** She stands where a thumb begins to scroll, and is no part of the page that would move: a touch that landed on her disc
+ *  moved nothing. So the disc lets touches through to the page (mobile.css), and the taps among them are picked out here. */
+const TAP_SLOP_PX = 24;
+function tapThrough(hit: HTMLButtonElement): void {
+  let from: { x: number; y: number } | undefined;
+  /** Whether the disc would be what is touched there: seen, and under nothing else. */
+  const onDisc = (x: number, y: number) => {
+    const box = hit.getBoundingClientRect();
+    if (!box.width || x < box.left - 12 || x > box.right + 12 || y < box.top - 12 || y > box.bottom + 12) return false;
+    hit.style.pointerEvents = "auto";
+    const touched = document.elementFromPoint(x, y) === hit;
+    hit.style.pointerEvents = "";
+    return touched;
+  };
+  const mine = (event: MouseEvent) => event.target !== hit && from !== undefined && Math.hypot(event.clientX - from.x, event.clientY - from.y) < TAP_SLOP_PX;
+  // On the window and on the way down: what lies below her neither lights up nor hears of it.
+  window.addEventListener("pointerdown", (event) => {
+    from = event.isPrimary && onDisc(event.clientX, event.clientY) ? { x: event.clientX, y: event.clientY } : undefined;
+    if (from) event.stopPropagation();
+  }, { capture: true, passive: true });
+  window.addEventListener("pointercancel", () => { from = undefined; }, { capture: true, passive: true }); // it scrolls
+  window.addEventListener("mousedown", (event) => { if (mine(event)) { event.preventDefault(); event.stopPropagation(); } }, true); // the keyboard stays
+  window.addEventListener("click", (event) => {
+    if (!mine(event)) return;
+    from = undefined;
+    event.preventDefault();
+    event.stopPropagation();
+    hit.click();
+  }, true);
+}
+
 function summon(): Promise<Figure> {
   figure ??= (async () => {
     await quietMoment();
@@ -59,7 +90,7 @@ function summon(): Promise<Figure> {
     const phone = document.documentElement.dataset.loomSurface === "mobile";
     const controls = createPinwheel({ host, canvas, hit, art: { n56, n59 }, calm: prefersReducedMotionNow(),
       awake: phone ? () => performance.now() - touchedAt < PHONE_RESTS_MS : undefined });
-    if (phone) wakeOnTouch(controls);
+    if (phone) { wakeOnTouch(controls); tapThrough(hit); }
     onReducedMotionChange(() => controls.setCalm(prefersReducedMotionNow()));
     ready = { host, hit, controls };
     return ready;

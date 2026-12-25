@@ -732,13 +732,11 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
   const outcome = thread && !running ? threadOutcome(thread) : null;
   const placeName = place.projectId ? loom.projects.find((project) => project.id === place.projectId)?.name || placeOf(place.workspace) : "电脑的默认位置";
   const companion = useCompanionShown();
-  // What the companion stands over: the conversation, once it is there to be read.
-  const perch = { over: ".m-thread .transcript-scroll", page: `${thread?.id ?? ""}:${opening}:${blank}:${arrived}`, follows: true, holds: shown };
   const heading = isAgent && thread ? `${agentRoleName(thread.agentRole || "worker")} · ${thread.id.slice(0, 8)}` : thread?.title || (space === "build" ? "新建造" : "新任务");
   return (
     // Answering in the dock and sending keep the keyboard where it is: letting the field go moved the page between the
     // finger going down and coming up, the first tap on an approval was lost, and every message sent dropped the keyboard.
-    <div className={`m-thread${swapped ? " is-swapped" : ""}`} data-companion={companion ? "" : undefined} onMouseDown={(event) => { if ((event.target as Element).closest(".m-build-dock button, .m-round, .pinwheel > button")) event.preventDefault(); }}>
+    <div className={`m-thread${swapped ? " is-swapped" : ""}`} data-companion={companion ? "" : undefined} onMouseDown={(event) => { if ((event.target as Element).closest(".m-build-dock button, .m-round")) event.preventDefault(); }}>
       <Fold open={offlineNotice}><p className="m-banner" role="status"><Roll text={connecting ? "正在重新连接…" : "电脑离线，暂时不能操作"} /></p></Fold>
       <header className="m-thread-head">
         <button type="button" className="m-icon-button" aria-label={isAgent ? "返回父对话" : "返回"} onClick={onBack}><ChevronLeft size={24} strokeWidth={1.75} /></button>
@@ -750,7 +748,7 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
       </header>
       <AnimatedFold open={Boolean(navigationError)}><p className="m-alert m-page-alert" role="alert">{navigationError}</p></AnimatedFold>
       <ThreadHandoffPanel threadId={thread?.id} navigation={handoffNavigation} navigationError={handoffError} />
-      {space === "build" && !opening && arrived ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><MobileBuildPanel companion={<DockCompanion dock={buildDock} {...perch} away={pane === "build"} />} model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></div> : null}
+      {space === "build" && !opening && arrived ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><MobileBuildPanel companion={<DockCompanion dock={buildDock} holds={shown} away={pane === "build"} />} model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></div> : null}
       {opening ? (
         <div className="m-stage is-opening"><Skeleton rows={4} /></div>
       ) : !blank && !arrived ? (
@@ -801,7 +799,7 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
             <span><FolderOpen size={15} strokeWidth={1.75} /><b>{placeName}</b><ChevronDown size={12} strokeWidth={2} /></span>
           </button>
         ) : null}
-        {space === "chat" ? <PhoneCompanion {...perch} away={Boolean(thread?.archived || error || attachments.length)} /> : null}
+        {space === "chat" ? <PhoneCompanion holds={shown} away={Boolean(thread?.archived || error || attachments.length)} /> : null}
         <div className="m-composer-box">
           <textarea className="m-composer-input" ref={field} rows={1} disabled={buildBusy || thread?.archived} aria-label={running ? "插话" : "发消息"} placeholder={running ? "插话，下个安全点生效" : space === "build" ? "描述建造目标，或向电脑提问" : "发消息"} value={text} onChange={(event) => setText(event.target.value)} onPaste={(event) => {
             const files = Array.from(event.clipboardData.files);
@@ -1246,7 +1244,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
             );
           })}
         </main>
-        <PhoneCompanion over={'.m-body[data-side="0"]'} page={tab} holds={!open} away={tab === "more" || tab === "projects" || !online} />
+        <PhoneCompanion holds={!open} away={tab === "more" || tab === "projects" || !online} />
         <Fold open={tab !== "more" && tab !== "projects" && online}>
           <div className="m-new">
             <button type="button" onClick={() => startNew(tab === "build" ? "build" : "chat")}>

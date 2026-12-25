@@ -1,4 +1,5 @@
-// The pinwheel companion on the phone (src/mobile/companion.tsx): where she stands, that she never covers what is read,
+// The pinwheel companion on the phone (src/mobile/companion.tsx): where she stands, that the end of every page is clear of her,
+// that the page scrolls behind her and under a finger that starts on her,
 // that a conversation slides in and out with her, and that she costs nothing when nobody looks.
 // Usage: node scripts/tests/mobile-companion.mjs [part of a check's name]
 import assert from "node:assert/strict";
@@ -24,6 +25,19 @@ const back = (page) => page.evaluate(() => window.dispatchEvent(new CustomEvent(
 const tab = (page, name) => page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name }).click();
 const row = (page, name) => page.locator('.m-body[data-side="0"]').getByRole("button", { name }).first();
 const disc = (page) => page.locator(`${LIVE} > button`);
+/** The disc lets touches through to the page, so for the browser it is never what is touched. */
+const tapDisc = (page) => disc(page).tap({ force: true });
+/** A finger that goes from `from` by `dy`, and lifts. */
+async function drag(page, from, dy) {
+  const session = await page.context().newCDPSession(page);
+  const touch = (type, y) => session.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: from.x, y }] });
+  await touch("touchStart", from.y);
+  for (let i = 1; i <= 10; i += 1) { await touch("touchMove", from.y + dy * i / 10); await page.waitForTimeout(12); }
+  await page.waitForTimeout(80);
+  await touch("touchEnd");
+  await session.detach();
+}
+const middle = async (locator) => { const box = await locator.boundingBox(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
 /** Where she is and how much of her shows, what covers her foot, and what she would lie on. */
 const look = (page) => page.evaluate((live) => {
   const her = document.querySelector(live);
@@ -43,7 +57,7 @@ const look = (page) => page.evaluate((live) => {
     .filter((node) => { const text = node.getBoundingClientRect(); return text.width && text.right > reach.left && text.left < reach.right && text.bottom > reach.top && text.top < reach.bottom; })
     .map((node) => node.textContent.slice(0, 30));
   const moving = document.querySelector(".m-screen")?.getAnimations().some((animation) => animation.playState === "running") ?? false;
-  return { place, seen, moving, open: her.querySelector("button").getAttribute("aria-pressed") === "true", foot: Math.round((foot - under.top) * 10) / 10, inside: reach.left >= 0 && end <= under.right - 14, covered };
+  return { place, seen, moving, reach, open: her.querySelector("button").getAttribute("aria-pressed") === "true", foot: Math.round((foot - under.top) * 10) / 10, inside: reach.left >= 0 && end <= under.right - 14, covered };
 }, LIVE);
 const until = async (page, wanted, what) => {
   let now;
@@ -85,7 +99,7 @@ const checks = {
     await page.locator(".m-new button").click();
     const rail = await until(page, standing("rail"), "in a build");
     stands(rail, "rail");
-    await disc(page).tap();
+    await tapDisc(page);
     await page.waitForTimeout(700);
     const opened = await until(page, standing("rail"), "open on the rail");
     assert.equal(opened.open, true);
@@ -99,7 +113,7 @@ const checks = {
   async "slides in and out with the conversation, one figure that leaves her picture behind"() {
     const page = await open();
     await until(page, standing("pill"), "on the first page");
-    await disc(page).tap();
+    await tapDisc(page);
     await page.evaluate((live) => { document.querySelector(live).dataset.mark = "same"; }, LIVE);
     await page.waitForTimeout(500);
     for (const way of ["in", "out"]) {
@@ -133,7 +147,7 @@ const checks = {
     return page;
   },
 
-  async "leaves at once when the page is pulled back, comes at its end, and does not blink while it is written"() {
+  async "stays where she is while the page is written and while it is scrolled back"() {
     const page = await open();
     await row(page, /升级 Electron 44/).click();
     await until(page, standing("box"), "in a conversation");
@@ -142,36 +156,91 @@ const checks = {
     await page.getByRole("button", { name: "发送", exact: true }).click();
     await page.locator(".m-screen .approval-card").waitFor();
     await page.waitForTimeout(900);
-    const film = await frames(page);
-    assert.ok(film.length > 60 && film.every((frame) => frame.shown === 1), "she stays while the answer is written");
     stands(await look(page), "below an approval");
     await toEnd(page, false);
-    await page.waitForTimeout(320);
-    assert.equal((await look(page)).seen, 0, "pulled back, the page is the reader's");
-    assert.equal(await page.evaluate((live) => { const hit = document.querySelector(`${live} > button`); hit.focus(); return document.activeElement === hit; }, LIVE), false, "and she cannot be reached");
-    const still = await drawn(page);
-    await page.waitForTimeout(400);
-    assert.equal(await drawn(page), still, "nor does she draw");
+    await page.waitForTimeout(700);
+    const back = await look(page);
+    assert.deepEqual([back.place, back.seen, back.foot], ["box", 1, 0], "scrolled back, she is still there");
     await toEnd(page, true);
-    stands(await until(page, standing("box"), "at the end again"), "at the end");
+    await page.waitForTimeout(300);
+    const film = await frames(page);
+    assert.ok(film.length > 60 && film.every((frame) => frame.shown === 1), "she never blinks");
+    assert.equal(new Set(film.map((frame) => frame.off)).size, 1, "nor moves");
+    stands(await look(page), "at the end");
     return page;
   },
 
-  async "a list longer than the page has her at its end only"() {
-    const page = await open({ query: "?ended=1", viewport: { width: 360, height: 640 }, summoned: false });
-    await page.locator(".pinwheel-perch > .pinwheel").waitFor({ state: "attached" });
-    await page.waitForTimeout(500);
+  async "the way back to the newest is beside her"() {
+    for (const width of [320, 390]) {
+      const page = await open({ query: "?heavy=1", viewport: { width, height: 700 } });
+      await tab(page, "对话");
+      await page.waitForTimeout(400);
+      await row(page, /第 4 件事/).click();
+      await until(page, standing("box"), "in a long conversation");
+      const jump = page.locator(".m-screen .transcript-jump-latest");
+      const list = page.locator(".m-screen .transcript-scroll");
+      await page.waitForTimeout(700);
+      await drag(page, { x: 40, y: 300 }, 300);
+      await page.locator(".m-screen .transcript-jump-latest.is-visible").waitFor();
+      await tapDisc(page);  // open, she is widest
+      await page.waitForTimeout(900);
+      const [button, reach] = [await jump.boundingBox(), (await look(page)).reach];
+      assert.ok(button.x >= 8 && button.x + button.width <= reach.left, `${width}: ${Math.round(button.x)}..${Math.round(button.x + button.width)}, she begins at ${Math.round(reach.left)}`);
+      await jump.tap();
+      await page.waitForTimeout(900);
+      assert.ok(await list.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop < 4), `${width}: and leads there`);
+      if (width === 390) return page;
+      await page.context().close();
+    }
+  },
+
+  async "a list longer than the page scrolls behind her, and ends clear of her"() {
+    const page = await open({ query: "?heavy=1", viewport: { width: 360, height: 640 } });
     const list = page.locator('.m-body[data-side="0"]');
-    assert.ok(await list.evaluate((node) => node.scrollHeight - node.clientHeight > 60), "the list is long enough to test");
-    assert.equal((await look(page)).seen, 0);
+    assert.ok(await list.evaluate((node) => node.scrollHeight - node.clientHeight > 150), "the list is long enough to test");
+    await until(page, standing("pill"), "at the top of a long list");
+    // A thumb that sets off on her disc scrolls the page as it does beside her; it neither opens her nor what lies below.
+    await drag(page, await middle(disc(page)), -90);
+    await page.waitForTimeout(500);
+    const moved = await list.evaluate((node) => node.scrollTop);
+    assert.ok(moved > 40, `the page went with the finger (${moved})`);
+    let now = await look(page);
+    assert.deepEqual([now.place, now.seen, now.open], ["pill", 1, false]);
+    await tapDisc(page);
+    await page.waitForTimeout(700);
+    now = await look(page);
+    assert.equal(now.open, true, "a tap is hers");
+    assert.equal(await page.locator(".m-screen").count(), 0, "and not the row's below her");
     await list.evaluate((node) => { node.scrollTop = 1e6; });
-    stands(await until(page, standing("pill"), "at the end of the list"), "end of the list");
+    await page.waitForTimeout(400);
+    stands(await look(page), "end of the list");
     await tab(page, "项目");
     await until(page, gone, "without a pill there is no place for her");
     await tab(page, "对话");
-    await page.waitForTimeout(500);
-    const now = await look(page);
-    if (now.seen) stands(now, "another list");
+    await until(page, standing("pill"), "on another list");
+    return page;
+  },
+
+  async "a tap on what lies over her is not hers"() {
+    const page = await open();
+    await row(page, /升级 Electron 44/).click();
+    await until(page, standing("box"), "in a conversation");
+    const spot = await middle(disc(page));
+    await page.evaluate(({ x, y }) => {
+      const cover = document.createElement("button");
+      cover.style.cssText = `position:fixed;z-index:9999;left:${x - 60}px;top:${y - 60}px;width:120px;height:120px`;
+      cover.onclick = () => { window.covered = (window.covered ?? 0) + 1; };
+      cover.id = "cover";
+      document.body.append(cover);
+    }, spot);
+    await page.touchscreen.tap(spot.x, spot.y);
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => window.covered), 1, "it is the sheet's");
+    assert.equal((await look(page)).open, false);
+    await page.evaluate(() => document.getElementById("cover").remove());
+    await page.touchscreen.tap(spot.x, spot.y);
+    await page.waitForTimeout(150);
+    assert.equal((await look(page)).open, true, "and hers again once it is gone");
     return page;
   },
 
@@ -275,7 +344,7 @@ const checks = {
     const still = await drawn(page);
     await page.waitForTimeout(400);
     assert.equal(await drawn(page), still);
-    await disc(page).tap();
+    await tapDisc(page);
     await page.waitForTimeout(200);
     assert.equal((await look(page)).open, true);
     assert.notEqual(await drawn(page), still, "open is another picture");

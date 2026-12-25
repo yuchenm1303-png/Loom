@@ -79,7 +79,7 @@ const checks = {
       window.__answered = 0;
       document.addEventListener("click", () => { const before = window.__drawn; let frames = 0; const look = () => { frames += 1; if (window.__drawn > before) window.__answered = frames; else requestAnimationFrame(look); }; requestAnimationFrame(look); }, { capture: true, once: true });
     });
-    await page.locator(".m-shell .pinwheel > button").tap();
+    await page.locator(".m-shell .pinwheel > button").tap({ force: true });  // it lets touches through to the page
     await page.waitForFunction(() => window.__answered);
     const frames = await page.evaluate(() => window.__answered);
     assert.ok(frames <= 3, `answered after ${frames} frames`);

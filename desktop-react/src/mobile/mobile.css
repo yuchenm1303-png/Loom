@@ -194,7 +194,9 @@ html[data-loom-surface="mobile"] .m-round-tool:disabled { opacity: .45; }
 .pinwheel-perch[data-place="phone"] { z-index: 0; flex: none; width: auto; margin: 0 18px 0 0; --pinwheel-drop: 0px; }
 .pinwheel-perch[data-place="phone"] > .pinwheel { --pinwheel-unit: .15; --pinwheel-past: 12px; max-width: none; }
 .pinwheel-perch[data-place="phone"][data-aside], html[data-keyboard="rising"] .m-stage:not(.is-blank) ~ .m-composer > .pinwheel-perch { opacity: 0; visibility: hidden; }
-/* Her disc is 31px across: a thumb gets the usual 44. */
+/* Her disc lets a finger that scrolls through to the page; a tap is found by tapThrough() in PinwheelCompanion.tsx.
+   It is 31px across: a thumb gets the usual 44. */
+.pinwheel-perch[data-place="phone"] > .pinwheel > button { pointer-events: none; }
 .pinwheel-perch[data-place="phone"] > .pinwheel > button::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
 .m-shell > .pinwheel-perch { margin-right: calc(var(--m-gutter) + 22px); --pinwheel-drop: 8px; }
 .m-body[data-companion] { padding-bottom: var(--m-perch); }
@@ -305,6 +307,8 @@ html[data-loom-surface="mobile"] .m-stage .markdown-code-head > span { font-size
 html[data-loom-surface="mobile"] .m-stage button[aria-label="Copy code"] { position: relative; z-index: 1; min-width: 44px; min-height: 36px; justify-content: center; }
 html[data-loom-surface="mobile"] .m-stage button[aria-label="Copy code"] span { display: none; }
 html[data-loom-surface="mobile"] .m-stage .transcript-jump-latest { width: 44px !important; height: 44px !important; }
+/* In the middle of what the companion leaves free. */
+html[data-loom-surface="mobile"] .m-thread[data-companion] .m-stage .transcript-jump-latest { left: calc(50% - 113px); }
 html[data-loom-surface="mobile"] .m-stage.is-blank { justify-content: center; }
 .m-stage.is-opening { padding: 20px var(--m-gutter); }
 
