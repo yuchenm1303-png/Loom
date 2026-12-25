@@ -150,7 +150,9 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
     // height added above it has to be given back. A reader who scrolled away is kept in place by the browser.
     anchor.current = keepView && scroller && scroller.dataset.following === "true" ? { height: scroller.scrollHeight } : null;
     // Not at the very top, though: there the browser keeps the offset (0) instead of what is read, and a flick that
-    // ran ahead of the building landed on the oldest turn.
+    // ran ahead of the building landed on the oldest turn. Nor for certain on a phone: the browser makes up for a block in
+    // the frame after it, and does not when a flick has moved the page in between, or the page springs back from a pull:
+    // what was read was a whole turn away. There it is done on the spot, below.
     const first = keepView && !anchor.current && scroller ? scroller.querySelector(".turn-block") : null;
     topmost.current = first && scroller ? { block: first, at: placeOf(first, scroller) } : null;
     progress.current.startKey = steppedStart(all, from, step);
@@ -172,7 +174,12 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
     }
     const top = topmost.current;
     topmost.current = null;
-    if (top && scroller && scroller.scrollTop <= 1 && scroller.contains(top.block)) scroller.scrollTop += Math.max(0, placeOf(top.block, scroller) - top.at);
+    if (top && scroller && (inSlices || scroller.scrollTop <= 1) && scroller.contains(top.block)) {
+      // The browser is kept out of it for this frame: it would make up for the same block once more.
+      scroller.style.overflowAnchor = "none";
+      scroller.scrollTop += Math.max(0, placeOf(top.block, scroller) - top.at);
+      requestAnimationFrame(() => { scroller.style.overflowAnchor = ""; });
+    }
     // A conversation of short turns does not fill the screen with the first blocks: mount more now, before anything
     // is painted, rather than show an empty top for the moment until the page is idle.
     if (start > 0 && scroller && scroller.scrollHeight < scroller.clientHeight * FILL_VIEWPORT_FACTOR) advance(FILL_STEP, false);
@@ -223,7 +230,10 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
       });
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
+    // Its top is not where the conversation begins: a phone does not spring back from it (mobile/rubberBand.ts).
+    scroller.dataset.moreAbove = "";
     return () => {
+      delete scroller.dataset.moreAbove;
       scroller.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
     };

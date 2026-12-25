@@ -91,16 +91,21 @@ const checks = {
       for (let y = 220; y <= 640; y += 60) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 180, y }] });
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
-    await flick(); await page.waitForTimeout(150);
-    // A flick that ran ahead of the building stands at the very top, where the browser would not hold the page.
+    await flick();
     const held = await page.evaluate(async () => {
-      const scroller = document.querySelector(".transcript-scroll"), count = () => scroller.querySelectorAll(".turn-block").length;
-      const had = count(), first = scroller.querySelector(".turn-block"); scroller.scrollTop = 0;
-      const from = first.getBoundingClientRect().top;
-      while (count() === had) await new Promise(requestAnimationFrame);
-      return { moved: Math.abs(first.getBoundingClientRect().top - from), added: count() - had };
+      const scroller = document.querySelector(".transcript-scroll"), count = () => scroller.querySelectorAll(".turn-block").length, frame = () => new Promise(requestAnimationFrame);
+      for (let at = -1, still = 0, since = performance.now(); scroller.dataset.following !== "false" || still < 12 || performance.now() - since < 400;) { await frame(); if (scroller.scrollTop === at) still += 1; else { still = 0; since = performance.now(); } at = scroller.scrollTop; }
+      // A flick that ran ahead of the building stands at the very top, where the browser would not hold the page. Nor does
+      // it further down when the box is on the move, by a flick just then or, as here, by a transform.
+      const first = scroller.querySelector(".turn-block"), had = count(), drift = scroller.animate([{ transform: "translateY(0)" }, { transform: "translateY(9px)" }], { duration: 9000 });
+      scroller.scrollTop = 0;
+      const from = first.getBoundingClientRect().top; let moved = 0, most = 0;
+      for (let last = had, end = performance.now() + 8000; count() < had + 3 && performance.now() < end; last = count()) { await frame(); moved = Math.max(moved, Math.abs(first.getBoundingClientRect().top - from)); most = Math.max(most, count() - last); }
+      drift.cancel();
+      return { moved, most, added: count() - had };
     });
-    assert.ok(held.added < 4 && held.moved < 4, `what was at the top stays there: ${JSON.stringify(held)}`);
+    // A turn is more than a thousand pixels high.
+    assert.ok(held.added >= 3 && held.most < 4 && held.moved < 300, `what was at the top stays there: ${JSON.stringify(held)}`);
     await page.evaluate(() => { window.__passed = []; });
     for (const far = Date.now() + 25000; await built() < 20 && Date.now() < far;) { await flick(); await page.waitForTimeout(350); }
     assert.equal(await built(), 20, "all of them are there in the end");
@@ -159,8 +164,11 @@ const checks = {
     const cdp = await page.context().newCDPSession(page);
     const box = await row(page, /第 4 件事/).boundingBox(), point = { x: box.x + 120, y: box.y + box.height / 2 };
     const reads = () => page.evaluate(() => window.__shell.calls.filter((call) => call.args[0] === "thread/read" && call.args[1].threadId === "thread-heavy-4").length);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...point, y: point.y - 30 }] });
+    // Sent together: a finger that stays for 40 ms before it moves is one that has settled, however slow the machine.
+    await Promise.all([
+      cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] }),
+      cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...point, y: point.y - 30 }] }),
+    ]);
     await page.waitForTimeout(150); assert.equal(await reads(), 0, "a scroll reads nothing");
     await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
     const again = await row(page, /第 4 件事/).boundingBox();

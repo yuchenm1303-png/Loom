@@ -45,6 +45,9 @@ const scrollerOf = (target: EventTarget | null): HTMLElement | null => {
   const el = target instanceof Element ? target.closest<HTMLElement>(SCROLLERS) : null;
   return el && (el.scrollHeight > el.clientHeight + 1 || el.matches(PAGES)) ? el : null;
 };
+/** At its beginning. A conversation whose older turns are still being built (progressiveTurns.ts) is not at its top: what
+ *  comes next has to appear there, and in a box that is springing the browser would not keep what is read in place. */
+const begins = (el: HTMLElement) => el.scrollTop <= 0 && el.dataset.moreAbove === undefined;
 const reach = (el: HTMLElement) => Math.min(REACH_MAX, el.clientHeight * REACH_SHARE);
 /** Finger travel past the end to how far the box moves: slope PULL_GAIN at first, never beyond the reach. */
 const offsetOf = (raw: number, el: HTMLElement) => {
@@ -121,7 +124,7 @@ export function installRubberBand(): () => void {
     if (!pull || reduced()) return;
     const { el } = pull;
     if (pull.raw === 0) {
-      const atTop = el.scrollTop <= 0;
+      const atTop = begins(el);
       const atBottom = el.scrollTop >= el.scrollHeight - el.clientHeight - 1;
       if (atTop && dy > 0) pull.edge = "top";
       else if (atBottom && dy < 0) pull.edge = "bottom";
@@ -162,7 +165,7 @@ export function installRubberBand(): () => void {
     const speed = (el.scrollTop - before.top) / dt;
     const max = el.scrollHeight - el.clientHeight;
     const carry = Math.min(FLING_CAP, Math.abs(speed) * 1000 * FLING_CARRY);
-    if (speed < -FLING_MIN && el.scrollTop <= 0) release(el, 0, carry);
+    if (speed < -FLING_MIN && begins(el)) release(el, 0, carry);
     else if (speed > FLING_MIN && el.scrollTop >= max - 1) release(el, 0, -carry);
   };
 
