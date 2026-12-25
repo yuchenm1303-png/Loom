@@ -160,6 +160,7 @@ jobs:
           trap 'kill "$vite_pid"' EXIT
           node node_modules/wait-on/bin/wait-on --timeout 60000 "$LOOM_TEST_ORIGIN/scripts/fixtures/mobile.html"
           node scripts/tests/mobile-basics.mjs
+          node scripts/tests/mobile-feel.mjs
           node scripts/tests/mobile-build-branches.mjs "$RUNNER_TEMP/phone-branches"
           node scripts/tests/mobile-project-controls.mjs "$RUNNER_TEMP/phone-controls"
           node scripts/tests/mobile-conversation-agents.mjs "$RUNNER_TEMP/phone-agents"

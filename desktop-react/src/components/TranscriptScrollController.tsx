@@ -227,6 +227,8 @@ function TranscriptScrollControllerState({
       || loadingOlderRef.current
       || historyLoadInFlightRef.current
       || scroller.scrollTop > HISTORY_LOAD_THRESHOLD_PX
+      // What is here already but not built yet comes first (progressiveTurns.ts).
+      || scroller.querySelector(":scope > [data-older-pending]")
     ) return;
 
     const anchor = {

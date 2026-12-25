@@ -44,6 +44,7 @@ html[data-loom-surface="mobile"] {
   --m-scrim: rgba(4, 5, 8, .62);
   --m-gutter: 16px;
   --m-perch: 108px;
+  --m-read-end: 26px;
   --m-radius-mark: 10px;
   --m-radius-control: 14px;
   --m-radius: 18px;
@@ -75,13 +76,17 @@ html[data-loom-surface="mobile"] button:focus-visible, html[data-loom-surface="m
   box-shadow: -14px 0 30px rgba(0, 0, 0, .28);
 }
 
+/* On its way out it is a picture: a tap that still lands on it does nothing. */
+.m-screen[data-phase="exiting"]::after { content: ""; position: absolute; inset: 0; z-index: 9; }
+
 /* Tab header: a large title, and the computer's state as one quiet pill beside it. */
 .m-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 18px var(--m-gutter) 10px; }
 .m-head h1 { min-width: 0; flex: 1 1 auto; margin: 0; font-size: 28px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .m-status { flex: 0 1 auto; min-width: 0; max-width: 58%; box-sizing: border-box; margin: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px 0 10px; border-radius: 999px; background: var(--m-fill); font-size: 13px; font-weight: 500; color: var(--loom-workspace-secondary); }
 .m-status.is-off { color: var(--loom-workspace-muted); }
 .m-status > span:not(.m-dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.m-pages { position: relative; flex: 1; min-height: 0; }
+.m-pages { position: relative; isolation: isolate; flex: 1; min-height: 0; }
+.m-body[data-side="0"] { z-index: 1; }
 .m-body { position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 6px var(--m-gutter) 20px; display: flex; flex-direction: column; gap: 24px; }
 
 /* Lists */
@@ -188,7 +193,7 @@ html[data-loom-surface="mobile"] .m-round-tool:disabled { opacity: .45; }
    when open, and so where the text she stands over ends. */
 .pinwheel-perch[data-place="phone"] { z-index: 0; flex: none; width: auto; margin: 0 18px 0 0; --pinwheel-drop: 0px; }
 .pinwheel-perch[data-place="phone"] > .pinwheel { --pinwheel-unit: .15; --pinwheel-past: 12px; max-width: none; }
-.pinwheel-perch[data-place="phone"][data-aside] { opacity: 0; visibility: hidden; }
+.pinwheel-perch[data-place="phone"][data-aside], html[data-keyboard="rising"] .m-stage:not(.is-blank) ~ .m-composer > .pinwheel-perch { opacity: 0; visibility: hidden; }
 /* Her disc is 31px across: a thumb gets the usual 44. */
 .pinwheel-perch[data-place="phone"] > .pinwheel > button::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
 .m-shell > .pinwheel-perch { margin-right: calc(var(--m-gutter) + 22px); --pinwheel-drop: 8px; }
@@ -269,7 +274,8 @@ html[data-loom-surface="mobile"] .m-button.is-block { width: 100%; }
 
 /* Conversation */
 .m-thread { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; background: var(--loom-canvas); }
-.m-thread-head { flex: none; display: flex; align-items: center; gap: 2px; min-height: 56px; box-sizing: border-box; padding: 2px 6px 2px 2px; }
+/* It stands in front: what is read passes under it while the keyboard moves the page (keyboard.ts). */
+.m-thread-head { position: relative; z-index: 1; background: var(--loom-canvas); flex: none; display: flex; align-items: center; gap: 2px; min-height: 56px; box-sizing: border-box; padding: 2px 6px 2px 2px; }
 .m-thread-head > div { min-width: 0; flex: 1; text-align: center; }
 .m-thread-head h1 { margin: 0; font-size: 16px; line-height: 1.35; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .m-thread-head p { margin: 2px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--loom-workspace-muted); }
@@ -326,7 +332,7 @@ html[data-loom-surface="mobile"] .m-stage .wv-sheet {
   background: color-mix(in srgb, var(--wv-ink) 3.2%, var(--loom-canvas));
 }
 html[data-loom-surface="mobile"] .m-stage .wv-sheet-output { max-height: min(280px, 40dvh); overscroll-behavior: contain; }
-html[data-loom-surface="mobile"] .m-stage .transcript { width: 100%; max-width: none; margin-inline: 0; padding: 18px 0 26px; gap: 24px; box-sizing: border-box; }
+html[data-loom-surface="mobile"] .m-stage .transcript { width: 100%; max-width: none; margin-inline: 0; padding: 18px 0 var(--m-read-end); gap: 24px; box-sizing: border-box; }
 html[data-loom-surface="mobile"] .m-thread[data-companion] .transcript { padding-bottom: var(--m-perch); }
 /* Over a build she is smaller, and stands a line lower. */
 html[data-loom-surface="mobile"] .m-thread[data-companion] .m-build-stage ~ .m-stage .transcript { padding-bottom: calc(var(--m-perch) - 48px); }
@@ -835,6 +841,9 @@ html[data-loom-surface="mobile"] .m-card.m-model-row:disabled { opacity: .55; }
 .m-build-dock > .is-wait .m-code { padding: 8px 10px; font-size: 12px; }
 .m-build-dock .m-approval-item { gap: 8px; }
 
+/* Under a keyboard the lists keep what is searched and what is found. The build rail steps aside as the keyboard sets off. */
+html[data-keyboard="up"] :is(.m-nav, .m-new) { display: none; }
+html[data-keyboard] .m-thread:has(.m-composer-input:focus) :is(.m-branch-track, .m-build-summary) { display: none; }
 @media (max-height: 600px) {
   .m-thread:has(.m-composer-input:focus) .m-composer-input { max-height: 96px; }
   .m-thread:has(.m-composer-input:focus) :is(.m-branch-track, .m-build-summary) { display: none; }
@@ -851,7 +860,7 @@ html[data-loom-surface="mobile"] .m-card.m-model-row:disabled { opacity: .55; }
 @media (max-height: 600px) {
   .m-shell > .pinwheel-perch, .m-build-dock .pinwheel-perch, .m-stage:not(.is-blank) ~ .m-composer > .pinwheel-perch { display: none; }
   .m-body[data-companion] { padding-bottom: 20px; }
-  html[data-loom-surface="mobile"] .m-thread[data-companion] .m-stage ~ .m-stage .transcript, html[data-loom-surface="mobile"] .m-thread[data-companion] .transcript { padding-bottom: 26px; }
+  html[data-loom-surface="mobile"] .m-thread[data-companion] .m-stage ~ .m-stage .transcript, html[data-loom-surface="mobile"] .m-thread[data-companion] .transcript { padding-bottom: var(--m-read-end); }
   html[data-loom-surface="mobile"] .m-thread[data-companion] .m-build-summary { padding-right: 8px; }
 }
 @media (max-height: 440px) { .m-stage.is-blank ~ .m-composer > .pinwheel-perch { display: none; } }

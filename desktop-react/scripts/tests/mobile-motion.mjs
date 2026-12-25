@@ -144,7 +144,7 @@ const flush = await page.locator(".m-screen").evaluate((element) => element.getB
 check(flush === 0, "and lands flush", String(flush));
 const covered = await page.locator(".m-shell").evaluate((element) => element.getBoundingClientRect().left);
 check(covered < -40, "the list slides back under it", String(covered));
-check(await page.locator(".m-shell").evaluate((element) => element.inert), "the covered list takes no touches");
+check(await page.locator(".m-shell").evaluate((element) => element.getAttribute("aria-hidden") === "true" && [40, 200, 400, 600, 760].every((y) => !document.elementFromPoint(180, y)?.closest(".m-shell"))), "the covered list takes no touches");
 await page.waitForTimeout(1000);
 
 // A sheet comes and goes

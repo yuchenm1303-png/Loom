@@ -7,6 +7,7 @@
  *   ?unpaired=1    the pairing screen; window.__shell.pairing(progress) drives it
  *   ?offline=1     the computer is offline
  *   ?latency=600   each Host call answers after this many ms (a phone on a real network; default 10)
+ *   ?heavy=1       a used computer: ninety more conversations, each twenty turns of a dozen steps
  *
  * window.__shell.calls records every invoke, window.__shell.state(patch) changes the
  * connection, window.__shell.biometric sets the fingerprint answer.
@@ -49,6 +50,10 @@ if (params.has("decision")) { Object.assign(threads[0], { status: "completed", a
 if (params.has("ended")) {  // conversations that did not end well, for the lists (?ended=1)
   threads.push({ ...threads[3], id: "thread-failed", title: "整理发布说明", status: "failed", currentTurnId: null, active: false },
     { ...threads[3], id: "thread-stopped", title: "清理旧分支", status: "cancelled", currentTurnId: null, active: false });
+}
+const HEAVY = "thread-heavy-";
+if (params.has("heavy")) for (let index = 1; index <= 90; index += 1) {
+  threads.push({ ...threads[3], id: `${HEAVY}${index}`, title: `第 ${index} 件事：核对接口返回并补上缺的测试`, updatedAt: new Date(Date.now() - (index + 10) * 600_000).toISOString(), currentTurnId: null, active: false, weave: index % 3 === 0 });
 }
 threads.push({ ...threads[0], id: "agent-1", title: "执行 Agent", parentThreadId: "thread-build", status: "waiting_approval" });
 const workspace = { path: "D:/work/Loom", status: "ready" as const, git: true, branch: "main", head: "123abcd", changeCount: 0, changes: [] };
@@ -146,11 +151,26 @@ let seed = 7;
 const chunk = () => { seed = (seed * 9301 + 49297) % 233280; return 1 + Math.floor((seed / 233280) * 7); };
 const PERF_LINES = ["> loom-web@1.4.0 check", "> node scripts/check.mjs", "", "warming up (3 runs)…", "run 1  frame 18.2 ms  ok", "run 2  frame 17.9 ms  ok", "run 3  frame 18.4 ms  ok", "slowest: deriveItems 14.1 ms", "120 tests passed", "done in 6.4s"];
 
+/** Twenty finished turns with the steps a real one leaves behind (?heavy=1). */
+function heavyTurns(threadId: string): SimTurn[] {
+  return Array.from({ length: 20 }, (_, index) => {
+    const id = `${threadId}:t${index + 1}`, startedAt = new Date(Date.now() - (40 - index) * 600_000).toISOString();
+    const base = { threadId, turnId: id, createdAt: startedAt, status: "completed" };
+    const steps = Array.from({ length: 12 }, (_, step) => step % 4 === 0
+      ? [{ ...base, id: `${id}:say${step}`, type: "assistant_message", phase: "commentary", text: `先看第 ${step + 1} 处的调用方，再决定要不要改接口。`, stepId: `${id}:say${step}` }]
+      : [{ ...base, id: `${id}:tool${step}`, type: "tool_call", callId: `${id}:c${step}`, toolName: "exec", arguments: { command: `npm test -- case-${step}` }, ok: true, content: PERF_LINES.join("\n") }]).flat();
+    return { id, threadId, status: "completed", startedAt, completedAt: startedAt, items: [
+      { ...base, id: `${id}:u`, type: "user_message", text: `第 ${index + 1} 轮：把这个接口核对一遍，缺的测试补上。` }, ...steps,
+      { ...base, id: `${id}:a`, type: "assistant_message", phase: "final_answer", text: ANSWER, stepId: `${id}:a` },
+    ] };
+  });
+}
 /** A thread's turns as thread/read returns them; turns played here are appended to the same list. */
 function history(threadId: string): SimTurn[] {
   let list = histories.get(threadId);
   if (!list) {
     list = threadId === THREAD ? [longTurn] : ((showcase[threadId]?.() ?? []) as SimTurn[]);
+    if (params.has("heavy") && (threadId.startsWith(HEAVY) || threadId === LIVE)) list = [...heavyTurns(threadId), ...list];
     histories.set(threadId, list);
   }
   return list;
@@ -589,6 +609,7 @@ const shell = {
   agentReadDelay: 0,
   agentState(id: string, state: string, executionRunning: boolean) { const agent = buildOverview.conversationAgents?.find(item => item.id === id); if (agent) Object.assign(agent, { state, executionRunning }); },
   calls: [] as Array<{ operation: string; args: unknown[] }>,
+  haptics: [] as string[],
   biometric: true,
   failProjects: false,
   loseNextControlReply: false,
@@ -649,6 +670,8 @@ window.LoomShell = {
       history: [{ id: "s0", name: "HUAWEI P40", created_at: hours(2000), removed_at: hours(300) }],
     } });
   },
+  haptic: (kind) => { shell.haptics.push(kind); },
+  about: () => JSON.stringify({ version: "0.1.0", webview: "138.0.0.0", hz: 90 }),
   connectionLog: () => JSON.stringify([
     { at: Date.now() - 600_000, event: "connected", detail: "" },
     { at: Date.now() - 300_000, event: "closed", detail: "1012 service restart" },

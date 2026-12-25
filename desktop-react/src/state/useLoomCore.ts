@@ -535,11 +535,13 @@ export function useLoom() {
     return request;
   }, []);
 
-  const prefetchThread = useCallback((threadId: string) => {
+  // `pressed`: a finger is on this row now. Even a running conversation is then read ahead: nothing of it is kept, but
+  // the open that follows joins the read already on its way.
+  const prefetchThread = useCallback((threadId: string, pressed = false) => {
     const normalized = threadId.trim();
     if (!normalized || normalized === activeIdRef.current) return;
     const listed = threadsRef.current.find((thread) => thread.id === normalized);
-    if (!listed || threadIsRunning(listed)) return;
+    if (!listed || (threadIsRunning(listed) && !pressed)) return;
     if (cachedThreadRead(normalized)) return;
 
     void readThread(normalized)

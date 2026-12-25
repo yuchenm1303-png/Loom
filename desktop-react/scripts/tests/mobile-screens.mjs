@@ -31,7 +31,11 @@ async function check(page, name) {
     const tiny = [...document.querySelectorAll("button, a, input, select, textarea")]
       .filter((element) => element.getClientRects().length && !element.closest(".transcript-scroll") && getComputedStyle(element).opacity !== "0")
       .map((element) => [element, element.getBoundingClientRect()])
-      .filter(([, box]) => box.height < 44 && box.width > 0)
+      // What answers a thumb can reach past what is drawn: an ::after laid out beyond the edges of a small round button.
+      .filter(([element, box]) => {
+        const reach = getComputedStyle(element, "::after"), past = reach.content !== "none" && reach.position === "absolute" ? -(parseFloat(reach.top) + parseFloat(reach.bottom)) || 0 : 0;
+        return box.width > 0 && box.height + Math.max(0, past) < 44;
+      })
       .map(([element, box]) => `${Math.round(box.width)}x${Math.round(box.height)} ${element.textContent.trim().slice(0, 20) || element.getAttribute("aria-label")}`);
     return { overflow: root.scrollWidth - innerWidth, small, tiny };
   });

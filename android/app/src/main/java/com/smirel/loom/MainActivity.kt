@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import android.view.HapticFeedbackConstants
+import android.view.View
 import android.webkit.MimeTypeMap
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -27,7 +29,10 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import com.journeyapps.barcodescanner.ScanContract
@@ -40,6 +45,10 @@ import java.io.File
 private const val PAGE_HOST = "appassets.androidplatform.net"
 private const val PAGE_URL = "https://$PAGE_HOST/assets/web/mobile.html"
 private const val POLL_MS = 1_500L
+
+/** Points of the keyboard's curve handed to the page, and how long past its clock an unfinished move is believed. */
+private const val CURVE_STEPS = 16
+private const val KEYBOARD_GRACE_MS = 400L
 
 class MainActivity : AppCompatActivity(), Relay.Listener {
     private lateinit var web: WebView
@@ -70,13 +79,14 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         val frame = FrameLayout(this)
         frame.addView(web)
         setContentView(frame)
-        ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            WindowInsetsCompat.CONSUMED
-        }
+        // Below Android 15 the system resizes the window for the keyboard by itself, at once, unless it is told not to.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        followKeyboard(frame)
         frame.setBackgroundColor(ContextCompat.getColor(this, R.color.canvas))
         web.setBackgroundColor(ContextCompat.getColor(this, R.color.canvas))
+        // The page gives at its ends by itself (rubberBand.ts).
+        web.overScrollMode = View.OVER_SCROLL_NEVER
+        preferFastestDisplay()
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -155,8 +165,101 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         super.onDestroy()
     }
 
-    override fun onShellEvent(json: String) {
-        web.evaluateJavascript("window.__loomShellEvent&&window.__loomShellEvent(${JSONObject.quote(json)})", null)
+    override fun onShellEvents(literals: List<String>) {
+        // One that throws does not take the ones after it along.
+        web.evaluateJavascript(
+            literals.joinToString(",", "(function(r,l){if(r)l.forEach(function(e){try{r(e)}catch(x){console.error(x)}})})(window.__loomShellEvent,[", "])"),
+            null,
+        )
+    }
+
+    /** The page is drawn as often as the screen can show it; some phones hold an app they do not know at 60 Hz. */
+    private fun preferFastestDisplay() {
+        val screen = ContextCompat.getDisplayOrDefault(this)
+        val now = screen.mode
+        val fastest = screen.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        if (fastest.refreshRate > now.refreshRate + 1) {
+            window.attributes = window.attributes.also { it.preferredDisplayModeId = fastest.modeId }
+        }
+    }
+
+    /**
+     * The page makes room for the keyboard when nobody can see it happen: after the keyboard has come up over it, and
+     * before the keyboard goes down. In between the page moves what sits at its bottom by itself, on the keyboard's
+     * clock and curve, which it is told here (keyboard.ts). A system that announces no such move gets what it always
+     * got: the page resized at once.
+     */
+    private fun followKeyboard(frame: FrameLayout) {
+        var moving: WindowInsetsAnimationCompat? = null
+        var latest: Insets = Insets.NONE
+        var bars = 0
+        var announced = 0
+
+        fun apply() = frame.setPadding(latest.left, latest.top, latest.right, latest.bottom)
+        val settle = Runnable { moving = null; apply() }
+
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
+            val fixed = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            latest = Insets.max(fixed, insets.getInsets(WindowInsetsCompat.Type.ime()))
+            bars = fixed.bottom
+            val move = moving
+            if (move == null) announced = latest.bottom
+            else if (announced != latest.bottom) {
+                announced = latest.bottom
+                announceKeyboard(move, announced - bars)
+            }
+            // Rising, the page keeps its height until the keyboard is there.
+            val held = if (move != null && latest.bottom > view.paddingBottom) view.paddingBottom else latest.bottom
+            view.setPadding(latest.left, latest.top, latest.right, held)
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.setWindowInsetsAnimationCallback(
+            frame,
+            object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_STOP) {
+                override fun onPrepare(animation: WindowInsetsAnimationCompat) {
+                    if (animation.typeMask and WindowInsetsCompat.Type.ime() == 0) return
+                    moving = animation
+                    // Not every system reports the end of a move it broke off.
+                    frame.removeCallbacks(settle)
+                    frame.postDelayed(settle, animation.durationMillis.coerceAtLeast(0) + KEYBOARD_GRACE_MS)
+                }
+
+                override fun onProgress(insets: WindowInsetsCompat, running: MutableList<WindowInsetsAnimationCompat>) = insets
+
+                override fun onEnd(animation: WindowInsetsAnimationCompat) {
+                    if (animation !== moving) return
+                    frame.removeCallbacks(settle)
+                    settle.run()
+                }
+            },
+        )
+    }
+
+    /** Straight to the page, not through the queue: it has to know before it is resized. */
+    private fun announceKeyboard(move: WindowInsetsAnimationCompat, height: Int) {
+        val curve = JSONArray()
+        for (step in 0..CURVE_STEPS) {
+            val time = step / CURVE_STEPS.toFloat()
+            curve.put((move.interpolator?.getInterpolation(time) ?: time).toDouble())
+        }
+        val event = JSONObject().put("type", "keyboard")
+            .put("height", (height.coerceAtLeast(0) / resources.displayMetrics.density).toDouble())
+            .put("ms", move.durationMillis.coerceAtLeast(0)).put("curve", curve)
+        onShellEvents(listOf(JSONObject.quote(event.toString())))
+    }
+
+    /** What the phone has for each feeling, best first; a phone that lacks one, or is set to be still, says so. */
+    private fun haptic(kind: String) {
+        val recent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val feelings = when (kind) {
+            "tick" -> listOf(HapticFeedbackConstants.CLOCK_TICK, HapticFeedbackConstants.KEYBOARD_TAP)
+            "confirm" -> listOfNotNull(if (recent) HapticFeedbackConstants.CONFIRM else null, HapticFeedbackConstants.VIRTUAL_KEY)
+            "reject" -> listOfNotNull(if (recent) HapticFeedbackConstants.REJECT else null, HapticFeedbackConstants.LONG_PRESS)
+            else -> return
+        }
+        feelings.any(web::performHapticFeedback)
     }
 
     private fun pairing(progress: JSONObject) {
@@ -316,6 +419,19 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
 
         @JavascriptInterface
         fun connectionLog(): String = Relay.connectionLog()
+
+        @JavascriptInterface
+        fun haptic(kind: String) {
+            main.post { this@MainActivity.haptic(kind) }
+        }
+
+        /** What the page runs on, so that "it feels slow" can be told apart from phone to phone. */
+        @JavascriptInterface
+        fun about(): String = JSONObject()
+            .put("version", BuildConfig.VERSION_NAME)
+            .put("webview", WebView.getCurrentWebViewPackage()?.versionName.orEmpty())
+            .put("hz", Math.round(ContextCompat.getDisplayOrDefault(this@MainActivity).refreshRate))
+            .toString()
 
         @JavascriptInterface
         fun startPairing() {

@@ -8,6 +8,7 @@
      Marks    a selection travels on a spring (motion.ts); glyphs land; words fade in place.
      Room     made by layout on one fold clock; a list that first appears is simply there.
      Press    the control itself washes, under the finger, and lets go softly.
+     Keyboard what sits at the bottom rides on the keyboard's own clock (keyboard.ts); the page is resized unseen.
      Loops    on the scale's periods, compositor only, stopped when nobody can see them.
 
    No @starting-style and no bare linear(): the phone's WebView can be far behind Chrome. An entrance is a `[data-from]`
@@ -16,7 +17,7 @@ html[data-loom-surface="mobile"] {
   --m-settle: var(--loom-ease-out);
   --m-lively: var(--loom-ease-out);
   --m-soft: var(--loom-ease-out);
-  --m-press-wash: rgba(255, 255, 255, .07);
+  --m-press-wash: rgba(255, 255, 255, .1);
   --m-page-shift: 14px;
 }
 @supports (transition-timing-function: linear(0, 1)) {
@@ -32,20 +33,19 @@ html[data-loom-surface="mobile"] {
 .m-shell { transition: transform var(--loom-dur-flow-out) var(--loom-ease-exit), opacity var(--loom-dur-flow-out) var(--loom-ease-exit); }
 .m-shell[data-covered] { transform: translateX(-22%); opacity: .55; transition: transform var(--loom-dur-panel) var(--m-settle), opacity var(--loom-dur-panel) var(--m-settle); }
 .m-screen { transform: translateX(0); transition: transform var(--loom-dur-panel) var(--m-settle); }
-.m-screen[data-phase="exiting"] { pointer-events: none; transform: translateX(100%); transition: transform var(--loom-dur-flow-out) var(--loom-ease-exit); }
+.m-screen[data-phase="exiting"] { transform: translateX(100%); transition: transform var(--loom-dur-flow-out) var(--loom-ease-exit); }
 .m-screen[data-from] { transform: translateX(100%); transition: none; }
 /* Another conversation opened on the same screen (a sub-agent): the screen stays, its content changes. */
 .m-thread.is-swapped { animation: m-fade var(--loom-dur-base) var(--loom-ease-out); }
 
 /* Pages -------------------------------------------------------------------------------------------------- */
-.m-body { opacity: 1; visibility: visible; transform: none; transition: opacity var(--loom-dur-base) var(--loom-ease-out) var(--loom-stagger), transform var(--loom-dur-flow) var(--loom-ease-out), visibility 0s; }
-.m-body[data-side="-1"], .m-body[data-side="1"] { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--loom-dur-fast-out) var(--loom-ease-exit), transform var(--loom-dur-fast-out) var(--loom-ease-exit), visibility 0s linear var(--loom-dur-fast-out); }
+/* The tap is answered on its own frame: the page that comes does not wait for the one that goes. */
+.m-body { opacity: 1; visibility: visible; transform: none; transition: opacity var(--loom-dur-fast) var(--loom-ease-out), transform var(--loom-dur-base) var(--loom-ease-out), visibility 0s; }
+.m-body[data-side="-1"], .m-body[data-side="1"] { opacity: 0; visibility: hidden; transition: opacity var(--loom-dur-press) var(--loom-ease-exit), transform var(--loom-dur-press) var(--loom-ease-exit), visibility 0s linear var(--loom-dur-press); }
 .m-body[data-side="-1"] { transform: translateX(calc(var(--m-page-shift) * -1)); }
 .m-body[data-side="1"] { transform: translateX(var(--m-page-shift)); }
-/* A page's blocks come up in reading order the first time it has something to show. */
-.m-body > * { animation: m-fade var(--loom-dur-base) var(--loom-ease-out) backwards; }
-.m-body > :nth-child(2) { animation-delay: var(--loom-stagger); }
-.m-body > :nth-child(n + 3) { animation-delay: calc(var(--loom-stagger) * 2); }
+/* What was loading gives way to the list in one breath; a tab chosen for the first time has its own arrival. */
+.m-body > * { animation: m-fade var(--loom-dur-fast) var(--loom-ease-out) backwards; }
 .m-project-view { animation: m-fade var(--loom-dur-base) var(--loom-ease-out) backwards; }
 /* Words that change in place blur across: the old go while the new come up over them (keyframes in crossfade.css). */
 .m-swap-face.is-fresh { animation: loom-roll-rise var(--loom-dur-slow) linear 90ms backwards; }
@@ -59,9 +59,11 @@ html[data-loom-surface="mobile"] {
 /* Sheets ------------------------------------------------------------------------------------------------- */
 html[data-loom-surface="mobile"] .m-scrim { opacity: calc(1 - var(--m-sheet-pull, 0) * .85); transition: opacity var(--loom-dur-base) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-sheet-host[data-from] > .m-scrim { opacity: 0; transition: none; }
-html[data-loom-surface="mobile"] [data-phase="exiting"] > .m-scrim { opacity: 0; transition: opacity var(--loom-dur-flow-out) var(--loom-ease-exit); }
+html[data-loom-surface="mobile"] [data-phase="exiting"] > .m-scrim { opacity: 0; transition: opacity var(--m-fall, var(--loom-dur-flow-out)) var(--loom-ease-exit); }
 .m-sheet { transform: translateY(0); transition: transform var(--loom-dur-panel) var(--m-settle); }
-[data-phase="exiting"] > .m-sheet { pointer-events: none; transform: translateY(100%); transition: transform var(--loom-dur-flow-out) var(--loom-ease-exit); }
+/* On its way out it is no longer in the way: the next tap is for what is behind it. */
+.m-sheet-host[data-phase="exiting"] { pointer-events: none; }
+[data-phase="exiting"] > .m-sheet { transform: translateY(100%); transition: transform var(--m-fall, var(--loom-dur-flow-out)) var(--loom-ease-exit); }
 .m-sheet-host[data-from] > .m-sheet { transform: translateY(100%); transition: none; }
 .m-sheet-host[data-drag] > .m-sheet, html[data-loom-surface="mobile"] .m-sheet-host[data-drag] > .m-scrim { transition: none; }
 .m-sheet-head { touch-action: none; }
@@ -96,7 +98,7 @@ html[data-loom-surface="mobile"] .m-branch-ports button, html[data-loom-surface=
 
 /* The companion never slides from one place to another: she goes out and comes in. */
 .pinwheel-perch[data-place="phone"] { transition: opacity var(--loom-dur-base) var(--loom-ease-out); }
-.pinwheel-perch[data-place="phone"][data-aside] { transition: opacity var(--loom-dur-fast-out) var(--loom-ease-exit), visibility 0s linear var(--loom-dur-fast-out); }
+.pinwheel-perch[data-place="phone"][data-aside], html[data-keyboard="rising"] .m-stage:not(.is-blank) ~ .m-composer > .pinwheel-perch { transition: opacity var(--loom-dur-fast-out) var(--loom-ease-exit), visibility 0s linear var(--loom-dur-fast-out); }
 .m-switch { transition: background-color var(--loom-dur-fast) var(--loom-ease-out); }
 .m-switch::before { transition: transform var(--loom-dur-base) var(--m-settle), background-color var(--loom-dur-fast) var(--loom-ease-out); }
 
@@ -110,7 +112,7 @@ html[data-loom-surface="mobile"] .m-segments button { transition: color var(--lo
 html[data-loom-surface="mobile"] .m-disclosure-head { transition: color var(--loom-dur-base) var(--loom-ease-out); }
 .m-disclosure-chevron { transition: color var(--loom-dur-base) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] :is(.m-button, .m-icon-button, .m-round-tool, .m-attachment-action, .m-inline-button, .m-tool) { transition: background-color var(--loom-dur-fast) var(--loom-ease-out), color var(--loom-dur-fast) var(--loom-ease-out), opacity var(--loom-dur-fast) var(--loom-ease-out); }
-html[data-loom-surface="mobile"] .m-round { transition: background-color var(--loom-dur-fast) var(--loom-ease-out), color var(--loom-dur-fast) var(--loom-ease-out), opacity var(--loom-dur-fast) var(--loom-ease-out); }
+html[data-loom-surface="mobile"] .m-round { transition: scale var(--loom-dur-flow) var(--m-soft), background-color var(--loom-dur-fast) var(--loom-ease-out), color var(--loom-dur-fast) var(--loom-ease-out), opacity var(--loom-dur-fast) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-round.is-send svg { transition: translate var(--loom-dur-fast) var(--loom-ease-out); }
 .m-search { transition: box-shadow var(--loom-dur-fast) var(--loom-ease-out); }
 .m-composer-box { transition: box-shadow var(--loom-dur-fast) var(--loom-ease-out); }
@@ -143,6 +145,8 @@ html[data-loom-surface="mobile"] :is(.m-row, .m-choice, .m-wait-card, .m-button,
 }
 html[data-loom-surface="mobile"] .m-round::after { inset: 3px; }
 html[data-loom-surface="mobile"] :is(.m-row, .m-choice, .m-wait-card, .m-button, .m-icon-button, .m-tool, .m-round-tool, .m-disclosure-head, .m-inline-button, .m-attachment-action, .m-sheet-close, .m-new button, .m-round)[data-pressed]::after { opacity: 1; transition: none; }
+/* The one round button gives under the thumb; a button with words on it only washes. */
+html[data-loom-surface="mobile"] .m-round[data-pressed] { scale: .9; transition: scale var(--loom-dur-press) var(--loom-ease-out); }
 /* The chip's button is 44 tall for the thumb; its press belongs to the 30px words. */
 .m-chip > span, .m-place > span { transition: background-color var(--loom-dur-base) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-segments.is-capsule button { background-image: none !important; }

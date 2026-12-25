@@ -5,6 +5,7 @@
 
 import type { AccountDevices } from "../types/loom";
 import { MAX_ATTACHMENT_BYTES } from "./attachmentQueue";
+import { followKeyboard, type KeyboardMove } from "./keyboard";
 
 export type ConnectionEvent = { at: number; event: string; detail: string };
 
@@ -34,6 +35,7 @@ type ShellEvent =
   | { type: "state"; state: ShellState }
   | { type: "pairing"; progress: PairingProgress }
   | { type: "biometric"; id: number; ok: boolean }
+  | ({ type: "keyboard" } & KeyboardMove)
   | { type: "devices"; id: number; devices?: AccountDevices; error?: string };
 
 export type LoomShell = {
@@ -49,6 +51,9 @@ export type LoomShell = {
   setBusyThreads(idsJson: string): void;
   fetchDevices(id: number): void;
   connectionLog(): string;
+  /** What the finger feels; the app of an older version has neither of these two. */
+  haptic?(kind: string): void;
+  about?(): string;
 };
 
 declare global {
@@ -127,6 +132,8 @@ function receive(json: string): void {
   else if (event.type === "biometric") {
     biometrics.get(event.id)?.(event.ok);
     biometrics.delete(event.id);
+  } else if (event.type === "keyboard") {
+    followKeyboard(event);
   } else if (event.type === "devices") {
     const read = deviceReads.get(event.id);
     deviceReads.delete(event.id);
@@ -271,4 +278,8 @@ export function fetchAccountDevices(): Promise<AccountDevices> {
   });
 }
 export const readConnectionLog = (): ConnectionEvent[] => (JSON.parse(shell().connectionLog()) as ConnectionEvent[]).reverse();
+export type AboutPhone = { version: string; webview: string; hz: number };
+export function readAboutPhone(): AboutPhone | null {
+  try { return JSON.parse(shell().about?.() || "null") as AboutPhone | null; } catch { return null; }
+}
 export const reportBusyThreads = (ids: string[]) => shell().setBusyThreads(JSON.stringify(ids));

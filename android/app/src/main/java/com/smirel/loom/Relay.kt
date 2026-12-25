@@ -17,8 +17,12 @@ import java.util.concurrent.Executors
  */
 object Relay {
     interface Listener {
-        fun onShellEvent(json: String)
+        /** Events in the order they happened, each one a JavaScript string literal holding its JSON. */
+        fun onShellEvents(literals: List<String>)
     }
+
+    /** `attempt`: the connection it came over; what an abandoned connection still had to say is dropped. */
+    private class Outgoing(val literal: String, val attempt: Int?)
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -38,6 +42,8 @@ object Relay {
     private var retryMs = RETRY_MIN_MS
     private var generation = 0
     private var history = JSONArray()
+    private val outbox = ArrayList<Outgoing>()
+    private var flushing = false
 
     /** Threads the computer is working on, so the service knows when it may rest. */
     val busyThreads: MutableSet<String> = mutableSetOf()
@@ -92,9 +98,30 @@ object Relay {
         emit(JSONObject().put("type", "state").put("state", stateJson()))
     }
 
-    fun emit(event: JSONObject) {
-        val text = event.toString()
-        main.post { listener?.onShellEvent(text) }
+    fun emit(event: JSONObject) = enqueue(event.toString(), null)
+
+    /**
+     * Quoted on the thread that has it. A conversation is megabytes of text and an answer arrives word by word: read,
+     * written and quoted on the main thread they stood between the finger and the screen.
+     * What piles up while the main thread is busy reaches the page in one go.
+     */
+    private fun enqueue(json: String, attempt: Int?) {
+        val event = Outgoing(JSONObject.quote(json), attempt)
+        synchronized(outbox) {
+            outbox.add(event)
+            if (flushing) return
+            flushing = true
+        }
+        main.post(::flush)
+    }
+
+    private fun flush() {
+        val batch = synchronized(outbox) {
+            flushing = false
+            ArrayList(outbox).also { outbox.clear() }
+        }
+        val current = batch.filter { it.attempt == null || it.attempt == generation }.map { it.literal }
+        if (current.isNotEmpty()) listener?.onShellEvents(current)
     }
 
     fun adopt(next: Session) {
@@ -242,9 +269,7 @@ object Relay {
                 }
             }
 
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                main.post { if (attempt == generation) onFrame(text) }
-            }
+            override fun onMessage(webSocket: WebSocket, text: String) = onFrame(text, attempt)
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 main.post {
@@ -306,21 +331,25 @@ object Relay {
         main.postDelayed({ if (attempt == generation && wanted && socket == null) open() }, delay)
     }
 
-    private fun onFrame(text: String) {
+    /** On the socket's own thread, one frame at a time: only what the main thread owns is done there. */
+    private fun onFrame(text: String, attempt: Int) {
         val frame = runCatching { JSONObject(text) }.getOrNull() ?: return
         when (frame.optString("type")) {
-            "device_status" -> {
+            "device_status" -> main.post {
+                if (attempt != generation) return@post
                 val next = frame.optBoolean("online")
                 if (next != online) record(if (next) "computer-online" else "computer-offline")
                 online = next
                 devices = frame.optJSONArray("devices") ?: JSONArray()
                 publishState()
             }
-            "invoke_result" -> emit(frame)
+            "invoke_result" -> enqueue(text, attempt)
             "notification" -> {
                 val payload = frame.optJSONObject("payload")
-                if (payload != null) Notifier.onRuntimeEvent(appContext, session?.deviceName.orEmpty(), payload)
-                emit(frame)
+                if (payload != null) main.post {
+                    if (attempt == generation) Notifier.onRuntimeEvent(appContext, session?.deviceName.orEmpty(), payload)
+                }
+                enqueue(text, attempt)
             }
         }
     }

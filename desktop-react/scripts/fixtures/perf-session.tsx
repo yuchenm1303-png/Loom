@@ -312,6 +312,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   "thread/list": () => ({ threads, counts: { active: threads.length, archived: 0, all: threads.length } }),
   "project/list": () => ({ projects, unfiledThreadCount: 0 }),
   "thread/read": threadRead,
+  "thread/handoff_status": () => ({ incoming: null, outgoing: [] }),
   "thread/context": () => ({ context: contextReport(0) }),
   "turn/start": args => {
     const turnId = `turn-live-${turnCount + liveTurnSerial}`;

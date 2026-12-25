@@ -19,7 +19,7 @@ const calls = (page, method) => page.evaluate((name) => window.__shell.calls.fil
 const back = (page) => page.evaluate(() => !window.dispatchEvent(new CustomEvent("loom:mobile-back", { cancelable: true })));
 const tab = (page, name) => page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name }).click();
 const row = (page, name) => page.locator('.m-body[data-side="0"]').getByRole("button", { name }).first();
-const field = (page) => page.locator(".m-screen:not([inert]) .m-composer-input");
+const field = (page) => page.locator(`.m-screen:not([data-phase="exiting"]) .m-composer-input`);
 /** The page has stopped moving: a click made while a tab still slides has the test tool scroll the list to catch it. */
 const settled = (page) => page.evaluate(async () => {
   const busy = () => document.getAnimations().some((animation) => animation.playState === "running" && Number.isFinite(animation.effect.getComputedTiming().endTime));
@@ -30,7 +30,7 @@ const settled = (page) => page.evaluate(async () => {
     height = now;
   }
 });
-const onList = (page) => page.locator(".m-shell:not([inert])").waitFor();
+const onList = (page) => page.locator(".m-shell:not([data-covered])").waitFor();
 
 const checks = {
   async "a draft is kept per conversation, through Back and through the app being ended"() {

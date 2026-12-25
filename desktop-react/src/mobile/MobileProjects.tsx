@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Roll } from "../components/RollText";
 import { MorphText } from "./MotionRows";
 import { AnimatedFold } from "../motion/AnimatedFold";
@@ -18,7 +18,8 @@ import { inProject, searchThreads, threadOutcome } from "./mobileProjectState";
 import { withProjectReadTimeout } from "../state/projectRead";
 import { Disclosure } from "./Disclosure";
 
-type Loom = ReturnType<typeof useLoom>;
+/** What the lists read of the computer: it stays the same object until one of these changes. */
+export type Library = Pick<ReturnType<typeof useLoom>, "createProject" | "projects" | "projectsError" | "projectsLoading" | "refreshProjects" | "refreshThreads" | "renameProject" | "setProjectInstructions" | "setThreadView" | "threadView">;
 
 /** The phone's one search box: a pill with its glass, no label above it. */
 export function SearchField({
@@ -47,33 +48,33 @@ export function SearchField({
   );
 }
 
-export function ProjectRefresh({ loom, online }: { loom: Loom; online: boolean }) {
+export function ProjectRefresh({ library, online }: { library: Library; online: boolean }) {
   return (
     <button
       type="button"
       className="m-icon-button"
       aria-label="刷新项目"
-      disabled={!online || loom.projectsLoading}
-      onClick={() => void loom.refreshProjects()}
+      disabled={!online || library.projectsLoading}
+      onClick={() => void library.refreshProjects()}
     >
-      <RotateCw size={17} strokeWidth={1.75} spinning={loom.projectsLoading} />
+      <RotateCw size={17} strokeWidth={1.75} spinning={library.projectsLoading} />
     </button>
   );
 }
 
 /** Only speaks when the last read failed; refreshing lives beside the list it refreshes. */
 export function ProjectReadStatus({
-  loom,
+  library,
 }: {
-  loom: Loom;
+  library: Library;
   online: boolean;
 }) {
-  if (!loom.projectsError) return null;
+  if (!library.projectsError) return null;
   return (
     <div className="m-project-status">
       <p className="m-alert" role="alert">
-        项目刷新失败：{loom.projectsError}
-        {loom.projects.length ? "。仍显示上次读取的项目。" : ""}
+        项目刷新失败：{library.projectsError}
+        {library.projects.length ? "。仍显示上次读取的项目。" : ""}
       </p>
     </div>
   );
@@ -88,15 +89,15 @@ function threadState(thread: ThreadRecord): { text: string; tone?: "wait" | "run
   return { text: thread.weave ? "建造" : "对话" };
 }
 
-export function MobileProjects({
-  loom,
+export const MobileProjects = memo(function MobileProjects({
+  library,
   active,
   online,
   threads,
   onOpen,
   onBegin,
 }: {
-  loom: Loom;
+  library: Library;
   /** On screen: its tab is chosen and no conversation covers it. */
   active: boolean;
   online: boolean;
@@ -111,7 +112,7 @@ export function MobileProjects({
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const project = loom.projects.find((item) => item.id === selected);
+  const project = library.projects.find((item) => item.id === selected);
   // The list and a project share the tab's one scroller: a project opens at its top, and the list comes back where it was.
   const view = useRef<HTMLDivElement>(null);
   const listTop = useRef(0);
@@ -186,7 +187,7 @@ export function MobileProjects({
     setBusy(true);
     setError("");
     try {
-      const created = await loom.createProject(root.trim(), name.trim());
+      const created = await library.createProject(root.trim(), name.trim());
       choose(created.id);
       setAdding(false);
       setRoot("");
@@ -211,9 +212,9 @@ export function MobileProjects({
             <ChevronLeft size={18} strokeWidth={2} />
             全部项目
           </button>
-          <ProjectRefresh loom={loom} online={online} />
+          <ProjectRefresh library={library} online={online} />
         </div>
-        <ProjectReadStatus loom={loom} online={online} />
+        <ProjectReadStatus library={library} online={online} />
         <section className="m-card">
           <div className="m-card-head">
             <span className="m-tile is-accent is-large" aria-hidden="true">
@@ -277,8 +278,8 @@ export function MobileProjects({
                   setError("");
                   void (async () => {
                     if (projectName.trim() !== project.name)
-                      await loom.renameProject(project.id, projectName.trim());
-                    await loom.setProjectInstructions(project.id, instructions);
+                      await library.renameProject(project.id, projectName.trim());
+                    await library.setProjectInstructions(project.id, instructions);
                   })()
                     .catch((cause) =>
                       setError(
@@ -327,6 +328,7 @@ export function MobileProjects({
                   <button
                     type="button"
                     className="m-row"
+                    data-thread={thread.id}
                     key={thread.id}
                     onClick={() => onOpen(thread)}
                   >
@@ -363,7 +365,7 @@ export function MobileProjects({
         </section>
       </div>
     );
-  const projects = loom.projects.filter(
+  const projects = library.projects.filter(
     (item) =>
       !query.trim() ||
       `${item.name}\n${item.root}`
@@ -375,11 +377,11 @@ export function MobileProjects({
       <div className="m-toolbar-row">
         <SearchField value={query} onChange={setQuery} label="搜索项目或对话" placeholder="项目名或目录" />
       </div>
-      <ProjectReadStatus loom={loom} online={online} />
+      <ProjectReadStatus library={library} online={online} />
       <section className="m-group">
         <div className="m-group-head">
-          <h2>电脑上的项目 · {loom.projects.length}</h2>
-          <ProjectRefresh loom={loom} online={online} />
+          <h2>电脑上的项目 · {library.projects.length}</h2>
+          <ProjectRefresh library={library} online={online} />
         </div>
         <div className="m-rows">
           {projects.map((item) => (
@@ -424,9 +426,9 @@ export function MobileProjects({
           </button>
         </div>
         {query.trim() && !projects.length ? <p className="m-note">没有匹配的项目</p> : null}
-        {!loom.projects.length &&
-        !loom.projectsLoading &&
-        !loom.projectsError ? (
+        {!library.projects.length &&
+        !library.projectsLoading &&
+        !library.projectsError ? (
           <p className="m-note">
             电脑尚未登记项目。可以在上方添加电脑上的工作目录。
           </p>
@@ -481,4 +483,4 @@ export function MobileProjects({
       </AnimatedFold>
     </div>
   );
-}
+});

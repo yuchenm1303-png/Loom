@@ -34,6 +34,27 @@ const IDLE_TIMEOUT_MS = 200;
 /** The reader this close (in screens) to the first mounted block gets the next ones without waiting for idle. */
 const SCROLL_REACH_SCREENS = 1.5;
 
+/**
+ * How many screens above the reader are built before they are asked for; the rest waits until the reader comes near.
+ * A desktop builds them all. Every block put in restyles the transcript, which on a phone is a tenth of a second and
+ * more, right when a conversation has opened and a thumb starts to move: there it is a few screens, a block at a time
+ * (mobile/main.tsx), and never under a finger.
+ */
+let screensAhead = Infinity;
+let scrollReach = SCROLL_REACH_SCREENS;
+let idleStep = IDLE_STEP;
+let scrollStep = SCROLL_STEP;
+let touchedAt = -Infinity;
+const TOUCH_QUIET_MS = 500;
+export function buildOnlyAhead(screens: number): void {
+  screensAhead = screens;
+  // A flick goes several screens on: what is above has to be on its way well before the reader is at the end of it.
+  scrollReach = screens - 1;
+  idleStep = scrollStep = 1;
+  const touched = () => { touchedAt = performance.now(); };
+  for (const type of ["touchstart", "touchmove", "touchend"]) window.addEventListener(type, touched, { passive: true, capture: true });
+}
+
 /** Index of the first mounted block. A key that is no longer there mounts everything rather than hiding turns. */
 export function mountedFrom(keys: readonly string[], startKey: string | null): number {
   if (startKey === null) return 0;
@@ -67,6 +88,11 @@ function whenIdle(run: () => void): Pending {
   return { cancel: () => window.clearTimeout(handle) };
 }
 
+/** How far down the conversation a block is, wherever the view is. */
+function placeOf(block: Element, scroller: HTMLElement): number {
+  return block.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+}
+
 interface Progress {
   thread: string | undefined;
   seeded: boolean;
@@ -90,6 +116,8 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
   const progress = useRef<Progress>({ thread: undefined, seeded: false, startKey: null, firstKey: "", sliced: false });
   const [, setRevision] = useState(0);
   const anchor = useRef<{ height: number } | null>(null);
+  /** The first block of a view that stands at the very top, and how far down the conversation it was. */
+  const topmost = useRef<{ block: Element; at: number } | null>(null);
   const keysRef = useRef(keys);
   keysRef.current = keys;
 
@@ -117,6 +145,10 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
     // A view that follows the live edge is the only thing that moves the page (scroll anchoring is off then), so the
     // height added above it has to be given back. A reader who scrolled away is kept in place by the browser.
     anchor.current = keepView && scroller && scroller.dataset.following === "true" ? { height: scroller.scrollHeight } : null;
+    // Not at the very top, though: there the browser keeps the offset (0) instead of what is read, and a flick that
+    // ran ahead of the building landed on the oldest turn.
+    const first = keepView && !anchor.current && scroller && scroller.scrollTop <= 1 ? scroller.querySelector(".turn-block") : null;
+    topmost.current = first && scroller ? { block: first, at: placeOf(first, scroller) } : null;
     progress.current.startKey = steppedStart(all, from, step);
     setRevision((value) => value + 1);
   }).current;
@@ -131,6 +163,9 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
         if (added > 0) scroller.scrollTop += added;
       }
     }
+    const top = topmost.current;
+    topmost.current = null;
+    if (top && scroller && scroller.scrollTop <= 1 && scroller.contains(top.block)) scroller.scrollTop += Math.max(0, placeOf(top.block, scroller) - top.at);
     // A conversation of short turns does not fill the screen with the first blocks: mount more now, before anything
     // is painted, rather than show an empty top for the moment until the page is idle.
     if (start > 0 && scroller && scroller.scrollHeight < scroller.clientHeight * FILL_VIEWPORT_FACTOR) advance(FILL_STEP, false);
@@ -144,10 +179,16 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
       return undefined;
     }
     let idle: Pending | null = null;
+    let again = 0;
     const take = () => {
       idle = whenIdle(() => {
+        const scroller = scrollRef.current;
+        // A page on its way out builds nothing more, and one with enough above the reader waits for the reader.
+        if (scroller?.closest('[data-phase="exiting"]') || (scroller && scroller.scrollTop > scroller.clientHeight * screensAhead)) return;
+        const quiet = performance.now() - touchedAt;
+        if (quiet < TOUCH_QUIET_MS) { again = window.setTimeout(take, TOUCH_QUIET_MS - quiet); return; }
         progress.current.sliced = true;
-        advance(IDLE_STEP, true);
+        advance(idleStep, true);
       });
     };
     // The first slice of a conversation waits for the page to be quiet; the ones after it follow as the page allows.
@@ -155,6 +196,7 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
     if (wait === null) take();
     return () => {
       if (wait !== null) window.clearTimeout(wait);
+      window.clearTimeout(again);
       idle?.cancel();
     };
     // `keys` changes identity with every render; a slice only has to be scheduled again when what it works on changes.
@@ -167,10 +209,10 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
     const onScroll = () => {
       // Only a reader who has left the live edge (the transcript's scroll policy says so before the scroll happens): the
       // scrolling the page does itself, pinning the bottom as it settles, is not a reason to build anything early.
-      if (frame || scroller.dataset.following !== "false" || scroller.scrollTop > scroller.clientHeight * SCROLL_REACH_SCREENS) return;
+      if (frame || scroller.dataset.following !== "false" || scroller.scrollTop > scroller.clientHeight * scrollReach) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        advance(SCROLL_STEP, true);
+        advance(scrollStep, true);
       });
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });

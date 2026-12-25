@@ -73,7 +73,7 @@ try {
   await page.getByRole("heading", { name: "正在打开…", exact: true }).waitFor();
   await page.locator(".m-screen").getByRole("button", { name: "返回", exact: true }).click();
   await page.waitForTimeout(1200);
-  assert.equal(await page.locator(".m-screen:not([inert])").count(), 0);
+  assert.equal(await page.locator(`.m-screen:not([data-phase="exiting"])`).count(), 0);
   // Every sub-agent the conversation ever had stays on the agents page, each opening into the same run box.
   await open();
   await page.getByText("正式实验", { exact: true }).waitFor();

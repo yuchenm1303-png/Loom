@@ -5,7 +5,7 @@
  * keyframes instead of relying on the CSS linear() curve, because the phone's WebView can be years behind Chrome.
  */
 import { useEffect, type RefObject } from "react";
-import { DUR } from "../motion/tokens";
+import { DUR, DUR_OUT } from "../motion/tokens";
 
 /**
  * Plays a surface's entrance: it is put in its `[data-from]` state and released in one go, so its transition runs from
@@ -111,7 +111,9 @@ const PRESSABLE = 'button, summary, a[href], [role="button"], [role="radio"], [r
 /** A touch that may yet become a scroll waits this long before it shows. */
 const PRESS_DELAY_MS = 40;
 /** A quick tap still has to be seen. */
-const PRESS_HOLD_MS = DUR.press;
+const PRESS_HOLD_MS = DUR_OUT.fast;
+/** A finger has settled on a control, and not to scroll: whatever the control will need can be fetched now. */
+export const PRESS_EVENT = "loom:press";
 const SLOP_PX = 10;
 
 /**
@@ -130,6 +132,7 @@ export function installTouchPress(root: Document = document): () => void {
     timer = 0;
     shownAt = performance.now();
     element.setAttribute("data-pressed", "");
+    element.dispatchEvent(new CustomEvent(PRESS_EVENT, { bubbles: true }));
     if (!element.hasAttribute("data-ic-force")) element.setAttribute("data-ic-force", "down");
   };
   const hide = (element: HTMLElement) => {
@@ -198,6 +201,7 @@ export function useSheetDrag(panel: RefObject<HTMLElement | null>, host: RefObje
       layer.style.removeProperty("--m-sheet-pull");
       sheet.style.removeProperty("transform");
     };
+    layer.style.removeProperty("--m-fall");
     const start = (event: TouchEvent) => {
       if (gesture || event.touches.length > 1) return;
       const target = event.target as Element;
@@ -237,7 +241,12 @@ export function useSheetDrag(panel: RefObject<HTMLElement | null>, host: RefObje
       const speed = event.timeStamp - finished.lastAt > 80 ? 0 : finished.speed;
       const dismiss = event.type === "touchend" && finished.offset > 8 && (finished.offset > finished.height * SHEET_DISMISS_SHARE || speed > SHEET_DISMISS_SPEED);
       clear();
-      if (dismiss) close();
+      if (!dismiss) return;
+      // Let go of at speed, it falls at that speed: the exit's curve starts at one length per clock, so the clock is the
+      // way left over the speed the finger had.
+      const left = finished.height - finished.offset;
+      layer.style.setProperty("--m-fall", `${Math.round(Math.max(DUR.press, Math.min(DUR_OUT.flow, left / Math.max(speed, .01))))}ms`);
+      close();
     };
     sheet.addEventListener("touchstart", start, { passive: true });
     sheet.addEventListener("touchmove", move, { passive: false });
