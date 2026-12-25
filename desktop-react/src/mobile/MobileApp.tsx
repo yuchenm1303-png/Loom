@@ -19,6 +19,7 @@ import { MobileBuildPanel } from "./MobileBuildPanel";
 import { DockCompanion, PhoneCompanion, showCompanion, useCompanionShown } from "./companion";
 import { searchThreads, threadOutcome } from "./mobileProjectState";
 import { Drafts, placeToStart, readLastPlace, writeLastPlace, type Place } from "./drafts";
+import { whenStill } from "./still";
 import {
   Activity,
   Archive,
@@ -1098,18 +1099,16 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
     if (!online || !ready || open) return;
     const next = threads.filter((thread) => !threadBusy(thread)).slice(0, READ_AHEAD).filter((thread) => !readAhead.current.has(`${thread.id}:${thread.updatedAt}`));
     if (!next.length) return;
-    const timer = window.setTimeout(() => {
+    return whenStill(() => {
       for (const thread of next) { readAhead.current.add(`${thread.id}:${thread.updatedAt}`); prefetchThread(thread.id); }
     }, READ_AHEAD_AFTER_MS);
-    return () => window.clearTimeout(timer);
   }, [online, open, prefetchThread, ready, threads]);
   // The other tabs are laid out while nothing happens, one at a time, so the first visit to each is as quick as the next.
   useEffect(() => {
     if (!ready || open) return;
     const next = TABS.find((entry) => !visited.has(entry.key));
     if (!next) return;
-    const timer = window.setTimeout(() => startTransition(() => setVisited((current) => new Set(current).add(next.key))), VISIT_AHEAD_MS);
-    return () => window.clearTimeout(timer);
+    return whenStill(() => startTransition(() => setVisited((current) => new Set(current).add(next.key))), VISIT_AHEAD_MS);
   }, [open, ready, visited]);
 
   const settlePlace = (next: Place) => {

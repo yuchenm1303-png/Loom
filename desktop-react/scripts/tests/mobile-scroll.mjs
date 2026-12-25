@@ -9,6 +9,7 @@ const errors = [];
 async function open(query = "") {
   const context = await browser.newContext({ viewport: { width: 360, height: 792 }, hasTouch: true, isMobile: true, colorScheme: "dark" });
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
@@ -19,7 +20,6 @@ async function open(query = "") {
   });
   await page.goto(`${origin}/scripts/fixtures/mobile.html${query}`);
   await page.locator('.m-body[data-side="0"] .m-row').first().waitFor();
-  const cdp = await context.newCDPSession(page);
   const touch = (type, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 180, y }] });
   const move = async (from, to, steps = 12) => { for (let step = 1; step <= steps; step += 1) { await touch("touchMove", from + (to - from) * step / steps); await page.waitForTimeout(16); } };
   /** The trace events of `name` while `act` runs. */
@@ -45,6 +45,19 @@ const pulled = (page) => page.locator(".m-screen .transcript-scroll").evaluate((
 const own = (page) => page.locator(".m-screen .transcript-scroll").evaluate((element) => element.style.overflowY);
 
 const checks = {
+  async "the other tabs are made ready once the finger is off the page, not under it"() {
+    const { page, touch, move } = await open();
+    const ready = () => page.locator(".m-body").evaluateAll((bodies) => bodies.filter((body) => body.childElementCount).length);
+    await touch("touchStart", 600); await move(600, 590, 2);
+    const from = await ready();
+    assert.ok(from < 5, "the page has only just appeared");
+    for (let turn = 0; turn < 4; turn += 1) await move(turn % 2 ? 300 : 590, turn % 2 ? 590 : 300, 24);
+    await page.waitForTimeout(500);
+    assert.ok(await ready() - from <= 1, `${await ready() - from} tabs were built under the finger`);
+    await touch("touchEnd");
+    await page.waitForFunction(() => [...document.querySelectorAll(".m-body")].filter((body) => body.childElementCount).length === 5);
+    return page;
+  },
   async "the companion stands still while the page moves, and goes on when it has come to rest"() {
     const { page, touch, move } = await open();
     await page.waitForFunction(() => window.__drawn > 20);

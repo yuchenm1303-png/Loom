@@ -44,18 +44,17 @@ let screensAhead = Infinity;
 let scrollReach = SCROLL_REACH_SCREENS;
 let idleStep = IDLE_STEP;
 let scrollStep = SCROLL_STEP;
-let touchedAt = -Infinity;
-const TOUCH_QUIET_MS = 350;
 let inSlices = false;
-export function buildOnlyAhead(screens: number): void {
+let stillIn = () => 0;
+/** `still` says how many milliseconds the page has yet to be left alone before it counts as at rest. */
+export function buildOnlyAhead(screens: number, still: () => number): void {
   screensAhead = screens;
+  stillIn = still;
   // A hard flick goes about three screens on. Nearer than that a block is built while the page moves; the rest of the way is
   // made up when it has come to rest.
   scrollReach = 3;
   idleStep = scrollStep = 1;
   inSlices = true;
-  const touched = () => { touchedAt = performance.now(); };
-  for (const type of ["touchstart", "touchmove", "touchend", "scroll"]) window.addEventListener(type, touched, { passive: true, capture: true });
 }
 
 /** Index of the first mounted block. A key that is no longer there mounts everything rather than hiding turns. */
@@ -193,8 +192,8 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
         const scroller = scrollRef.current;
         // A page on its way out builds nothing more, and one with enough above the reader waits for the reader.
         if (scroller?.closest('[data-phase="exiting"]') || (scroller && scroller.scrollTop > scroller.clientHeight * screensAhead)) return;
-        const quiet = performance.now() - touchedAt;
-        if (quiet < TOUCH_QUIET_MS) { again = window.setTimeout(take, TOUCH_QUIET_MS - quiet); return; }
+        const wait = stillIn();
+        if (wait) { again = window.setTimeout(take, Math.ceil(wait)); return; }
         progress.current.sliced = true;
         advance(idleStep, true);
       });
