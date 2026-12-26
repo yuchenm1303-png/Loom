@@ -163,7 +163,7 @@ const checks = {
     /** And the picture has gone there: it stands still for some frames. */
     const pull = (px) => page.evaluate(async (px) => {
       const room = document.querySelector('.m-body[data-side="0"] .m-room'); window.__loomPull(px);
-      for (let still = 0, was = ""; still < 6;) { await new Promise(requestAnimationFrame); const now = room.style.transform; still = now === was ? still + 1 : 0; was = now; }
+      for (let still = 0, was = ""; still < 6;) { await new Promise(requestAnimationFrame); const now = getComputedStyle(room).transform; still = now === was ? still + 1 : 0; was = now; }
     }, px);
     for (const end of ["end", 0]) {
       const way = end === "end" ? -1 : 1;
@@ -206,6 +206,17 @@ const checks = {
         return most;
       }, way);
       assert.ok(most > 40 && most < 68, `six quick swipes: ${most} px`);
+      // The way home is handed over whole, with the time it began: drawn frame by frame from the page it came to the screen unevenly.
+      const handed = await page.evaluate(async (way) => {
+        const room = document.querySelector('.m-body[data-side="0"] .m-room'), before = Number(document.timeline.currentTime);
+        window.__loomPull(way * 200); await new Promise((done) => setTimeout(done, 120)); window.__loomPull(null, 0);
+        const [home, ...more] = room.getAnimations(), told = { more: more.length, since: home.startTime - before, ms: home.effect.getTiming().duration, steps: home.effect.getKeyframes().length, left: room.style.transform };
+        let written = 0; const watch = new MutationObserver((all) => { written += all.length; }); watch.observe(room, { attributes: true, attributeFilter: ["style"] });
+        await home.finished; await new Promise(requestAnimationFrame); watch.disconnect();
+        return { ...told, written };
+      }, way);
+      assert.ok(handed.more === 0 && handed.since > 0 && handed.ms > 200 && handed.steps > 40, JSON.stringify(handed));
+      assert.deepEqual([handed.left, handed.written], ["", 0], "nothing is left to do for the page on the way");
       await pull(way * 200); await pull(null); await touch("touchEnd");
       // The way home does not hold the next finger up: the page scrolls while its picture is still coming.
       await its.to(end === "end" ? top - 100 : 100);

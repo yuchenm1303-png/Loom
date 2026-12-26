@@ -12,7 +12,9 @@ import { prefersReducedMotionNow } from "../motion/useReducedMotion";
    and was not pulled that far yet: whether a flick meets the end just before or just after the finger lifts is chance, and
    the same flick has to look the same.
    All of it is one spring, which the finger holds tight and which is let go: so the picture never halts or starts anew, not
-   where a finger is told of a frame late, and not where it lifts. */
+   where a finger is told of a frame late, and not where it lifts.
+   Each way is worked out whole and handed to the compositor, with the time it began. Drawn frame by frame from here it was
+   even in the page and uneven on the screen: a frame that is ready a little late is shown together with the next one. */
 
 /** As far as the hardest pull takes the picture, and how much of the first px of a pull it follows. */
 const MOST = 72, PULL_GAIN = 0.5;
@@ -22,6 +24,8 @@ const THROW_GAIN = 22, THROW_LEAST = 0.2;
 const HELD = 0.075, HOME = 0.0145;
 /** It makes for a place this far beyond home and stops on the way: the last dots of an endless way are crawled, one by one. */
 const BEYOND = 1.6;
+/** How closely a way is worked out, and no way is longer. */
+const STEP_MS = 2, LONGEST_MS = 900;
 
 const bend = (px: number) => px * MOST / (Math.abs(px) + MOST);
 const unbend = (px: number) => px * MOST / Math.max(MOST - Math.abs(px), 1);
@@ -46,30 +50,45 @@ export function Room({ children }: { children: ReactNode }) {
     const inside = room.current!;
     const page = inside.parentElement!;
     let held = false;
-    /** Where the picture is, how fast it goes and where the finger wants it; on its way home, from which side. */
-    let at = 0, speed = 0, aim = 0, side = 0;
+    /** The way the picture is on: from where, how fast, to where, how tight the spring, since when and for how long. */
+    let way = { from: 0, speed: 0, to: 0, stiff: HOME, since: 0, ms: 0 };
+    let drawn: Animation | undefined;
+    let aim = 0;
     /** Where the picture was when the finger took hold of it, as a pull: one swipe after another goes on from there. */
     let hold: number | undefined;
-    let frame = 0, drawn = 0;
     /** The last place of the page, when that was, and how fast it went there. */
     let seen = { at: 0, top: page.scrollTop, speed: 0 };
 
-    /** On whole dots of the screen: between two of them the letters blur, and shiver on a slow way home. */
-    const paint = () => { const dots = window.devicePixelRatio, px = Math.round(at * dots) / dots; inside.style.transform = px ? `translateY(${px}px)` : ""; };
-    const step = (now: number) => {
-      // A frame that came late does not skip a part of the way.
-      const ms = drawn ? Math.min(34, now - drawn) : 11;
-      drawn = now;
-      const held = hold !== undefined, stiff = held ? HELD : HOME, to = held ? aim : -side * BEYOND;
-      const drive = speed + stiff * (at - to), left = Math.exp(-stiff * ms);
-      at = to + (at - to + drive * ms) * left;
-      speed = (speed - stiff * drive * ms) * left;
-      const there = held ? Math.abs(aim - at) < 0.05 && Math.abs(speed) < 0.002 : at * side <= 0 && speed * side <= 0;
-      if (there) { at = held ? aim : 0; speed = 0; }
-      frame = there ? 0 : requestAnimationFrame(step);
-      paint();
+    const clock = () => Number(document.timeline.currentTime);
+    const placeOn = ({ from, speed, to, stiff }: typeof way, ms: number): [px: number, speed: number] => {
+      const drive = speed + stiff * (from - to), left = Math.exp(-stiff * ms);
+      return [to + (from - to + drive * ms) * left, (speed - stiff * drive * ms) * left];
     };
-    const go = () => { if (!frame) { drawn = 0; frame = requestAnimationFrame(step); } };
+    /** Where the picture is now, and how fast it goes. */
+    const place = (): [number, number] => {
+      const ms = clock() - way.since;
+      return ms < way.ms ? placeOn(way, Math.max(0, ms)) : [hold === undefined ? 0 : aim, 0];
+    };
+    /** Under the finger to where it wants the picture; or home, over from `side`. */
+    const go = (from: number, speed: number, side = 0) => {
+      const held = hold !== undefined, dots = window.devicePixelRatio;
+      way = { from, speed, to: held ? aim : -side * BEYOND, stiff: held ? HELD : HOME, since: clock(), ms: 0 };
+      // On whole dots of the screen: between two of them the letters blur, and shiver on a slow way home.
+      const whole = (px: number) => Math.round(px * dots) / dots, steps: { ms: number; px: number }[] = [];
+      for (; way.ms < LONGEST_MS; way.ms += STEP_MS) {
+        const [at, pace] = placeOn(way, way.ms);
+        if (held ? Math.abs(aim - at) < 0.05 && Math.abs(pace) < 0.002 : at * side <= 0 && pace * side <= 0) break;
+        if (whole(at) !== steps.at(-1)?.px) steps.push({ ms: way.ms, px: whole(at) });
+      }
+      const end = held ? whole(aim) : 0, move = (px: number) => `translateY(${px}px)`;
+      drawn?.cancel();
+      drawn = undefined;
+      inside.style.transform = end ? move(end) : "";
+      if (!way.ms) return;
+      const keys = [...steps.map(({ ms, px }) => ({ offset: ms / way.ms, transform: move(px), easing: "step-end" })), { offset: 1, transform: move(end) }];
+      drawn = inside.animate(keys, { duration: way.ms });
+      drawn.startTime = way.since;
+    };
 
     const toEnd = () => page.scrollHeight - page.clientHeight - page.scrollTop;
     const tell = (landed: boolean) => {
@@ -80,10 +99,9 @@ export function Room({ children }: { children: ReactNode }) {
     const letGo = (thrown: number, least = 0) => {
       const by = Math.abs(thrown) < THROW_LEAST ? 0 : bend(thrown * THROW_GAIN);
       const far = Math.abs(by) > Math.abs(least) ? by : least;
+      const [at, speed] = place(), side = Math.sign(far || at);
       hold = undefined;
-      side = Math.sign(far || at);
-      if (far * side > at * side) speed = (far - at) * HOME * Math.E;
-      go();
+      go(at, far * side > at * side ? (far - at) * HOME * Math.E : speed, side);
     };
     const onPull = (px: number | null, lifted: number) => {
       if (px === null) { if (hold !== undefined) letGo(lifted * aim > 0 ? lifted : 0, aim); return; }
@@ -91,9 +109,10 @@ export function Room({ children }: { children: ReactNode }) {
       if (!px) { if (hold !== undefined) letGo(0); return; }
       // Not at the end yet: it was farther than the page had said.
       if ((px > 0 ? page.scrollTop : toEnd()) > 1) tell(false);
+      const [at, speed] = place();
       hold ??= unbend(at);
       aim = bend(hold + px * PULL_GAIN);
-      go();
+      go(at, speed);
     };
 
     const touch = (event: TouchEvent) => {
@@ -105,8 +124,7 @@ export function Room({ children }: { children: ReactNode }) {
     };
     const moved = () => {
       if (held && pulled === onPull) tell(false);
-      // By the frame's own time: a scroll is heard of now early, now late in its frame, which made some throws twice as hard.
-      const now = Number(document.timeline.currentTime), top = page.scrollTop, ms = now - seen.at;
+      const now = clock(), top = page.scrollTop, ms = now - seen.at;
       if (ms < 4) return;
       const went = ms < 50 ? (top - seen.top) / ms : 0;
       const arrives = went > 0 ? toEnd() < 1 : top < 1;
@@ -120,7 +138,7 @@ export function Room({ children }: { children: ReactNode }) {
     page.addEventListener("scroll", moved, passive);
     return () => {
       if (pulled === onPull) pulled = undefined;
-      cancelAnimationFrame(frame);
+      drawn?.cancel();
       for (const type of ["touchstart", "touchend", "touchcancel"] as const) page.removeEventListener(type, touch);
       page.removeEventListener("scroll", moved);
     };
