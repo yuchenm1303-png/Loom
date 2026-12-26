@@ -44,7 +44,6 @@ PHYSICS = {
     "loom-pet.css",
     "pointer-click.css",
     "pointer-motion.css",
-    "components/computer-use-hud.css",
     "motion-tokens.css",
 }
 # One-shot accents that are not a step of the scale: a sweep of light, a ripple, a countdown, the send hand-off, the

@@ -825,6 +825,9 @@ export default function App() {
       project.root.replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase() ===
       workspace.replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase())
     ?? null;
+  // Kept stable for the memoized composer: an inline arrow here re-rendered it on every streamed frame.
+  const dockProjectId = dockProject?.id ?? "";
+  const openDockProjectFiles = useCallback(() => setFilesProjectId(dockProjectId), [dockProjectId]);
   const projectDetailsOpen = Boolean(selectedProject);
   const artifactPreviewOpen = Boolean(artifactPreview);
   const browserDockRef = useRef(false);
@@ -1954,7 +1957,7 @@ export default function App() {
           <Composer
             toolSelection={thread?.toolSelection}
             workspace={workspace}
-            onOpenWorkspace={dockProject ? () => setFilesProjectId(dockProject.id) : undefined}
+            onOpenWorkspace={dockProject ? openDockProjectFiles : undefined}
             threadId={thread?.id}
             disabled={loom.connection !== "ready" || archived}
             starting={connecting}

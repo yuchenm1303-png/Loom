@@ -9,7 +9,6 @@ import "./components/composer-attachment-polish.css";
 import "./typography-scale.css";
 import "./components/settings-simple.css";
 import "./components/settings-icon-alignment.css";
-import "./components/computer-use-hud.css";
 import "./components/inspector-tabs.css";
 import "./components/semantic-colors.css";
 import "./components/thread-header-mark-refinement.css";

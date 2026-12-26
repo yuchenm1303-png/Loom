@@ -62,8 +62,6 @@ def test_phase_bar_is_removed_from_all_hud_renderers() -> None:
     sources = [
         EXT / "browser-hud.js",
         ROOT / "desktop-react" / "electron" / "hudDocument.ts",
-        ROOT / "desktop-react" / "src" / "components" / "ComputerUseHudOverlay.tsx",
-        ROOT / "desktop-react" / "src" / "components" / "computer-use-hud.css",
     ]
     for path in sources:
         source = path.read_text(encoding="utf-8")
