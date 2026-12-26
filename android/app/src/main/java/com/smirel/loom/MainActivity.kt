@@ -185,6 +185,7 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
             }
         }
         web.addJavascriptInterface(Shell(), "LoomShell")
+        Hot.startPage()
         // Before the page is up, so a light phone does not flash dark.
         if (Choices.light(this)) paintBars(true)
         loadPage()
@@ -260,6 +261,7 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         }
         main.removeCallbacks(lookForUpdate)
         lookForUpdate.run()
+        Updater.opened(this)
         appLock.started(freshStart)
         freshStart = false
     }

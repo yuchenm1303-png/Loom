@@ -30,10 +30,19 @@ object Hot {
     private fun number(name: String) = preferences().getLong(name, 0)
     private fun set(name: String, value: Long) = preferences().edit().putLong(name, value).commit()
 
-    /** Once a process: what was fetched last time starts being served now. */
+    private var started = false
+
     fun init(context: Context) {
-        if (::app.isInitialized) return
         app = context.applicationContext
+    }
+
+    /**
+     * Once a process, before the first page is loaded: what was fetched earlier starts being served. Not from [init]:
+     * the service starts the app with no page, and a page put on trial then could never say it came up.
+     */
+    fun startPage() {
+        if (started) return
+        started = true
         // Still on trial from last time: that page never came up.
         if (number("trying") != 0L) reject()
         if (ready() != 0L) apply()

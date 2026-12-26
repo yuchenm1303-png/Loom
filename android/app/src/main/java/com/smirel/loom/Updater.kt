@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -27,6 +26,9 @@ object Updater {
     /** A check nobody asked for is not repeated sooner than this. */
     private const val CHECK_EVERY_MS = 60 * 1000L
     private const val TELL_EVERY_MS = 150L
+    /** Closing the installer comes back to the app, which is not a reason to open it again at once. */
+    private const val OFFER_AGAIN_MS = 60 * 1000L
+    private var offeredAt = -OFFER_AGAIN_MS
     private const val APK_TYPE = "application/vnd.android.package-archive"
 
     private data class Release(
@@ -110,11 +112,7 @@ object Updater {
     fun check(context: Context, asked: Boolean) {
         init(context)
         worker.execute {
-            if (!asked && System.currentTimeMillis() - preferences().getLong("checkedAt", 0) < CHECK_EVERY_MS) {
-                // Found before and not fetched, for instance on mobile data: fetch it now that it costs nothing.
-                if (phase == "available" && !metered()) fetch()
-                return@execute
-            }
+            if (!asked && System.currentTimeMillis() - preferences().getLong("checkedAt", 0) < CHECK_EVERY_MS) return@execute
             val before = phase
             if (asked) tell("checking")
             try {
@@ -131,19 +129,14 @@ object Updater {
                 }
                 release = found
                 preferences().edit().putString("release", found.json().toString()).apply()
-                if (file(found).isFile) tell("ready")
-                else {
-                    tell("available")
-                    if (!metered()) fetch()
-                }
+                // On any network: being up to date is worth the few megabytes.
+                if (file(found).isFile) tell("ready") else fetch()
             } catch (error: Exception) {
                 // A check nobody asked for fails quietly; what was known stays known.
                 if (asked) tell("failed", "检查更新失败，请稍后再试") else phase = before
             }
         }
     }
-
-    private fun metered(): Boolean = app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
 
     private fun read(): Release? {
         val request = Request.Builder().url(BuildConfig.UPDATE_URL).header("Accept", "application/json").build()
@@ -191,12 +184,26 @@ object Updater {
         tell("failed", failure)
     }
 
-    /** An install cannot be silent; asking for it at once, one time for each version, is as far as an app may go. */
+    /** An install cannot be silent: the installer is brought up, or with the app away, a notification that leads to it. */
     private fun offer(wanted: Release) {
-        if (!Relay.visible || preferences().getLong("offered", 0) == wanted.versionCode) return
-        if (!app.packageManager.canRequestPackageInstalls()) return
-        preferences().edit().putLong("offered", wanted.versionCode).apply()
+        if (!Relay.visible) return Notifier.available(app, wanted.versionName)
+        if (SystemClock.elapsedRealtime() - offeredAt < OFFER_AGAIN_MS) return
+        // Not yet allowed to install: that page of the settings is opened unasked only once for each version.
+        if (!app.packageManager.canRequestPackageInstalls()) {
+            if (preferences().getLong("offered", 0) == wanted.versionCode) return
+            preferences().edit().putLong("offered", wanted.versionCode).apply()
+        }
+        offeredAt = SystemClock.elapsedRealtime()
         install(app)
+    }
+
+    /** The app was opened: an update already downloaded is put forward again. */
+    fun opened(context: Context) {
+        init(context)
+        worker.execute {
+            val wanted = release ?: return@execute
+            if (file(wanted).isFile) offer(wanted)
+        }
     }
 
     private fun save(address: String, wanted: Release, into: File) {

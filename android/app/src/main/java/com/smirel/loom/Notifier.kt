@@ -26,6 +26,7 @@ object Notifier {
     const val CHANNEL_DONE = "loom_done"
     private const val ONGOING_ID = 1
     private const val UPDATED_ID = 2
+    private const val AVAILABLE_ID = 3
     /** The accents of the page: the mark is Loom's, and an approval waits in amber. */
     private const val ACCENT = 0xFFB5A7F5.toInt()
     private const val WAITING = 0xFFE8B45A.toInt()
@@ -171,6 +172,20 @@ object Notifier {
         runCatching { context.getSystemService(NotificationManager::class.java).notify(UPDATED_ID, notification) }
     }
 
+    fun available(context: Context, versionName: String) {
+        ensureChannels(context)
+        val notification = Notification.Builder(context, CHANNEL_DONE)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(ACCENT)
+            .setContentTitle("Loom v$versionName 已下载")
+            .setContentText("点按安装")
+            .setContentIntent(openApp(context))
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .build()
+        runCatching { context.getSystemService(NotificationManager::class.java).notify(AVAILABLE_ID, notification) }
+    }
+
     fun cancel(context: Context, id: Int) {
         context.getSystemService(NotificationManager::class.java).cancel(id)
     }
@@ -191,12 +206,26 @@ object Notifier {
 
 /** Keeps the process, and so the connection, alive while the computer is working. */
 class RelayService : Service() {
+    private val look = object : Runnable {
+        override fun run() {
+            Updater.check(this@RelayService, false)
+            main.postDelayed(this, UPDATE_EVERY_MS)
+        }
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacks(look)
+        super.onDestroy()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         Notifier.ensureChannels(this)
         Notifier.start(this)
+        // With the connection kept, an update is found with the app closed too.
+        main.postDelayed(look, UPDATE_EVERY_MS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -215,6 +244,7 @@ class RelayService : Service() {
 
     companion object {
         private const val BACKGROUND_GRACE_MS = 5 * 60 * 1000L
+        private const val UPDATE_EVERY_MS = 15 * 60 * 1000L
         private val main = Handler(Looper.getMainLooper())
         private var resting: Runnable? = null
 
