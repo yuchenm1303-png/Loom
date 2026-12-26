@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MOBILE_OPERATIONS, MOBILE_RPC_METHODS, mobileInvokeAllowed } from "../../dist-electron/mobileAccess.js";
+import { MOBILE_OPERATIONS, MOBILE_RPC_METHODS, forPhone, mobileInvokeAllowed } from "../../dist-electron/mobileAccess.js";
 
 test("a phone reaches the conversation features", () => {
   for (const method of ["thread/read", "turn/start", "turn/steer", "turn/interrupt", "approval/respond", "thread/set_permission_mode"]) {
@@ -47,4 +47,17 @@ test("a phone reads a project's files, never writes them, and never its keys", (
   assert.equal(files("read", "docs/environment.md"), true);
   for (const action of ["write", "delete", "mkdir", "rename", undefined]) assert.equal(files(action, "a.ts"), false, String(action));
   for (const path of [".env", "a/.ENV.local", ".env.", ".env::$DATA", "keys\\server.pem", "id_ed25519", "release.keystore", "credentials.json"]) assert.equal(files("read", path), false, path);
+});
+
+test("a phone turns extensions on and off but installs nothing and is told no command lines", () => {
+  const may = (method, params) => mobileInvokeAllowed("call", [method, params]);
+  assert.equal(may("plugin/manage", { name: "p", action: "disable" }), true);
+  assert.equal(may("mcp/manage", { name: "s", action: "toggle" }), true);
+  for (const action of ["install", "remove", "configure"]) assert.equal(may("plugin/manage", { name: "p", action }), false, action);
+  for (const action of ["save", "delete"]) assert.equal(may("mcp/manage", { name: "s", action }), false, action);
+  assert.equal(may("plugin/manage", { name: "p", action: "enable", credentials: { KEY: "x" } }), false);
+  const seen = forPhone("mcp/list", { servers: [{ name: "s", enabled: true, args: ["--key=1"], url: "https://x", env_from: {} }], config_path: "C:/x" });
+  assert.deepEqual(seen, { servers: [{ name: "s", enabled: true }] });
+  assert.deepEqual(forPhone("mcp/manage", { servers: [] }), {});
+  assert.deepEqual(forPhone("thread/list", { threads: [1] }), { threads: [1] });
 });

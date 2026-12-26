@@ -10,6 +10,8 @@ import { agentRoleName } from "../components/agentPeek";
 import { PRESS_EVENT, playEntrance } from "./motion";
 import { ago } from "./ago";
 import { ApprovalRules } from "./ApprovalRules";
+import { Extensions } from "./Extensions";
+import { Memories } from "./Memories";
 import { PhoneRows, UpdateNotice, phoneLine } from "./PhoneSettings";
 import { Sheet, useLatchedWhile } from "./Sheet";
 import { recordSendOrigin } from "../sendFlight";
@@ -454,6 +456,7 @@ function ThreadActions({ open, loom, online, running, space, modeLocked, onMode,
       </div>
       <h2 className="m-sheet-title">对话管理</h2>
       <div className="m-rows">
+        <Memories threadId={thread.id} online={online} />
         <ActionRow icon={<GitFork {...ICON} />} title="从这里分支新对话" disabled={!online || busy || running} onClick={() => void act(async () => { await loom.forkThread(thread.id); onClose(); })} />
         <ActionRow icon={thread.archived ? <ArchiveRestore {...ICON} /> : <Archive {...ICON} />} title={thread.archived ? "恢复到对话列表" : "归档对话"} tone={thread.archived ? undefined : "danger"} disabled={!online || busy || running} onClick={() => void act(async () => { await loom.archiveThread(thread.id, !thread.archived, () => undefined); onClose(); onLeave(); })} />
         <ActionRow icon={<Trash2 {...ICON} />} title={deleting ? "再点一次，永久删除" : "删除对话"} detail={deleting ? "对话记录删除后无法恢复，电脑上的项目文件不受影响" : undefined} tone="danger" disabled={!online || busy || running} onClick={() => {
@@ -875,6 +878,7 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
       <Fold open={Boolean(error)}><p className="m-alert" role="alert"><CircleAlert size={16} strokeWidth={1.75} />{error}</p></Fold>
       <Group title="权限">
         <ApprovalRules online={shell.online} />
+        <Extensions online={shell.online} />
       </Group>
       <Group title="帮助">
         <button type="button" className="m-row" onClick={() => setLog(true)}>

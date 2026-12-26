@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Folder, FolderOpen, GitBranch } from "../components/icons";
+import { ChevronRight, Folder, FolderOpen, GitBranch, Terminal } from "../components/icons";
 import type { ProjectRecord } from "../types/loom";
 import { confirmBiometric } from "./mobileBridge";
 import { Sheet } from "./Sheet";
@@ -117,12 +117,61 @@ function ChangesAndCommit({ project, online }: { project: ProjectRecord; online:
   );
 }
 
-/** A project's folder, read from the computer: look through it, see what changed, and commit. */
+type Run = { processId: string; running: boolean; returnCode: number | null; stdout: string; stderr: string; failure?: string | null };
+
+/** One command in the project's folder, under the same permissions a conversation there has. */
+function Command({ project, online }: { project: ProjectRecord; online: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [command, setCommand] = useState("");
+  const [run, setRun] = useState<Run | null>(null);
+  const [error, setError] = useState("");
+  const close = useCallback(() => setOpen(false), []);
+  const process = run?.processId;
+  const running = Boolean(run?.running);
+  useEffect(() => {
+    if (!open || !online || !running) return;
+    const timer = window.setInterval(() => {
+      call<Run>("terminal/detail", { workspace: project.root, processId: process }).then(setRun).catch((cause) => setError(message(cause)));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [open, online, running, process, project.root]);
+  const start = async () => {
+    if (!(await confirmBiometric("在电脑上运行命令"))) return;
+    setError("");
+    try { setRun(await call<Run>("terminal/run", { workspace: project.root, command: command.trim() })); }
+    catch (cause) { setError(message(cause)); }
+  };
+  const stop = () => void call<Run>("terminal/terminate", { workspace: project.root, processId: process }).then(setRun).catch((cause) => setError(message(cause)));
+  const output = run ? `${run.stdout}${run.stderr ? `\n${run.stderr}` : ""}`.slice(-SHOWN) : "";
+  return (
+    <>
+      <button type="button" className="m-row" disabled={!online} onClick={() => setOpen(true)}>
+        <span className="m-row-icon" aria-hidden="true"><Terminal size={20} strokeWidth={1.75} /></span>
+        <span className="m-row-text"><strong>运行命令</strong><small>在电脑上的项目文件夹里</small></span>
+        <ChevronRight className="m-chevron" size={18} strokeWidth={1.75} />
+      </button>
+      <Sheet open={open} label="运行命令" title={project.name} onClose={close}>
+        <label className="m-field">命令<input value={command} autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={running} onChange={(event) => setCommand(event.target.value)} /></label>
+        {running
+          ? <button type="button" className="m-button is-danger is-block" disabled={!online} onClick={stop}>停止</button>
+          : <button type="button" className="m-button is-primary is-block" disabled={!online || !command.trim()} onClick={() => void start()}>运行</button>}
+        {run ? <>
+          <p className="m-note" role="status">{running ? "正在运行…" : run.failure || `已结束，退出码 ${run.returnCode ?? "未知"}`}</p>
+          {output ? <pre className="m-code">{output}</pre> : null}
+        </> : null}
+        {error ? <p className="m-alert" role="alert">{error}</p> : null}
+      </Sheet>
+    </>
+  );
+}
+
+/** A project's folder, read from the computer: look through it, see what changed, commit, and run a command. */
 export function ProjectCode({ project, online }: { project: ProjectRecord; online: boolean }) {
   return (
     <div className="m-rows">
       <Files project={project} online={online} />
       <ChangesAndCommit project={project} online={online} />
+      <Command project={project} online={online} />
     </div>
   );
 }

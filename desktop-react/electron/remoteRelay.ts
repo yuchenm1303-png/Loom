@@ -12,7 +12,7 @@ import { currentHostRuntimeProtocol, currentHostRuntimeVersion } from "./hostRun
 import { collectHostHealthSnapshot } from "./hostHealth.js";
 import { ensureHostRuntimeUpdate, hostRuntimeUpdateState } from "./hostRuntimeUpdater.js";
 import { lastDialogFolder, rememberDialogChoice } from "./dialogLocations.js";
-import { MOBILE_PROTOCOL, mobileInvokeAllowed } from "./mobileAccess.js";
+import { MOBILE_PROTOCOL, forPhone, mobileInvokeAllowed } from "./mobileAccess.js";
 
 // Only the independent Host process owns discovery, relay and Agent Runtime.
 // Desktop and browser are clients; neither owns the Host's lifetime.
@@ -413,6 +413,7 @@ async function handleInvoke(frame: InvokeFrame): Promise<void> {
     } else {
       throw new Error(`Unsupported Loom Web operation: ${frame.operation}`);
     }
+    if (frame.clientKind === "mobile" && frame.operation === "call") result = forPhone(String(args[0] ?? ""), result);
     send({ type: "invoke_result", browserId: frame.browserId, id: frame.id, result });
   } catch (cause) {
     send({

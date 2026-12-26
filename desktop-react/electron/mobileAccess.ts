@@ -53,6 +53,16 @@ export const MOBILE_RPC_METHODS: ReadonlySet<string> = new Set([
   "project/git_diff",
   "project/git_stage",
   "project/git_commit",
+  "terminal/run",
+  "terminal/detail",
+  "terminal/terminate",
+  "memory/list",
+  "memory/forget",
+  // Turning plugins and MCP servers on and off; see allowedParams and forPhone.
+  "plugin/list",
+  "plugin/manage",
+  "mcp/list",
+  "mcp/manage",
   "projectRun/list",
   "projectRun/get",
   "projectRun/overview",
@@ -79,7 +89,31 @@ export function mobileInvokeAllowed(operation: string, args: readonly unknown[])
   if (operation !== "call") return true;
   const method = String(args[0] ?? "");
   if (!MOBILE_RPC_METHODS.has(method)) return false;
-  return method !== "project/files" || mayReadProjectFile(args[1]);
+  return allowedParams(method, (args[1] ?? {}) as Record<string, unknown>);
+}
+
+/** Installing, saving a server or handing over a key can run new code or carry a secret: computer only. */
+function allowedParams(method: string, params: Record<string, unknown>): boolean {
+  if (method === "project/files") return mayReadProjectFile(params);
+  const only = (actions: string[]) => actions.includes(String(params.action)) && Object.keys(params).every((key) => key === "name" || key === "action");
+  if (method === "plugin/manage") return only(["enable", "disable"]);
+  if (method === "mcp/manage") return only(["toggle", "reconnect"]);
+  return true;
+}
+
+const PHONE_FIELDS: Record<string, [string, string[]]> = {
+  "plugin/list": ["plugins", ["name", "description", "enabled", "status", "error", "activeSkills"]],
+  "mcp/list": ["servers", ["name", "enabled", "editable", "connected", "tool_count", "error", "plugin"]],
+};
+
+/** A server's command line, address and environment can hold keys, so a phone is told only what it draws. */
+export function forPhone(method: string, result: unknown): unknown {
+  if (method === "plugin/manage" || method === "mcp/manage") return {};
+  const shape = Object.hasOwn(PHONE_FIELDS, method) ? PHONE_FIELDS[method] : undefined;
+  if (!shape) return result;
+  const [list, fields] = shape;
+  const rows = ((result as Record<string, unknown> | null)?.[list] ?? []) as Array<Record<string, unknown>>;
+  return { [list]: rows.map((row) => Object.fromEntries(fields.filter((key) => key in row).map((key) => [key, row[key]]))) };
 }
 
 /** The same method also writes and deletes; a phone only looks. */

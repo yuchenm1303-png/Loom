@@ -559,6 +559,13 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   "project/git_diff": () => ({ git: { isRepo: true, branch: "main" }, diff: "diff --git a/src/app.ts b/src/app.ts\n-old\n+new", changedFiles: [{ path: "src/app.ts", status: "M" }], truncated: false, error: "" }),
   "project/git_stage": () => ({}),
   "project/git_commit": () => ({}),
+  "terminal/run": () => ({ processId: "p1", running: false, returnCode: 0, stdout: "ok\n", stderr: "" }),
+  "plugin/list": () => ({ plugins: [{ name: "docs", description: "文档技能", enabled: true, activeSkills: 2 }] }),
+  "mcp/list": () => ({ servers: [{ name: "github", enabled: false, editable: true }] }),
+  "plugin/manage": () => ({}),
+  "mcp/manage": () => ({}),
+  "memory/list": () => ({ memories: [{ memory_id: "m1", scope: "global", category: "preference", text: "回答用中文。" }] }),
+  "memory/forget": () => ({ forgotten: true }),
   "thread/read": (args) => {
     const child = args.threadId === "checker-1" || args.threadId === "line-1";
     if (child && shell.agentReadMode === "error") throw new Error("模拟子代理读取失败");
