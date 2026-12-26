@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.webkit.MimeTypeMap
 import android.webkit.JavascriptInterface
@@ -89,6 +90,7 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         web.isVerticalScrollBarEnabled = false
         web.isHorizontalScrollBarEnabled = false
         preferFastestDisplay()
+        tellOfFinger()
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -173,6 +175,35 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
             literals.joinToString(",", "(function(r,l){if(r)l.forEach(function(e){try{r(e)}catch(x){console.error(x)}})})(window.__loomShellEvent,[", "])"),
             null,
         )
+    }
+
+    /**
+     * While a page scrolls, and also past its end, a web view tells it of the finger five times a second at most, and
+     * what follows the finger there goes in leaps. So the page hears of it from here as well (finger.ts), one report at
+     * a time: while it is busy only the latest place is kept. The web view gets every touch as before.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun tellOfFinger() {
+        val density = resources.displayMetrics.density
+        var place: String? = null
+        var told = true
+        fun tell() {
+            val now = place ?: return
+            place = null
+            told = false
+            web.evaluateJavascript("window.__loomFinger&&window.__loomFinger($now)") { told = true; tell() }
+        }
+        web.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_MOVE && event.pointerCount == 1) {
+                place = "${event.x / density},${event.y / density}"
+                if (told) tell()
+            } else {
+                place = null
+                // A page that was loaded anew never answered.
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) told = true
+            }
+            false
+        }
     }
 
     /** The page is drawn as often as the screen can show it; some phones hold an app they do not know at 60 Hz. */

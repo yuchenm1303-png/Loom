@@ -1,6 +1,8 @@
 /* How the last swipe over a page went on this very phone. A computer that imitates one does not stutter where a phone does,
    so the phone keeps the numbers itself and shows them under 更多. */
 
+import { fingerIsTold, onFinger } from "./finger";
+
 export type Swipe = { page: string; frames: number; longest: number; touches: number; scrolled: boolean };
 
 const AFTER_MS = 600;
@@ -39,7 +41,8 @@ export function installSwipeLog(): void {
     frames = []; touches = []; page = under; from = under.scrollTop; until = Infinity;
     if (!running) requestAnimationFrame(look);
   }, options);
-  document.addEventListener("touchmove", () => { if (page) touches.push(performance.now()); }, options);
+  document.addEventListener("touchmove", () => { if (page && !fingerIsTold()) touches.push(performance.now()); }, options);
+  onFinger(() => { if (page) touches.push(performance.now()); });
   const off = () => { until = performance.now() + AFTER_MS; };
   document.addEventListener("touchend", off, options);
   document.addEventListener("touchcancel", off, options);

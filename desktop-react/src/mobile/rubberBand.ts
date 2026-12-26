@@ -8,6 +8,7 @@
    only now and then, but the scrolling every frame: that is why the way back is read from the scrolling. */
 
 import { prefersReducedMotionNow } from "../motion/useReducedMotion";
+import { fingerIsTold, onFinger } from "./finger";
 
 const PAGES = ".m-body, .transcript-scroll, .m-build-stage";
 const SHEET = ".m-sheet";
@@ -34,6 +35,9 @@ const ARRIVED_MS = 50;
 /** Reports of a finger further apart than this are seen as steps; and no glide lags further behind than that. */
 const SPARSE_MS = 20;
 const GLIDE_MAX_MS = 240;
+/** The first report of a pull may come late, and find the finger far on already (px): the page catches up in this time. */
+const CATCH_UP_MS = 120;
+const FAR = 8;
 /** Between two scroll events of one run. Longer, and the next one is somebody else's. */
 const RUN_GAP_MS = 150;
 
@@ -77,16 +81,22 @@ export function installRubberBand(): void {
   const homing = new Map<HTMLElement, Animation>();
   let glide: Animation | null = null;
   let toldAt = 0;
+  let glideEnds = 0;
   /** Where the finger has it. A phone may report a finger less often than it draws: then the way from one report to the
    *  next is given to the compositor, over the time a report takes, and the page glides where it would step. */
   const follow = (el: HTMLElement, y: number) => {
     const now = performance.now(), took = now - toldAt;
     toldAt = now;
-    const from = took > SPARSE_MS && took < RUN_GAP_MS * 2 ? placeNow(el) : y;
+    const first = took > RUN_GAP_MS * 2;
+    // One that is still catching up goes on to the new place, and is there when it would have been.
+    const ms = first ? CATCH_UP_MS : took > SPARSE_MS ? Math.min(took, GLIDE_MAX_MS) : glideEnds - now;
+    const from = ms > 4 ? placeNow(el) : y;
     glide?.cancel();
     glide = null;
     place(el, y);
-    if (Math.abs(from - y) > 0.5) glide = el.animate([styleOf(from), styleOf(y)], { duration: Math.min(took, GLIDE_MAX_MS), fill: "backwards" });
+    if (Math.abs(from - y) <= (first ? FAR : 0.5)) return;
+    glideEnds = now + ms;
+    glide = el.animate([styleOf(from), styleOf(y)], { duration: ms, fill: "backwards" });
   };
   /** The page that runs on after the finger. */
   let run: HTMLElement | null = null;
@@ -148,20 +158,24 @@ export function installRubberBand(): void {
   };
 
   const move = (event: TouchEvent) => {
-    const touch = grip && Array.from(event.touches).find((entry) => entry.identifier === grip!.id);
-    if (!grip || !touch) return;
+    const touch = !fingerIsTold() && grip && Array.from(event.touches).find((entry) => entry.identifier === grip!.id);
+    if (touch) go(touch.clientX, touch.clientY);
+  };
+
+  const go = (x: number, y: number) => {
+    if (!grip) return;
     const { el } = grip;
-    let up = grip.y - touch.clientY;
+    let up = grip.y - y;
     const scrolled = el.scrollTop - grip.top;
     if (grip.slop) {
       // Sideways is something else's: a row of tabs, a wide table.
-      const across = Math.abs(touch.clientX - grip.x);
+      const across = Math.abs(x - grip.x);
       if (across > SLOP && across > Math.abs(up)) { end(); return; }
       if (Math.abs(up) <= grip.slop && !scrolled) return;
       up -= Math.sign(up) * grip.slop;
       grip.slop = 0;
     }
-    grip.y = touch.clientY;
+    grip.y = y;
     grip.top = el.scrollTop;
     const way: Way = grip.past ? grip.way : up > 0 ? 1 : -1;
     const on = up * way;
@@ -208,6 +222,7 @@ export function installRubberBand(): void {
     if (on && !homing.has(el)) settle(el, 0, on);
   };
 
+  onFinger(go);
   const options = { capture: true, passive: true };
   document.addEventListener("touchstart", start, options);
   document.addEventListener("touchmove", move, options);

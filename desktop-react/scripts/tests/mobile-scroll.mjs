@@ -224,6 +224,39 @@ const checks = {
     await page.getByText(/^每秒 \d+ 帧 · 最长停顿 \d+ 毫秒 · 触点每秒 \d+ 次$/).waitFor();
     return page;
   },
+  async "past the end the page goes with the finger, though the web view tells of it five times a second"() {
+    // As on the phone: the app tells of every frame (MainActivity.kt), the web view of every twelfth.
+    for (const told of [true, false]) {
+      const { page } = await open("?heavy=1", { height: 760 });
+      await page.waitForTimeout(1500);
+      const gives = await page.locator('.m-body[data-side="0"]').evaluate((element, told) => new Promise((done) => {
+        const say = (type, y) => { const finger = new Touch({ identifier: 7, target: element, clientX: 180, clientY: y }); element.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === "touchend" ? [] : [finger], changedTouches: [finger] })); };
+        element.scrollTop = element.scrollHeight;
+        const gives = [];
+        let frame = 0;
+        const step = () => {
+          gives.push(-(parseFloat((getComputedStyle(element).translate ?? "").split(" ")[1] ?? "0") || 0));
+          const y = 600 - frame * 5;
+          if (frame === 0) say("touchstart", y);
+          else if (told) window.__loomFinger(180, y);
+          if (frame && frame % 12 === 0) say("touchmove", y);
+          frame += 1;
+          if (frame < 60) requestAnimationFrame(step); else { say("touchend", y); done(gives); }
+        };
+        setTimeout(() => requestAnimationFrame(step), 400);
+      }), told);
+      const steps = gives.slice(1).map((give, index) => give - gives[index]);
+      assert.ok(gives.at(-1) > 50, `it gave ${gives.at(-1)}`);
+      assert.ok(Math.min(...steps) > -0.5, "never a step back");
+      if (told) {
+        const begun = gives.findIndex((give) => give > 1);
+        assert.ok(begun < 12, `it began on frame ${begun}`);
+        assert.ok(steps.slice(begun).filter((step) => step < 0.05).length < 6, `it stood still: ${gives.map(Math.round)}`);
+      }
+      assert.ok(Math.max(...steps) < 14, `it leapt: ${gives.map(Math.round)}`);
+      if (told) await page.context().close(); else return page;
+    }
+  },
   async "a sheet that was pulled down a little can be scrolled on by the same finger"() {
     const { page, touch, move } = await open("", { height: 520 });
     await page.locator('.m-body[data-side="0"]').getByRole("button", { name: /修复 Host git/ }).first().click();
