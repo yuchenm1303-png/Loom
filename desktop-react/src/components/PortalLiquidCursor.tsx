@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { readingMount, paddedMount, mountOwner } from "./portalLiquidMount";
 import { rasterizePortal } from "./portalLiquidCapture";
-import { blendAnchor, constrainAdjacentMagneticOffsets, magnetAmplitude, stepSpring, type SpringValue } from "./portalLiquidMotion";
+import { LensFeel } from "./portalLiquidFeel";
+import { constrainAdjacentMagneticOffsets, magnetAmplitude, stepSpring, type SpringValue } from "./portalLiquidMotion";
 import { createReferenceLensRenderer, liquidVertexShader, liquidFragmentShader } from "./portalLiquidOptics";
 import { useReducedMotion } from "../motion/useReducedMotion";
 
@@ -13,6 +14,10 @@ const SNAP_DISTANCE = 12;
 const RELEASE_DISTANCE = 17;
 const FREE_ROI_PADDING = 64;
 const ROI_DEADZONE = 35;
+// The lens is drawn finer than the screen and scaled down by the browser: the
+// shader takes one direction for 2 x 2 pixels, which makes its rim jagged at 1:1.
+const FINE = 2;
+const SHARPEST = 2;
 // The lens samples the page it is drawn on. A separate wallpaper would show
 // through the refraction as a second, unrelated background.
 const WALLPAPER_URL = "";
@@ -112,23 +117,28 @@ export function PortalLiquidCursor() {
 
     const capture = document.createElement("canvas");
     const scratch = document.createElement("canvas");
-    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 1.75));
+    let fine = FINE;
+    let dpr = 1;
     let roiWidth = FREE_ROI_SIZE;
     let roiHeight = FREE_ROI_SIZE;
 
     const resizeSurfaces = (cssWidth: number, cssHeight: number) => {
-      const nextWidth = Math.max(1, Math.round(cssWidth * dpr));
-      const nextHeight = Math.max(1, Math.round(cssHeight * dpr));
+      const scale = Math.max(1, Math.min(window.devicePixelRatio || 1, SHARPEST));
+      dpr = scale < SHARPEST ? scale * fine : scale;
+      const nextWidth = Math.max(1, Math.round(cssWidth * scale * fine));
+      const nextHeight = Math.max(1, Math.round(cssHeight * scale * fine));
+      const captureWidth = Math.max(1, Math.round(cssWidth * dpr));
+      const captureHeight = Math.max(1, Math.round(cssHeight * dpr));
       // Every surface has to match. The capture and scratch canvases are what
       // the texture is made of, and a capture left at its default size is
       // painted with the wrong proportions and cut short: the lens then shows
       // the control under it as a smear.
       if (canvas.width === nextWidth && canvas.height === nextHeight &&
-          capture.width === nextWidth && capture.height === nextHeight &&
-          scratch.width === nextWidth && scratch.height === nextHeight) return false;
+          capture.width === captureWidth && capture.height === captureHeight &&
+          scratch.width === captureWidth && scratch.height === captureHeight) return false;
       for (const target of [canvas, capture, scratch]) {
-        target.width = nextWidth;
-        target.height = nextHeight;
+        target.width = target === canvas ? nextWidth : captureWidth;
+        target.height = target === canvas ? nextHeight : captureHeight;
       }
       canvas.style.width = `${cssWidth}px`;
       canvas.style.height = `${cssHeight}px`;
@@ -171,8 +181,6 @@ export function PortalLiquidCursor() {
     let pointerX = window.innerWidth / 2;
     let pointerY = window.innerHeight / 2;
     let pointerInside = false;
-    let pressed = false;
-    const pressure: SpringValue = { value: 0, velocity: 0, target: 0 };
     let activeTarget: HTMLElement | null = null;
     let raf = 0;
     let lastTime = performance.now();
@@ -195,15 +203,10 @@ export function PortalLiquidCursor() {
     let snapDirty = true;
     let running = false;
 
-    const x: SpringValue = { value: pointerX, velocity: 0, target: pointerX };
-    const y: SpringValue = { value: pointerY + FREE_OFFSET_Y, velocity: 0, target: pointerY + FREE_OFFSET_Y };
-    const pinX: SpringValue = { ...x };
-    const pinY: SpringValue = { ...y };
-    let lensX = x.value;
-    let lensY = y.value;
-    const width: SpringValue = { value: BASE_WIDTH, velocity: 0, target: BASE_WIDTH };
-    const height: SpringValue = { value: BASE_HEIGHT, velocity: 0, target: BASE_HEIGHT };
-    const snap: SpringValue = { value: 0, velocity: 0, target: 0 };
+    const feel = new LensFeel(pointerX, pointerY + FREE_OFFSET_Y, BASE_WIDTH, BASE_HEIGHT);
+    const goal = { x: pointerX, y: pointerY + FREE_OFFSET_Y, width: BASE_WIDTH, height: BASE_HEIGHT };
+    let lensX = goal.x;
+    let lensY = goal.y;
 
     type MagneticState = {
       x: SpringValue;
@@ -419,12 +422,17 @@ export function PortalLiquidCursor() {
       if (!snapDirty && !activeTarget) return;
       snapDirty = false;
       const previousTarget = activeTarget;
-      const target = findSnapTarget();
+      let target = findSnapTarget();
       // The frame is what matters here: a field's title and its input are two
       // elements but one lens, and the lens must not restart when the pointer
       // crosses from one to the other.
       const previousOwner = previousTarget ? ownerOf(previousTarget) : null;
-      const owner = target ? ownerOf(target) : null;
+      let owner = target ? ownerOf(target) : null;
+      // A fast pointer only passes by: it is not caught by every control on its way.
+      if (target && owner !== previousOwner && feel.passes(mountRect(target)!.width, Boolean(previousTarget))) {
+        target = activeTarget = owner = null;
+        snapDirty = true;
+      }
       if (owner !== previousOwner) {
         // A short link otherwise sits motionless when the pointer lands near
         // its center. A single small spring impulse makes the glass mount feel
@@ -436,12 +444,6 @@ export function PortalLiquidCursor() {
         rasterDirty = true;
         roiLockedTarget = null;
         if (target) {
-          if (!previousTarget) {
-            pinX.value = lensX;
-            pinX.velocity = 0;
-            pinY.value = lensY;
-            pinY.velocity = 0;
-          }
           const rect = mountRect(target)!;
           const frame = paddedMount(ownerOf(target), rect);
           const finalLensWidth = Math.min(Math.max(38, window.innerWidth - 20), frame.width);
@@ -453,14 +455,14 @@ export function PortalLiquidCursor() {
             snappedRoiWidth,
             Math.min(window.innerWidth, Math.max(
               FREE_ROI_SIZE,
-              Math.ceil(Math.max(finalLensWidth, width.value) * 1.08 + 80),
+              Math.ceil(Math.max(finalLensWidth, feel.width.value) * 1.08 + 80),
             )),
           );
           snappedRoiHeight = Math.max(
             snappedRoiHeight,
             Math.min(window.innerHeight, Math.max(
               FREE_ROI_SIZE,
-              Math.ceil(Math.max(finalLensHeight, height.value) * 1.08 + 80),
+              Math.ceil(Math.max(finalLensHeight, feel.height.value) * 1.08 + 80),
             )),
           );
         }
@@ -468,15 +470,13 @@ export function PortalLiquidCursor() {
       if (target) {
         const rect = mountRect(target)!;
         const frame = paddedMount(ownerOf(target), rect);
-        pinX.target = rect.left + rect.width / 2;
-        pinY.target = rect.top + rect.height / 2;
-        width.target = Math.min(Math.max(38, window.innerWidth - 20), frame.width);
-        height.target = Math.min(Math.max(34, window.innerHeight - 20), frame.height);
-        snap.target = 1;
+        goal.x = rect.left + rect.width / 2;
+        goal.y = rect.top + rect.height / 2;
+        goal.width = Math.min(Math.max(38, window.innerWidth - 20), frame.width);
+        goal.height = Math.min(Math.max(34, window.innerHeight - 20), frame.height);
       } else {
-        width.target = BASE_WIDTH;
-        height.target = BASE_HEIGHT;
-        snap.target = 0;
+        goal.width = BASE_WIDTH;
+        goal.height = BASE_HEIGHT;
       }
     };
 
@@ -487,9 +487,9 @@ export function PortalLiquidCursor() {
       // the WebGL texture and was the source of the visible flashing.
       const holdSnappedRoi =
         Boolean(target) ||
-        snap.value > 0.025 ||
-        lensWidth > BASE_WIDTH + 4 ||
-        lensHeight > BASE_HEIGHT + 4;
+        feel.held.value > 0.025 ||
+        lensWidth > BASE_WIDTH + 30 || // more than a free lens stretches
+        lensHeight > BASE_HEIGHT + 30;
       // Keep capture dimensions fixed throughout the snap/release animation.
       const desiredWidth = holdSnappedRoi ? snappedRoiWidth : FREE_ROI_SIZE;
       const desiredHeight = holdSnappedRoi ? snappedRoiHeight : FREE_ROI_SIZE;
@@ -638,7 +638,13 @@ export function PortalLiquidCursor() {
     };
 
     const frame = (now: number) => {
-      const dt = Math.min(0.032, Math.max(0.001, (now - lastTime) / 1000));
+      const elapsed = now - lastTime;
+      const dt = Math.min(0.05, Math.max(0.001, elapsed / 1000));
+      feel.sense(pointerX, pointerY, elapsed);
+      if (feel.slow && fine > 1) {
+        fine = 1;
+        roiWidth = roiHeight = 0; // new surfaces in this frame
+      }
       lastTime = now;
       if (now < refractionMotionUntil) {
         // Follow the actual CSS animation, including ::after pseudo-elements.
@@ -652,29 +658,21 @@ export function PortalLiquidCursor() {
       const magneticSettled = updateMagneticTargets(dt);
       updateTargets();
 
-      const snapping = Boolean(activeTarget) || snap.target > 0.001;
-      x.target = pointerX;
-      y.target = pointerY + FREE_OFFSET_Y;
-      stepSpring(x, dt, 500, 40);
-      stepSpring(y, dt, 500, 40);
-      stepSpring(pinX, dt, 300, 25);
-      stepSpring(pinY, dt, 300, 25);
-      stepSpring(width, dt, snapping ? 235 : 310, snapping ? 19 : 32);
-      stepSpring(height, dt, snapping ? 235 : 310, snapping ? 19 : 32);
-      stepSpring(snap, dt, 220, 18);
-      // Firm compression on contact, then one softer elastic release.
-      stepSpring(pressure, dt, pressed ? 620 : 400, pressed ? 38 : 23);
-      const deformation = Math.max(-0.22, Math.min(1.08, pressure.value));
-
-      lensX = blendAnchor(x.value, pinX.value, snap.value);
-      lensY = blendAnchor(y.value, pinY.value, snap.value);
-      updateRoi(lensX, lensY, width.value, height.value);
+      if (!activeTarget) {
+        goal.x = pointerX;
+        goal.y = pointerY + FREE_OFFSET_Y;
+      }
+      feel.step(dt, { ...goal, shape: activeTarget ? ownerOf(activeTarget) : null, held: Boolean(activeTarget), visible: pointerInside });
+      lensX = feel.x.value;
+      lensY = feel.y.value;
+      const drawn = feel.drawn;
+      updateRoi(lensX, lensY, drawn.width, drawn.height);
       uploadTexture(roiLeft, roiTop, now);
 
       canvas.style.transform = `translate3d(${roiLeft}px, ${roiTop}px, 0)`;
       dot.style.transform = `translate3d(${pointerX - 1.75}px, ${pointerY - 1.75}px, 0)`;
-      canvas.style.opacity = pointerInside && textureReady ? "1" : "0";
-      dot.style.opacity = pointerInside ? (snap.value > 0.4 ? ".42" : ".86") : "0";
+      canvas.style.opacity = feel.visible && textureReady ? "1" : "0";
+      dot.style.opacity = pointerInside ? (activeTarget ? ".42" : ".86") : "0";
 
       if (textureReady) {
         gl.viewport(0, 0, canvas.width, canvas.height);
@@ -682,30 +680,15 @@ export function PortalLiquidCursor() {
         drawReferenceLens({
           roiWidth, roiHeight,
           centerX: lensX - roiLeft, centerY: lensY - roiTop,
-          width: width.value * (1 + 0.025 * deformation),
-          height: height.value * (1 - 0.085 * deformation),
+          width: drawn.width,
+          height: drawn.height,
           screenDpr: window.devicePixelRatio || 1,
           time: now / 1000,
         });
       }
 
       const settled =
-        Math.abs(x.target - x.value) < 0.08 &&
-        Math.abs(y.target - y.value) < 0.08 &&
-        Math.abs(width.target - width.value) < 0.08 &&
-        Math.abs(height.target - height.value) < 0.08 &&
-        Math.abs(snap.target - snap.value) < 0.002 &&
-        Math.abs(snap.velocity) < 0.002 &&
-        (!activeTarget || (
-          Math.abs(pinX.target - pinX.value) < 0.08 && Math.abs(pinX.velocity) < 0.08 &&
-          Math.abs(pinY.target - pinY.value) < 0.08 && Math.abs(pinY.velocity) < 0.08
-        )) &&
-        Math.abs(x.velocity) < 0.08 &&
-        Math.abs(y.velocity) < 0.08 &&
-        Math.abs(width.velocity) < 0.08 &&
-        Math.abs(height.velocity) < 0.08 &&
-        Math.abs(pressure.target - pressure.value) < 0.001 &&
-        Math.abs(pressure.velocity) < 0.01 &&
+        (feel.settled || !feel.visible) &&
         magneticSettled &&
         now >= refractionMotionUntil;
 
@@ -774,36 +757,28 @@ export function PortalLiquidCursor() {
     const handlePointerMove = (event: PointerEvent) => {
       pointerX = event.clientX;
       pointerY = event.clientY;
+      if (!pointerInside || !feel.visible) feel.enter(pointerX, pointerY);
       pointerInside = true;
       snapDirty = true;
       wake();
     };
     const handlePointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
-      pressed = true;
-      pressure.target = 1;
-      // A brief tap still has a visible contact phase before its release.
-      pressure.velocity = Math.max(pressure.velocity, 5);
+      feel.press();
       rasterDirty = true;
       snapDirty = true;
       wake();
     };
     const handlePointerUp = () => {
-      if (!pressed) return;
-      pressed = false;
-      pressure.target = 0;
-      pressure.value = Math.max(pressure.value, 0.22);
-      pressure.velocity = Math.min(pressure.velocity, -3.5);
+      feel.release();
       rasterDirty = true;
       snapDirty = true;
       wake();
     };
     const handlePointerLeave = () => {
       pointerInside = false;
-      pressed = false;
-      pressure.target = 0;
+      feel.release();
       activeTarget = null;
-      snap.target = 0;
       snapDirty = true;
       wake();
     };

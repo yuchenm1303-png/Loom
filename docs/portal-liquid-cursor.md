@@ -45,7 +45,12 @@ without extra markers. Disabled, inert and hidden controls are excluded.
 Optical parameters remain unchanged.
 
 - `portalLiquidCapture.ts` reconstructs visible DOM content into a texture.
-- `portalLiquidMotion.ts` handles free/pinned/weight spring motion.
+- `portalLiquidFeel.ts` moves the lens: one position spring, stretch along the
+  movement, overshoot, press, and the speed above which a control is passed by.
+  PowerBid has the same file; the numbers are those of wg.smirel.com.
+- `portalLiquidMotion.ts` handles the springs of the magnetic controls.
+- The lens canvas is drawn at twice the screen density and scaled down, which
+  smooths the rim; it falls back to 1x when frames stay slow.
 - `PortalLiquidCursor.tsx` owns magnetic controls, click/input handling,
   capture region, uploads, lifecycle and idle sleep. Press feedback changes
   the lens geometry; it does not replace or alter the reference optics.
