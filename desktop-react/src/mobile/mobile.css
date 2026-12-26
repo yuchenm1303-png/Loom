@@ -971,3 +971,5 @@ html[data-loom-surface="mobile"] .m-goal-more { display: block; min-width: 44px;
 .m-wait-list { margin-block: -4px; }
 .m-wait-list .m-motion-row-content { padding-block: 4px; }
 .m-page-alert { margin: 6px var(--m-gutter) 0; }
+/* Over the top of whatever is showing, until tapped. */
+html[data-loom-surface="mobile"] .m-page-notice { position: fixed; z-index: 60; top: calc(env(safe-area-inset-top) + 8px); left: var(--m-gutter); right: var(--m-gutter); display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: var(--m-radius-control); background: var(--m-run); color: var(--m-on-run); font-size: 13px; font-weight: 600; box-shadow: 0 6px 18px rgba(0, 0, 0, .28); }

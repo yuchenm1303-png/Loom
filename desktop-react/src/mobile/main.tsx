@@ -3,6 +3,7 @@ import { BootErrorBoundary } from "../components/BootErrorBoundary";
 import { I18nProvider, bootstrapDocumentLanguage } from "../i18n";
 import { bootstrapTheme } from "../theme";
 import { HotPage } from "./HotPage";
+import { PageNotice } from "./PageNotice";
 import { loadMarkdownPlugins } from "../components/markdownPlugins";
 import { buildOnlyAhead } from "../components/progressiveTurns";
 import "./shared-styles";
@@ -36,6 +37,7 @@ createRoot(document.getElementById("root")!).render(
     <I18nProvider>
       <MobileApp />
       <HotPage />
+      <PageNotice />
     </I18nProvider>
   </BootErrorBoundary>,
 );
