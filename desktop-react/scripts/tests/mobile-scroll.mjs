@@ -36,7 +36,7 @@ async function open(query = "", { height = 792, older = false, noTranslate = fal
     cdp.off("Tracing.dataCollected", keep);
     return events.filter((event) => event.name === name && event.ph !== "E");
   };
-  return { page, touch, move, during };
+  return { page, touch, move, during, cdp };
 }
 async function read(page, name) {
   await page.locator('.m-body[data-side="0"]').getByRole("button", { name }).first().click();
@@ -177,6 +177,38 @@ const checks = {
     if (older) return page;
     await page.context().close();
    }
+  },
+  async "a page that is pulled past its end goes under the title, and never a step back"() {
+    const { page, touch, cdp } = await open("?heavy=1", { height: 760 });
+    await page.waitForTimeout(1500);
+    const body = page.locator('.m-body[data-side="0"]');
+    await body.evaluate((element) => {
+      window.__at = [];
+      window.addEventListener("touchend", () => { window.__up = window.__at.length; }, true);
+      const look = () => { window.__at.push(element.scrollTop - (parseFloat((getComputedStyle(element).translate ?? "").split(" ")[1] ?? "0") || 0)); requestAnimationFrame(look); };
+      look();
+    });
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 }); // at a phone's pace a movement begins later than it is asked for
+    for (let pull = 0; pull < 6; pull += 1) {
+      await body.evaluate((element) => { element.scrollTop = element.scrollHeight - element.clientHeight - 90; });
+      await page.waitForTimeout(400);
+      await page.evaluate(() => { window.__at.length = 0; });
+      // The finger does not wait until the page has heard of it.
+      const said = [touch("touchStart", 620)];
+      for (let step = 1; step <= 40; step += 1) { await new Promise((next) => setTimeout(next, 14)); said.push(touch("touchMove", 620 - step * 8)); }
+      await Promise.all(said);
+      const title = await page.evaluate(() => { const box = document.querySelector(".m-head h1").getBoundingClientRect(); return Boolean(document.elementFromPoint(box.left + 10, box.bottom - 4)?.closest(".m-head")); });
+      assert.ok(title, "the title is not covered");
+      await touch("touchEnd"); await page.waitForTimeout(800);
+      const { at, up, end } = await body.evaluate((element) => ({ at: window.__at, up: window.__up, end: element.scrollHeight - element.clientHeight }));
+      const near = (index) => at.slice(Math.max(0, index - 3), index + 3).map(Math.round);
+      assert.ok(at[up - 1] > end + 5, `it gave ${at[up - 1] - end}`);
+      at.forEach((place, index) => {
+        if (index && index < up) assert.ok(place >= at[index - 1] - 1, `a step back under the finger: ${near(index)}`);
+        if (index > up) assert.ok(place <= at[index - 1] + 1, `home, and away again: ${near(index)}`);
+      });
+    }
+    return page;
   },
   async "a finger that is heard of only now and then moves the page smoothly, and 更多 says how it went"() {
     const { page, touch } = await open("", { height: 800 });

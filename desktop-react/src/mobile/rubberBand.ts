@@ -30,9 +30,10 @@ const ARRIVE_MAX = 1800;
 const TRAIL_MS = 120;
 /** Let go this soon after it came to the end, it still runs over. */
 const ARRIVED_MS = 50;
+/* Both movements fill backwards: one that has not begun yet would show the page at its end for a frame, and then go back. */
 /** Reports of a finger further apart than this are seen as steps; and no glide lags further behind than that. */
 const SPARSE_MS = 20;
-const GLIDE_MAX_MS = 100;
+const GLIDE_MAX_MS = 240;
 /** Between two scroll events of one run. Longer, and the next one is somebody else's. */
 const RUN_GAP_MS = 150;
 
@@ -85,7 +86,7 @@ export function installRubberBand(): void {
     glide?.cancel();
     glide = null;
     place(el, y);
-    if (Math.abs(from - y) > 0.5) glide = el.animate([styleOf(from), styleOf(y)], { duration: Math.min(took, GLIDE_MAX_MS) });
+    if (Math.abs(from - y) > 0.5) glide = el.animate([styleOf(from), styleOf(y)], { duration: Math.min(took, GLIDE_MAX_MS), fill: "backwards" });
   };
   /** The page that runs on after the finger. */
   let run: HTMLElement | null = null;
@@ -119,7 +120,7 @@ export function installRubberBand(): void {
     }
     steps[steps.length - 1] = 0;
     // Worked out once and given away: it stays smooth whatever the page is busy with.
-    const way = el.animate(steps.map(styleOf), { duration: (steps.length - 1) * STEP_MS });
+    const way = el.animate(steps.map(styleOf), { duration: (steps.length - 1) * STEP_MS, fill: "backwards" });
     place(el, 0);
     homing.set(el, way);
     way.onfinish = () => { if (homing.get(el) === way) homing.delete(el); };

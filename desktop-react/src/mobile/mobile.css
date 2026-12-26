@@ -89,7 +89,8 @@ html[data-loom-surface="mobile"] button:focus-visible, html[data-loom-surface="m
 .m-status { flex: 0 1 auto; min-width: 0; max-width: 58%; box-sizing: border-box; margin: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px 0 10px; border-radius: 999px; background: var(--m-fill); font-size: 13px; font-weight: 500; color: var(--loom-workspace-secondary); }
 .m-status.is-off { color: var(--loom-workspace-muted); }
 .m-status > span:not(.m-dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.m-pages { position: relative; isolation: isolate; flex: 1; min-height: 0; }
+/* A page that gives at its ends (rubberBand.ts) is moved with its box: it goes under the title, not over it. */
+.m-pages { position: relative; isolation: isolate; flex: 1; min-height: 0; overflow: clip; }
 .m-body[data-side="0"] { z-index: 1; }
 .m-body { position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 6px var(--m-gutter) 20px; display: flex; flex-direction: column; gap: 24px; }
 
