@@ -1,10 +1,17 @@
 export { liquidVertexShader, liquidFragmentShader } from "./liquid-glass-reference/shaders";
 
-// Glassify cursor settings from the reference site's Mouse component.
+// Glassify cursor settings from the reference site's Mouse component. The
+// reference counts in pixels of the screen and in parts of the captured region;
+// here its look on a 150 % screen (strength 0.95, pinch 7.7) with a region of
+// 260px (aberration 0.12) is kept on every screen and for every region.
 export const LIQUID_OPTICS = {
-  strength: 0.95, pinch: 7.7, aberration: 0.12,
+  /** How far the rim reaches into the page, in CSS pixels: 0.95 * 40 / 1.5. */
+  reach: 25.3,
+  pinch: 7.7 * 1.5, aberration: 0.12 * 260,
   reflection: 0.15, tint: 0.05, blur: 4,
 } as const;
+/** The shader moves the picture by its strength times so many pixels of the screen. */
+const PIXELS_PER_STRENGTH = 40;
 
 const uniformNames = [
   "u_texture", "u_resolution", "u_globalBounds", "u_roiBounds",
@@ -28,9 +35,9 @@ export function createReferenceLensRenderer(gl: WebGLRenderingContext, program: 
   const extras = new Float32Array(200);
   for (let index = 0; index < 50; index++) extras[index * 4 + 2] = 1;
 
-  return ({ roiWidth, roiHeight, centerX, centerY, width, height, screenDpr, time }: {
+  return ({ roiWidth, roiHeight, centerX, centerY, width, height, reach, screenDpr, time }: {
     roiWidth: number; roiHeight: number; centerX: number; centerY: number;
-    width: number; height: number; screenDpr: number; time: number;
+    width: number; height: number; reach: number; screenDpr: number; time: number;
   }) => {
     // ROI-local bottom-up UVs, physical lens sizes, and screenDpr, independent
     // of the texture's capture resolution: exactly the reference convention.
@@ -38,9 +45,9 @@ export function createReferenceLensRenderer(gl: WebGLRenderingContext, program: 
     positions[1] = 1 - centerY / roiHeight;
     sizes[0] = width * screenDpr; sizes[1] = height * screenDpr;
     tints.set([1, 1, 1, LIQUID_OPTICS.tint]);
-    settings.set([0, LIQUID_OPTICS.strength, LIQUID_OPTICS.pinch, 9999 * screenDpr]);
+    settings.set([0, reach * screenDpr / PIXELS_PER_STRENGTH, LIQUID_OPTICS.pinch / screenDpr, 9999 * screenDpr]);
     opticals.set([LIQUID_OPTICS.blur, LIQUID_OPTICS.reflection, 0, 0]);
-    extras.set([0, LIQUID_OPTICS.aberration, 1, 0]);
+    extras.set([0, LIQUID_OPTICS.aberration / Math.max(roiWidth, roiHeight), 1, 0]);
     gl.useProgram(program);
     gl.uniform1i(uniforms.u_texture, 0);
     gl.uniform2f(uniforms.u_resolution, Math.max(1, Math.round(roiWidth * screenDpr)), Math.max(1, Math.round(roiHeight * screenDpr)));

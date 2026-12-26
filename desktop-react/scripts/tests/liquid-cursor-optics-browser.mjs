@@ -55,12 +55,12 @@ try {
         ctx.fillStyle = "#2030e0"; ctx.fillRect(0, size / 2, size, size / 2);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
         const input = { roiWidth: roi, roiHeight: roi, centerX: roi * .6, centerY: roi * .25,
-          width, height, screenDpr, time: 0 };
+          width, height, reach: 25.3, screenDpr, time: 0 };
         draw(input);
         const pixel = new Uint8Array(4);
         gl.readPixels(Math.floor(size * .6), Math.floor(size * .75), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
         results.push({ input, pixel: Array.from(pixel), positions: uniform("u_positions[0]"),
-          resolution: uniform("u_resolution"), sizes: uniform("u_lensSizes[0]"),
+          settings: uniform("u_lensSettings[0]"), extras: uniform("u_lensExtra[0]"), resolution: uniform("u_resolution"), sizes: uniform("u_lensSizes[0]"),
           merge: uniform("u_mergeMode"), reflections: uniform("u_enableReflections"), error: gl.getError() });
       }
     }
@@ -72,6 +72,10 @@ try {
     assert.ok(Math.abs(positions[0] - .6) < .0001 && Math.abs(positions[1] - .75) < .0001);
     assert.deepEqual(resolution, [Math.round(input.roiWidth * input.screenDpr), Math.round(input.roiHeight * input.screenDpr)]);
     assert.deepEqual(sizes, [input.width * input.screenDpr, input.height * input.screenDpr]);
+    // The same look on every screen, in every captured region.
+    assert.ok(Math.abs(result.settings[1] * 40 / input.screenDpr - 25.3) < .001, "the rim reaches as many CSS pixels");
+    assert.ok(Math.abs(result.settings[2] * input.screenDpr - 7.7 * 1.5) < .001, "and has the same curve");
+    assert.ok(Math.abs(result.extras[1] * input.roiWidth - .12 * 260) < .001, "the colours spread as far");
     assert.equal(result.merge, true);
     assert.equal(result.reflections, false);
     assert.ok(pixel[0] > 180 && pixel[2] < 100 && pixel[3] > 250, "top-half red source must remain correctly oriented at the lens centre");

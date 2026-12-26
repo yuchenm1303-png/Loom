@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
-import { readingMount, paddedMount, mountOwner } from "./portalLiquidMount";
+import { bareWords, mountContent, mountOwner, paddedMount, readingMount, rimReach, wholeMount, wordsMount } from "./portalLiquidMount";
 import { rasterizePortal } from "./portalLiquidCapture";
 import { LensFeel } from "./portalLiquidFeel";
 import { constrainAdjacentMagneticOffsets, magnetAmplitude, stepSpring, type SpringValue } from "./portalLiquidMotion";
-import { createReferenceLensRenderer, liquidVertexShader, liquidFragmentShader } from "./portalLiquidOptics";
+import { createReferenceLensRenderer, LIQUID_OPTICS, liquidVertexShader, liquidFragmentShader } from "./portalLiquidOptics";
 import { useReducedMotion } from "../motion/useReducedMotion";
 
 const FREE_ROI_SIZE = 260;
@@ -203,8 +203,8 @@ export function PortalLiquidCursor() {
     let snapDirty = true;
     let running = false;
 
-    const feel = new LensFeel(pointerX, pointerY + FREE_OFFSET_Y, BASE_WIDTH, BASE_HEIGHT);
-    const goal = { x: pointerX, y: pointerY + FREE_OFFSET_Y, width: BASE_WIDTH, height: BASE_HEIGHT };
+    const feel = new LensFeel(pointerX, pointerY + FREE_OFFSET_Y, BASE_WIDTH, BASE_HEIGHT, LIQUID_OPTICS.reach);
+    const goal = { x: pointerX, y: pointerY + FREE_OFFSET_Y, width: BASE_WIDTH, height: BASE_HEIGHT, reach: LIQUID_OPTICS.reach as number };
     let lensX = goal.x;
     let lensY = goal.y;
 
@@ -364,6 +364,15 @@ export function PortalLiquidCursor() {
       return owner;
     };
 
+    // Asked once, before the pointer is on the control: its hover style must not
+    // change what the lens frames.
+    const bare = new Map<HTMLElement, boolean>();
+    const isBare = (element: HTMLElement) => {
+      let known = bare.get(element);
+      if (known === undefined) bare.set(element, known = bareWords(element));
+      return known;
+    };
+
     // Where the pointer is measured, and where the lens is drawn. They are not
     // the same box: the pointer can be on a field's title, but the lens has to
     // frame the field's input.
@@ -371,7 +380,18 @@ export function PortalLiquidCursor() {
     const mountRect = (element: HTMLElement): DOMRect | null => {
       const owner = ownerOf(element);
       if (owner.dataset.liquidLens === "read") return readingMount(element, pointerX, pointerY);
-      return owner.getBoundingClientRect();
+      return isBare(owner) ? wordsMount(owner, pointerX, pointerY) : wholeMount(owner);
+    };
+    // The lens around a control, and how far its rim bends the page there.
+    const lensAround = (target: HTMLElement, rect: DOMRect) => {
+      const owner = ownerOf(target);
+      const words = isBare(owner);
+      const frame = paddedMount(owner, rect, words);
+      return {
+        width: Math.min(Math.max(38, window.innerWidth - 20), frame.width),
+        height: Math.min(Math.max(34, window.innerHeight - 20), frame.height),
+        reach: rimReach(frame, words || owner.dataset.liquidLens === "read" ? rect : mountContent(owner), LIQUID_OPTICS.reach, owner.textContent ?? ""),
+      };
     };
     const canMount = (element: HTMLElement) => {
       // Verification CTA remains a visible lens stop while the code is incomplete.
@@ -389,12 +409,22 @@ export function PortalLiquidCursor() {
     };
 
     const findSnapTarget = () => {
+      // What a click would press comes first, also when a neighbour still holds the lens.
+      const over = document.elementFromPoint(pointerX, pointerY)?.closest<HTMLElement>(SNAP_SELECTOR);
+      if (over && root.contains(over) && !(activeTarget && ownerOf(over) === ownerOf(activeTarget)) && canMount(over)) {
+        const rect = mountRect(over);
+        if (rect && rect.width > 0 && rect.height > 0) {
+          activeTarget = rectDistance(rect, pointerX, pointerY) <= SNAP_DISTANCE ? over : null;
+          return activeTarget;
+        }
+      }
       if (activeTarget?.isConnected && canMount(activeTarget)) {
-        // A reading stop follows the line under the pointer. A control keeps its
-        // own box, so the pointer can rest on a field's title without the lens
-        // letting go of the field.
+        // A reading stop and bare words follow the line under the pointer. A control
+        // keeps its own box, so the pointer can rest on a field's title without the
+        // lens letting go of the field.
         const owner = ownerOf(activeTarget);
-        const rect = owner.dataset.liquidLens === "read" ? mountRect(activeTarget) : hitRect(activeTarget);
+        const mount = mountRect(activeTarget);
+        const rect = mount && owner.dataset.liquidLens !== "read" && !isBare(owner) ? hitRect(activeTarget) : mount;
         const style = getComputedStyle(activeTarget);
         if (rect && rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.pointerEvents !== "none" &&
             rectDistance(rect, pointerX, pointerY) <= RELEASE_DISTANCE) return activeTarget;
@@ -403,6 +433,7 @@ export function PortalLiquidCursor() {
       let closest = SNAP_DISTANCE + 0.001;
       for (const candidate of Array.from(root.querySelectorAll<HTMLElement>(SNAP_SELECTOR))) {
         if (candidate.dataset.loomLiquidCursor === "true") continue;
+        if (rectDistance(hitRect(candidate), pointerX, pointerY) > SNAP_DISTANCE) continue;
         if (!canMount(candidate)) continue;
         if (candidate.closest("[inert], [aria-hidden='true']")) continue;
         const style = getComputedStyle(candidate);
@@ -429,7 +460,7 @@ export function PortalLiquidCursor() {
       const previousOwner = previousTarget ? ownerOf(previousTarget) : null;
       let owner = target ? ownerOf(target) : null;
       // A fast pointer only passes by: it is not caught by every control on its way.
-      if (target && owner !== previousOwner && feel.passes(mountRect(target)!.width, Boolean(previousTarget))) {
+      if (target && owner !== previousOwner && feel.passes(Boolean(previousTarget))) {
         target = activeTarget = owner = null;
         snapDirty = true;
       }
@@ -444,10 +475,7 @@ export function PortalLiquidCursor() {
         rasterDirty = true;
         roiLockedTarget = null;
         if (target) {
-          const rect = mountRect(target)!;
-          const frame = paddedMount(ownerOf(target), rect);
-          const finalLensWidth = Math.min(Math.max(38, window.innerWidth - 20), frame.width);
-          const finalLensHeight = Math.min(Math.max(34, window.innerHeight - 20), frame.height);
+          const { width: finalLensWidth, height: finalLensHeight } = lensAround(target, mountRect(target)!);
           // Allocate the entire capture surface once on snap entry. Growing
           // the canvas each spring frame destroyed the WebGL texture and made
           // the wide Ask input flicker continuously.
@@ -469,14 +497,13 @@ export function PortalLiquidCursor() {
       }
       if (target) {
         const rect = mountRect(target)!;
-        const frame = paddedMount(ownerOf(target), rect);
         goal.x = rect.left + rect.width / 2;
         goal.y = rect.top + rect.height / 2;
-        goal.width = Math.min(Math.max(38, window.innerWidth - 20), frame.width);
-        goal.height = Math.min(Math.max(34, window.innerHeight - 20), frame.height);
+        Object.assign(goal, lensAround(target, rect));
       } else {
         goal.width = BASE_WIDTH;
         goal.height = BASE_HEIGHT;
+        goal.reach = LIQUID_OPTICS.reach;
       }
     };
 
@@ -682,6 +709,7 @@ export function PortalLiquidCursor() {
           centerX: lensX - roiLeft, centerY: lensY - roiTop,
           width: drawn.width,
           height: drawn.height,
+          reach: feel.reach.value,
           screenDpr: window.devicePixelRatio || 1,
           time: now / 1000,
         });
@@ -823,6 +851,7 @@ export function PortalLiquidCursor() {
       refreshMagneticTargets();
       // A field can gain or lose its control; the resolved owners are then stale.
       mountOwners.clear();
+      bare.clear();
       if (mutations.some(mutation => mutation.attributeName?.includes("theme"))) {
         refractionMotionUntil = Math.max(refractionMotionUntil, performance.now() + 360);
       }

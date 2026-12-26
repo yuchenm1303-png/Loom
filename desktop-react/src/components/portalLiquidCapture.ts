@@ -486,5 +486,9 @@ export function rasterizePortal(
   };
 
   renderElement(content, 1);
+  // What lies beside the classic shell, as the link to the new homepage, is on top of it.
+  if (content !== root) for (const child of Array.from(root.children)) {
+    if (child instanceof HTMLElement && !child.contains(content)) renderElement(child, 1);
+  }
   return true;
 }

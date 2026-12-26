@@ -1,6 +1,6 @@
 /* How the lens moves: a drop that trails the pointer, swings into place and
- * wobbles. The same file is used by Loom and PowerBid, with the numbers of
- * wg.smirel.com, so that the lens feels the same on every site. No DOM here. */
+ * wobbles. The numbers are those of wg.smirel.com, so that the lens feels the
+ * same on both sites. No DOM here. */
 
 export type FeelSpring = { value: number; velocity: number; target: number };
 
@@ -30,9 +30,8 @@ export function stepFeel(s: FeelSpring, dt: number, speed: number, damping: numb
 const FOLLOW = 28, FOLLOW_SWING = 0.62, HOLD = 22, HOLD_SWING = 0.6, SHAPE = 17, WOBBLE = 21, WOBBLE_SWING = 0.3;
 const STRETCH = 27; // pixels at most
 const GONE = 0.3; // so small after the pointer has left that it can go
-/** Pixels per millisecond. A faster pointer only passes by; at wide controls, where
- *  the lens changes much, it has to be slower, and from one control to the next it may be faster. */
-const PASSING = 1.1, BROWSING = 0.45, SLIDING = 2.2, WIDE = 260;
+/** Pixels per millisecond. A faster pointer only passes by; from one control to the next it may be faster. */
+const PASSING = 1.1, SLIDING = 2.2;
 const SLOW = 34, SLOW_FRAMES = 10; // this many frames of more than this many milliseconds
 
 /** The damping for a change of size: it swings on, but never by more than a few pixels. */
@@ -44,6 +43,8 @@ function swing(change: number) {
 export type FeelGoal = {
   /** Where the lens wants to be, and its size there. */
   x: number; y: number; width: number; height: number;
+  /** How far its rim reaches into the page. */
+  reach: number;
   /** The control it is held by, or what else gives it its size. */
   shape: unknown;
   held: boolean;
@@ -53,6 +54,7 @@ export type FeelGoal = {
 export class LensFeel {
   readonly x: FeelSpring; readonly y: FeelSpring;
   readonly width: FeelSpring; readonly height: FeelSpring;
+  readonly reach: FeelSpring;
   /** 0 to 1: held by a control, there at all, pressed. */
   readonly held = spring(); readonly grown = spring(); readonly pressure = spring();
   private longer = spring(); private taller = spring();
@@ -65,8 +67,8 @@ export class LensFeel {
   /** Of the pointer, in pixels per millisecond, smoothed. */
   speed = 0;
 
-  constructor(x: number, y: number, width: number, height: number) {
-    this.x = spring(x); this.y = spring(y); this.width = spring(width); this.height = spring(height);
+  constructor(x: number, y: number, width: number, height: number, reach: number) {
+    this.x = spring(x); this.y = spring(y); this.width = spring(width); this.height = spring(height); this.reach = spring(reach);
   }
 
   /** The pointer comes in; it is likely on its way somewhere. */
@@ -80,9 +82,9 @@ export class LensFeel {
     this.slowFrames = Math.max(0, this.slowFrames + (elapsedMs > SLOW ? 1 : -1));
   }
 
-  /** Whether the pointer is too fast to be caught by a control of this width. */
-  passes(width: number, fromControl: boolean) {
-    return this.speed > (width > WIDE ? BROWSING : fromControl ? SLIDING : PASSING);
+  /** Whether the pointer is too fast to be caught by a control. */
+  passes(fromControl: boolean) {
+    return this.speed > (fromControl ? SLIDING : PASSING);
   }
 
   /** The computer does not keep up; the lens should be drawn less finely. */
@@ -99,7 +101,7 @@ export class LensFeel {
 
   step(dt: number, goal: FeelGoal) {
     if (goal.visible && !this.shown) { // it forms where the pointer is, not where it was last
-      jump(this.x, goal.x); jump(this.y, goal.y); jump(this.width, goal.width); jump(this.height, goal.height);
+      jump(this.x, goal.x); jump(this.y, goal.y); jump(this.width, goal.width); jump(this.height, goal.height); jump(this.reach, goal.reach);
       for (const s of [this.held, this.grown, this.longer, this.taller]) jump(s, 0);
       this.shape = goal.shape;
       this.shown = true;
@@ -112,9 +114,10 @@ export class LensFeel {
     }
     this.width.target = goal.width;
     this.height.target = goal.height;
+    this.reach.target = goal.reach;
 
     this.held.target = goal.held ? 1 : 0;
-    stepFeel(this.held, dt, 18, 1);
+    for (const s of [this.held, this.reach]) stepFeel(s, dt, 18, 1);
     // Held it moves softly; let go it still clings for a moment, then keeps up with the pointer.
     const soft = goal.held ? 1 : clamp(this.held.value, 0, 1);
     for (const s of [this.x, this.y]) stepFeel(s, dt, FOLLOW + (HOLD - FOLLOW) * soft, FOLLOW_SWING + (HOLD_SWING - FOLLOW_SWING) * soft);
@@ -146,7 +149,7 @@ export class LensFeel {
 
   get settled() {
     return this.speed < 0.01 &&
-      [this.x, this.y, this.width, this.height, this.longer, this.taller].every(s => resting(s)) &&
+      [this.x, this.y, this.width, this.height, this.reach, this.longer, this.taller].every(s => resting(s)) &&
       [this.held, this.grown, this.pressure].every(s => resting(s, 0.004));
   }
 }
