@@ -99,8 +99,9 @@ const web = JSON.parse(execFileSync("java", ["scripts/WebBundle.java", "desktop-
   { cwd: root, encoding: "utf8", env: { ...process.env, LOOM_ANDROID_KEYSTORE: keystore } }));
 
 const since = last && known(last.sourceSha) ? [`${last.sourceSha}..${sha}`] : ["-1", sha];
-const notes = option("--notes") || capture("git", ["log", "--format=%s", ...since, "--", ...PHONE])
-  .split("\n").filter((line) => line && !line.startsWith("chore(release)")).slice(0, 12).join("\n");
+// The phone shows these to the person, so they are written for them: an "Update-Note: …" line at the end of a commit.
+const notes = option("--notes") || [...new Set(capture("git", ["log", "--format=%(trailers:key=Update-Note,valueonly)", ...since, "--", ...PHONE])
+  .split("\n").map((line) => line.trim()).filter(Boolean))].slice(0, 8).join("\n") || "问题修复和体验改进";
 const manifest = path.join(staging, "android-update.json");
 writeFileSync(manifest, JSON.stringify({
   versionCode,

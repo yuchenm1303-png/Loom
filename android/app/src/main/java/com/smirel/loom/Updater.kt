@@ -26,9 +26,6 @@ object Updater {
     /** A check nobody asked for is not repeated sooner than this. */
     private const val CHECK_EVERY_MS = 60 * 1000L
     private const val TELL_EVERY_MS = 150L
-    /** Closing the installer comes back to the app, which is not a reason to open it again at once. */
-    private const val OFFER_AGAIN_MS = 60 * 1000L
-    private var offeredAt = -OFFER_AGAIN_MS
     private const val APK_TYPE = "application/vnd.android.package-archive"
 
     private data class Release(
@@ -184,26 +181,11 @@ object Updater {
         tell("failed", failure)
     }
 
-    /** An install cannot be silent: the installer is brought up, or with the app away, a notification that leads to it. */
+    /** The page shows its own card for this; with the app away, a notification leads back to it, once for each version. */
     private fun offer(wanted: Release) {
-        if (!Relay.visible) return Notifier.available(app, wanted.versionName)
-        if (SystemClock.elapsedRealtime() - offeredAt < OFFER_AGAIN_MS) return
-        // Not yet allowed to install: that page of the settings is opened unasked only once for each version.
-        if (!app.packageManager.canRequestPackageInstalls()) {
-            if (preferences().getLong("offered", 0) == wanted.versionCode) return
-            preferences().edit().putLong("offered", wanted.versionCode).apply()
-        }
-        offeredAt = SystemClock.elapsedRealtime()
-        install(app)
-    }
-
-    /** The app was opened: an update already downloaded is put forward again. */
-    fun opened(context: Context) {
-        init(context)
-        worker.execute {
-            val wanted = release ?: return@execute
-            if (file(wanted).isFile) offer(wanted)
-        }
+        if (Relay.visible || preferences().getLong("offered", 0) == wanted.versionCode) return
+        preferences().edit().putLong("offered", wanted.versionCode).apply()
+        Notifier.available(app, wanted.versionName)
     }
 
     private fun save(address: String, wanted: Release, into: File) {

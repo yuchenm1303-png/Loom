@@ -178,7 +178,7 @@ object Notifier {
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ACCENT)
             .setContentTitle("Loom v$versionName 已下载")
-            .setContentText("点按安装")
+            .setContentText("点按查看并安装")
             .setContentIntent(openApp(context))
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)

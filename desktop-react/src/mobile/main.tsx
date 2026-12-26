@@ -4,6 +4,7 @@ import { I18nProvider, bootstrapDocumentLanguage } from "../i18n";
 import { bootstrapTheme } from "../theme";
 import { HotPage } from "./HotPage";
 import { PageNotice } from "./PageNotice";
+import { UpdateCard } from "./UpdateCard";
 import { loadMarkdownPlugins } from "../components/markdownPlugins";
 import { buildOnlyAhead } from "../components/progressiveTurns";
 import "./shared-styles";
@@ -38,6 +39,7 @@ createRoot(document.getElementById("root")!).render(
       <MobileApp />
       <HotPage />
       <PageNotice />
+      <UpdateCard />
     </I18nProvider>
   </BootErrorBoundary>,
 );

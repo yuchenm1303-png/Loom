@@ -261,7 +261,6 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         }
         main.removeCallbacks(lookForUpdate)
         lookForUpdate.run()
-        Updater.opened(this)
         appLock.started(freshStart)
         freshStart = false
     }
