@@ -20,8 +20,6 @@ import { Composer } from "./components/Composer";
 import { BrowserWorkspace } from "./components/BrowserWorkspace";
 import { browserPageUrl, type BrowserActivityTarget } from "./components/browserActivityModel";
 import { Inspector } from "./components/Inspector";
-import { LanguageSettingsDock } from "./components/LanguageSettingsDock";
-import { ProfileInsightsPage } from "./components/ProfileInsightsPage";
 import { ProjectDetailsPanel } from "./components/ProjectDetailsPanel";
 import { FilesWorkbench } from "./components/FilesWorkbench";
 import { ProjectGitBar } from "./components/ProjectGitBar";
@@ -31,8 +29,6 @@ import { RunProgress } from "./components/RunProgress";
 import { LoomPet } from "./loomPetRuntime";
 import { PinwheelCompanion } from "./components/pinwheel/PinwheelCompanion";
 import { useCompanion } from "./petPreferences";
-import { SettingsComputerLogExport } from "./components/SettingsComputerLogExport";
-import { SettingsPage } from "./components/SettingsPage";
 import { Sidebar } from "./components/Sidebar";
 import { SidebarControls, type SidebarControlsHandle } from "./components/SidebarControls";
 import { SubAgentDock } from "./components/SubAgentDock";
@@ -59,6 +55,8 @@ import "./components/thread-switch-transition.css";
 import { canRenderArtifact } from "./artifactRenderers";
 import { warmFontWeights } from "./fontWarmup";
 import { useI18n } from "./i18n";
+import { lazyReady, whenIdle } from "./lazyReady";
+import { loadMarkdownPlugins } from "./components/markdownPlugins";
 import { useMotionPresence } from "./motion/useMotionPresence";
 import { DUR, EASE, RETAIN } from "./motion/tokens";
 import { prefersReducedMotionNow, useReducedMotion } from "./motion/useReducedMotion";
@@ -123,6 +121,8 @@ type LayoutMotionIntent =
   | "right-swap"
   | "neutral";
 const TerminalPanel = lazy(() => import("./components/TerminalPanel"));
+const SettingsSurface = lazyReady(() => import("./components/SettingsSurface").then((module) => module.SettingsSurface));
+const ProfileInsightsPage = lazyReady(() => import("./components/ProfileInsightsPage").then((module) => module.ProfileInsightsPage));
 type ProjectModeModule = typeof import("./components/ProjectMode");
 let projectModeModule: ProjectModeModule | null = null;
 const loadProjectMode = async () => (projectModeModule = await import("./components/ProjectMode"));
@@ -417,6 +417,12 @@ export default function App() {
     const timer = window.setTimeout(() => window.dispatchEvent(new Event("loom:renderer-healthy")), 1000);
     return () => window.clearTimeout(timer);
   }, []);
+  // What is not on screen at launch, fetched as soon as the launch has painted.
+  useEffect(() => whenIdle(() => {
+    void loadMarkdownPlugins().catch(() => {});
+    void SettingsSurface.preload().catch(() => {});
+    void ProfileInsightsPage.preload().catch(() => {});
+  }), []);
   const companion = useCompanion();
   const loom = useLoom();
   const account = useAccount();
@@ -2101,7 +2107,7 @@ export default function App() {
 
       {settingsPresence.mounted ? (
         <div className="settings-host" data-motion-phase={settingsPresence.phase} inert={!settingsOpen}>
-          <SettingsPage
+          <SettingsSurface
             runtime={loom.runtime}
             models={loom.models}
             threadId={thread?.id}
@@ -2110,8 +2116,6 @@ export default function App() {
             onOpenThread={async id => { await loom.openThread(id); setSettingsOpen(false); }}
             onClose={() => setSettingsOpen(false)}
           />
-          <SettingsComputerLogExport />
-          <LanguageSettingsDock />
         </div>
       ) : null}
     </>

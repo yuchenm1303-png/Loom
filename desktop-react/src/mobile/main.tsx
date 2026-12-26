@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { BootErrorBoundary } from "../components/BootErrorBoundary";
 import { I18nProvider, bootstrapDocumentLanguage } from "../i18n";
 import { bootstrapTheme } from "../theme";
-import { rehypeHighlightOnce } from "../components/markdownHighlight";
+import { loadMarkdownPlugins } from "../components/markdownPlugins";
 import { buildOnlyAhead } from "../components/progressiveTurns";
 import "./shared-styles";
 import "./mobile.css";
@@ -20,7 +20,7 @@ installKeyboard();
 installStillness();
 buildOnlyAhead(6, stillIn);
 // The code highlighter learns its languages once; better now, while nothing moves, than inside the first conversation.
-whenStill(rehypeHighlightOnce, 1500);
+whenStill(() => void loadMarkdownPlugins(), 1500);
 // The shared transcript takes its language from here; the phone's own screens are Chinese.
 try { if (!window.localStorage.getItem("loom.settings.language")) window.localStorage.setItem("loom.settings.language", "zh-CN"); } catch {}
 bootstrapDocumentLanguage();

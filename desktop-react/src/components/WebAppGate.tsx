@@ -12,7 +12,11 @@ import {
   type LocalHostUpdateState,
   type LocalLoomHost,
 } from "../localHostDiscovery";
-import { WebPortal, type PortalHostState } from "./WebPortal";
+import { lazyReady } from "../lazyReady";
+import type { PortalHostState } from "./WebPortal";
+
+// The sign-in page is web-only: the desktop app never fetches it.
+const WebPortal = lazyReady(() => import("./WebPortal").then((module) => module.WebPortal));
 
 type HostState = "idle" | "discovering" | "pairing" | "connecting" | "updating" | "online" | "missing" | "offline" | "account-mismatch";
 type DeviceStatus = WebDeviceStatus;

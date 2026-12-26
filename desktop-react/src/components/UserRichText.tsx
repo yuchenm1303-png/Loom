@@ -2,8 +2,7 @@ import { Check, Copy, ExternalLink, Globe2 } from "./icons";
 import { Roll } from "./RollText";
 import { isValidElement, memo, useMemo, useState, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
-import { rehypeHighlightOnce } from "./markdownHighlight";
-import rehypeKatex from "rehype-katex";
+import { useMarkdownPlugins } from "./markdownPlugins";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import "katex/dist/katex.min.css";
@@ -112,13 +111,14 @@ export const UserRichText = memo(function UserRichText({ text }: { text: string 
   const links = useMemo(() => standaloneLinks(text), [text]);
   const markdown = useMemo(() => withoutStandaloneLinks(text, links), [links, text]);
   const renderer = useMemo(() => components(markdown), [markdown]);
+  const rehypePlugins = useMarkdownPlugins();
 
   return (
     <div className="user-rich-message">
       {markdown ? (
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkMath]}
-          rehypePlugins={[rehypeKatex, rehypeHighlightOnce]}
+          rehypePlugins={rehypePlugins}
           components={renderer}
           urlTransform={safeUrlTransform}
           skipHtml

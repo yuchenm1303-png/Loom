@@ -3,8 +3,7 @@ import { Roll } from "./RollText";
 import { createContext, isValidElement, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ImageLightbox } from "./ImageLightbox";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
-import { rehypeHighlightOnce } from "./markdownHighlight";
-import rehypeKatex from "rehype-katex";
+import { useMarkdownPlugins } from "./markdownPlugins";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { isChatStickerAssetUrl } from "../chatStickers";
@@ -299,6 +298,7 @@ const MarkdownRenderer = memo(function MarkdownRenderer({
   // Network state must not change component types: doing so remounts every rich
   // block on completion, losing scroll/copy/image state and replaying entrances.
   const components = useMemo(() => markdownComponents(workspace), [workspace]);
+  const rehypePlugins = useMarkdownPlugins();
   const root = useRef<HTMLDivElement>(null);
   // The edge of the text being written glows (the quiet reasoning copy does not).
   useTypingLight(root, glow && (streaming || receiving), content);
@@ -307,7 +307,7 @@ const MarkdownRenderer = memo(function MarkdownRenderer({
       <ReceivingContext.Provider value={receiving}>
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkMath]}
-          rehypePlugins={[rehypeKatex, rehypeHighlightOnce]}
+          rehypePlugins={rehypePlugins}
           components={components}
           urlTransform={markdownUrlTransform}
           skipHtml

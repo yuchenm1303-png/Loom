@@ -1,3 +1,5 @@
+// First: it fixes the cascade order of every stylesheet below.
+import "./styles-order";
 import { WindowChrome } from "./components/WindowChrome";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
