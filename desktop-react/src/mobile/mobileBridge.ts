@@ -6,7 +6,7 @@
 import type { AccountDevices } from "../types/loom";
 import { MAX_ATTACHMENT_BYTES } from "./attachmentQueue";
 import { followKeyboard, type KeyboardMove } from "./keyboard";
-import { restsIn, whenAtRest } from "./still";
+import { dragsIn, restsIn, whenAtRest, whenDragged } from "./still";
 
 export type ConnectionEvent = { at: number; event: string; detail: string };
 
@@ -127,8 +127,9 @@ function failAllPending(message: string): void {
 
 /** News that came while a finger was on a list. A task that runs has some many times a second, and each one works the lists
  *  out again: a tenth of a second on a phone, in which the page does not follow the finger. The lists would not show it
- *  before they are at rest anyway (steadyList.ts), so it is heard then, all in one go. */
-let unheard: unknown[] = [];
+ *  before they are at rest anyway (steadyList.ts), so it is heard then, all in one go. An answer waits as well, but only
+ *  while the list is really dragged: the lists are read anew every few seconds, and a tap wants its answer at once. */
+let unheard: (() => void)[] = [];
 
 function hear(payload: unknown): void {
   for (const listener of notificationListeners) {
@@ -138,14 +139,19 @@ function hear(payload: unknown): void {
 function hearAll(): void {
   const news = unheard;
   unheard = [];
-  news.forEach(hear);
+  for (const tell of news) tell();
 }
 
 function receive(json: string): void {
   const event = JSON.parse(json) as ShellEvent;
   if (event.type === "notification") {
     if (!unheard.length && !restsIn()) hear(event.payload);
-    else if (unheard.push(event.payload) === 1) whenAtRest(hearAll);
+    else if (unheard.push(() => hear(event.payload)) === 1) whenAtRest(hearAll);
+    return;
+  }
+  if (event.type === "invoke_result" && dragsIn()) {
+    unheard.push(() => settle(event.id, event.result, event.error));
+    whenDragged(hearAll);
     return;
   }
   // An answer and a change of the connection know of what came before them: it is heard first.

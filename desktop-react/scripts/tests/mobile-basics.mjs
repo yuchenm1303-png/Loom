@@ -81,12 +81,12 @@ const checks = {
     await row(page, /项目 15/).waitFor();
     await settled(page);
     // Where the list was is where it was under the finger: the click may scroll the row into view first.
-    await body.evaluate((element) => { element.scrollTop = 260; element.addEventListener("click", () => { window.__tappedAt = element.scrollTop; }, { capture: true, once: true }); });
+    await body.evaluate((element) => { element.scrollTop = 400; element.addEventListener("click", () => { window.__tappedAt = element.scrollTop; }, { capture: true, once: true }); });
     await row(page, /项目 9/).click();
     const before = await page.evaluate(() => window.__tappedAt);
     assert.ok(before > 200, `tapped at ${before}`);
     await page.getByRole("heading", { name: "项目 9", exact: true }).waitFor();
-    assert.equal(await body.evaluate((element) => element.scrollTop), 0, "a project opens at its top");
+    assert.equal(await body.evaluate((element) => element.scrollTop - element.firstElementChild.offsetTop), 0, "a project opens at its top");
     assert.equal(await back(page), true);
     await row(page, /项目 15/).waitFor();
     assert.equal(await body.evaluate((element) => element.scrollTop), before);
@@ -129,9 +129,9 @@ const checks = {
     await ports.getByRole("button", { name: "运行", exact: true }).click();
     await page.getByRole("heading", { name: "长目标", exact: true }).waitFor();
     assert.equal(await page.getByRole("heading", { name: "等待建造方案" }).count(), 0, "a long goal is not a build waiting for its plan");
-    assert.ok(await stage.evaluate((element) => { element.scrollTop = 9999; return element.scrollTop; }) > 100);
+    assert.ok(await stage.evaluate((element) => { element.scrollTop = 9999; return element.scrollTop - element.firstElementChild.offsetTop; }) > 100);
     await ports.getByRole("button", { name: "记录", exact: true }).click();
-    assert.equal(await stage.evaluate((element) => element.scrollTop), 0);
+    assert.equal(await stage.evaluate((element) => element.scrollTop - element.firstElementChild.offsetTop), 0);
     return page;
   },
   async "rows, the tab bar and the pairing steps keep their shape"() {

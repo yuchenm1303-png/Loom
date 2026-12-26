@@ -14,6 +14,11 @@ let listAt = -Infinity;
 let liftedAt = -Infinity;
 /** A finger is on a list: about to move it, or to tap the row that is there now. */
 let touched = false;
+/** It has moved the list, and was no tap. */
+let dragged = false;
+let draggedAt = -Infinity;
+/** The next swipe often follows within this. */
+const DRAGGED_MS = 300;
 
 export function installStillness(): void {
   const moved = () => { movedAt = performance.now(); };
@@ -22,7 +27,10 @@ export function installStillness(): void {
     held = event.touches.length > 0;
     if (!held) liftedAt = performance.now();
     touched = held && (touched || inList(event.target));
+    if (event.type === "touchstart" && event.touches.length === 1) dragged = false;
     moved();
+    if (event.type === "touchmove" && touched) dragged = true;
+    if (dragged) draggedAt = movedAt;
   };
   const options = { passive: true, capture: true };
   for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) window.addEventListener(type, fingers, options);
@@ -43,6 +51,12 @@ export function restsIn(): number {
   return touched && now - movedAt < FINGER_MS ? REST_MS : Math.max(0, REST_MS - (now - listAt), STILL_MS - (now - liftedAt));
 }
 
+/** How much longer a list is being dragged. Sooner over than a rest: what was asked for by a tap does not wait. */
+export function dragsIn(): number {
+  const now = performance.now();
+  return touched && dragged && now - movedAt < FINGER_MS ? DRAGGED_MS : dragged ? Math.max(0, DRAGGED_MS - (now - Math.max(draggedAt, listAt))) : 0;
+}
+
 function whenDone(left: () => number, run: () => void, after: number): () => void {
   const look = () => {
     const wait = left();
@@ -55,3 +69,5 @@ function whenDone(left: () => number, run: () => void, after: number): () => voi
 export const whenStill = (run: () => void, after: number) => whenDone(stillIn, run, after);
 /** `run`, once the lists are at rest. */
 export const whenAtRest = (run: () => void) => whenDone(restsIn, run, 0);
+/** `run`, once no list is being dragged. */
+export const whenDragged = (run: () => void) => whenDone(dragsIn, run, 0);

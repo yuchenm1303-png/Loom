@@ -3,17 +3,24 @@
 
    The motion was measured frame by frame (pinwheelTracks.js, 30 samples a second) and is played back through springs;
    the figure is drawn as curves (pinwheelFigure.js), baked once into layers, and only her hair bends. Everything lands on
-   one canvas. PinwheelCompanion.tsx decides where that canvas stands; pinwheel.css how large it is. */
+   one canvas. PinwheelCompanion.tsx decides where that canvas stands; pinwheel.css how large it is.
+
+   createFigure() needs nothing of the page, so that on the phone she can have a thread of her own (pinwheelWorker.js).
+   createPinwheel() is her on the page's thread. Both are put on the page by standOn(). */
 import { LAYERS, TRACKS } from './pinwheelTracks.js';
 import { paintGirl } from './pinwheelFigure.js';
 
-/* host > canvas + button. Returns the controls; nothing is drawn before start(). `awake` says whether anybody may be looking: asked while she is at rest. */
-export function createPinwheel({ host, canvas, hit, art, calm = false, awake = () => document.hasFocus() }) {
+const blank = () => typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
+const picture = src => { if (typeof Image === 'undefined') return fetch(src).then(r => r.blob()).then(b => createImageBitmap(b)); const i = new Image(); i.src = src; return i.decode().then(() => i); };
+
+/* Nothing is drawn before start(), and that needs a fit(). `awake` says whether anybody may be looking: asked while she is at
+   rest. `onSpot` hears where her disc is, `onOpen` whether she is open, `onFade` how much of her is to be seen. */
+export function createFigure({ canvas, art, calm = false, awake, onSpot, onOpen, onFade }) {
 let shown = -1, spot = [0, 0, 0];
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = t => t * t * (3 - 2 * t);
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
 const IMG = {};
-const load = (n, src) => { const i = IMG[n] = new Image(); i.src = src; return i.decode(); };
+const load = (n, src) => picture(src).then(i => { IMG[n] = i; });
 const ready = Promise.all([load('n56', art.n56), load('n59', art.n59)]);
 
 /* ---------- measured motion ---------- */
@@ -37,7 +44,7 @@ function set(on) {
   if (S.on === on) return; if (!on) S.o0 = clockOpen(); S.on = on; S.t = 0; carry();
   S.lift.to = S.tag.to = +on; if (on) S.lit.to = 1; S.dim = on ? 0 : .2; S.jag.to = +!on; S.wait = .1; if (on) S.lit.snap(1);
   for (const p of Object.values(Q)) { p.goal = +on; p.left = on ? p.wait * .6 + .05 : p.wait * .3; }
-  hit.setAttribute('aria-pressed', String(on)); wake();
+  onOpen(on); wake();
   if (calm) settle(); else S.burst = on ? .13 : .16;
 }
 function settle() { S.lit.to = +S.on; S.dim = 0; for (const k of ['lift', 'tag', 'lit', 'jag']) S[k].snap(S[k].to); S.petal.snap(+S.on); S.flare.snap(0); S.pop.snap(0); S.wait = S.burst = 0; bits = []; REST.fill(0); PUSH.fill(0); LIVE = score(); J.on = false; for (const p of Object.values(Q)) { p.q.snap(p.goal); p.left = 0; } }
@@ -68,17 +75,17 @@ function step(dt) {
 /* ---------- drawing ---------- */
 let c = canvas.getContext('2d'); // swapped while a layer is being painted
 let W = 1, H = 1, D = 1, K = .215, OX = 0, OY = 0;
-const put = (n, k = 6) => c.drawImage(IMG[n], LAYERS[n][0], LAYERS[n][1], IMG[n].naturalWidth / k, IMG[n].naturalHeight / k);
+const put = (n, k = 6) => c.drawImage(IMG[n], LAYERS[n][0], LAYERS[n][1], (IMG[n].naturalWidth || IMG[n].width) / k, (IMG[n].naturalHeight || IMG[n].height) / k);
 const move = (p, ox, oy, dx = 0, dy = 0) => { c.translate(ox + p[0] + dx, oy + p[1] + dy); c.rotate(p[2]); c.scale(1 + p[3], 1 + p[3]); c.translate(-ox, -oy); };
 // sticker corners are rounded
 const round = (s, r) => { const n = s.split(' ').map(Number), P = []; for (let i = 0; i < n.length; i += 2) P.push([n[i], n[i + 1]]); const p = new Path2D(), m = P.length, a = P[m - 1], b = P[0]; p.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); P.forEach((q, i) => { const k = P[(i + 1) % m]; p.arcTo(...q, ...k, Math.min(r, Math.hypot(k[0] - q[0], k[1] - q[1]) / 3)); }); p.closePath(); return p; };
 const poly = (s, fill, line, w) => { const p = round(s, fill === CREAM ? 13 : 3); c.lineJoin = 'round'; if (line) { c.strokeStyle = line; c.lineWidth = w; c.stroke(p); } if (fill) { c.fillStyle = fill; c.fill(p); } };
 const INK = '#17100f', CREAM = '#fdf3e8';
-function dots(color, a, r) { const k = document.createElement('canvas'); k.width = k.height = 26; const g = k.getContext('2d'); g.fillStyle = color; g.globalAlpha = a; for (const [x, y] of [[6, 6], [19, 19]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } return c.createPattern(k, 'repeat'); }
+function dots(color, a, r) { const k = blank(); k.width = k.height = 26; const g = k.getContext('2d'); g.fillStyle = color; g.globalAlpha = a; for (const [x, y] of [[6, 6], [19, 19]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } return c.createPattern(k, 'repeat'); }
 const NAVYDOT = dots('#0d1238', .6, 3.4), REDDOT = dots('#1f1450', .55, 3.6);
 /* ---------- every geometric piece is drawn as vectors, then kept at screen resolution ---------- */
 let SPR = {};
-const piece = n => { const [x, y, X, Y] = LAYERS[n], pad = 8; let s = SPR[n]; if (!s) { s = SPR[n] = document.createElement('canvas'); const k = Math.min(6, K * D * 1.6); s.width = Math.ceil((X - x + pad * 2) * k); s.height = Math.ceil((Y - y + pad * 2) * k); const old = c; c = s.getContext('2d'); c.scale(k, k); c.translate(pad - x, pad - y); ART[n](); c = old; s.k = k; }
+const piece = n => { const [x, y, X, Y] = LAYERS[n], pad = 8; let s = SPR[n]; if (!s) { s = SPR[n] = blank(); const k = Math.min(6, K * D * 1.6); s.width = Math.ceil((X - x + pad * 2) * k); s.height = Math.ceil((Y - y + pad * 2) * k); const old = c; c = s.getContext('2d'); c.scale(k, k); c.translate(pad - x, pad - y); ART[n](); c = old; s.k = k; }
   c.drawImage(s, x - pad, y - pad, s.width / s.k, s.height / s.k); };
 const fillp = (s, f, r = 3) => { c.fillStyle = f; c.fill(round(s, r)); };
 const rimmed = (s, r = 12, w = 7) => { const p = round(s, r); c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = w; c.stroke(p); c.fillStyle = CREAM; c.fill(p); };
@@ -146,7 +153,7 @@ for (const p of Object.values(PIECE)) { p.at = p.at.map(q => [q[0] / 4, q[1] / 4
 let painted = 0;
 // Baked for the larger of her usual sizes, whichever comes first, so that changing between them never bakes again.
 const sharp = () => clamp(Math.max(K, .215) * D * 2.4, 1.4, 6);
-function paintParts() { painted = sharp(); const make = (id, n, s, rim) => { const [x0, y0, x1, y1] = BOX[n], k = IMG[id] = document.createElement('canvas'); k.width = Math.round((x1 - x0) * s); k.height = Math.round((y1 - y0) * s); const q = k.getContext('2d'); q.scale(k.width / (x1 - x0), k.height / (y1 - y0)); q.translate(-x0, -y0); paintGirl(q, n, rim); };
+function paintParts() { painted = sharp(); const make = (id, n, s, rim) => { const [x0, y0, x1, y1] = BOX[n], k = IMG[id] = blank(); k.width = Math.round((x1 - x0) * s); k.height = Math.round((y1 - y0) * s); const q = k.getContext('2d'); q.scale(k.width / (x1 - x0), k.height / (y1 - y0)); q.translate(-x0, -y0); paintGirl(q, n, rim); };
   for (const n of STACK) make(n, n, painted / 4); for (const n of RIMMED) { const s = painted / 4; make(n + '+', n, s, { w: BLACK, col: '#1b1418' }); make(n + '-', n, s, { w: WHITE, col: '#ffffff' }); } }
 function stiff(n) { // the stiff move closest to how the recording carried those points: [a, b, c, d, e, f]
   const p = PIECE[n], to = p.at.map(q => bend(RIG.girl, q[0], q[1])), m = [0, 1].map(d => to.reduce((a, q) => a + q[d], 0) / to.length); let s = 0, k = 0; to.forEach((q, i) => { const x = p.at[i][0] - p.c[0], y = p.at[i][1] - p.c[1], X = q[0] - m[0], Y = q[1] - m[1]; k += x * X + y * Y; s += x * Y - y * X; });
@@ -190,7 +197,7 @@ function poses() { // one stiff move per layer
   const M = { torso: T, bow: T, arm: H, face: H, blush: [H[0], 0, 0, H[3], H[4] + SLIDE[0], H[5] + SLIDE[1]], back: H, front: H }; for (const n in PIECE) M[n] = stiff(n); hang(); return M;
 }
 const soft = (() => { // all layers go through one WebGL canvas and land on the page as one picture
-  const cv = document.createElement('canvas'), g = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true }); if (!g) return null;
+  const cv = blank(), g = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true }); if (!g) return null;
   const sh = (t, s) => { const k = g.createShader(t); g.shaderSource(k, s); g.compileShader(k); return k; }, P = g.createProgram();
   g.attachShader(P, sh(g.VERTEX_SHADER, '#version 300 es\nin vec2 p;in vec2 u;uniform vec3 a;uniform vec3 b;out vec2 v;void main(){v=u;vec3 q=vec3(p,1.);gl_Position=vec4(dot(a,q),dot(b,q),0.,1.);}'));
   g.attachShader(P, sh(g.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;in vec2 v;uniform sampler2D t;out vec4 o;void main(){o=texture(t,v,-.4);}'));
@@ -344,16 +351,16 @@ function draw() {
   for (const [n, k] of [['hub0', 1], ['hub', lit]]) if (k > .01) { c.save(); c.globalAlpha = base0 * k; c.translate(HUB.x, HUB.y); c.scale(hb[3], hb[4]); c.rotate(hb[2]); piece(n); c.restore(); }
   bubble(LIVE.slice(25, 30));
   drawBits(); if (S.on && !calm && o > 5.66 && o < 6.35) twinkle(Math.sin(Math.PI * (o - 5.66) / .69), go);
-  if (S.alpha !== shown) canvas.style.opacity = String(shown = S.alpha);
+  if (S.alpha !== shown) onFade(String(shown = S.alpha));
   // The button keeps up with the disc, but only once it is a few pixels off: writing a place on every frame would lay the page out on every frame.
   const r = 102 * K, x = OX + HUB.x * K - r, y = OY + HUB.y * K - r;
-  if (Math.abs(x - spot[0]) > 3 || Math.abs(y - spot[1]) > 3 || r !== spot[2]) { spot = [x, y, r]; Object.assign(hit.style, { left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }); }
+  if (Math.abs(x - spot[0]) > 3 || Math.abs(y - spot[1]) > 3 || r !== spot[2]) { spot = [x, y, r]; onSpot(x, y, r); }
 }
 
 /* ---------- sparkles, confetti, candy ribbons ---------- */
 let bits = [], ambient = 0;
 const star4 = (g, r, k) => { g.beginPath(); for (let i = 0; i < 8; i++) { const q = i % 2 ? r * k : r * (i % 4 ? .7 : 1), a = i * Math.PI / 4; g.lineTo(Math.sin(a) * q, -Math.cos(a) * q); } g.closePath(); };
-const SPARK = (() => { const k = document.createElement('canvas'); k.width = k.height = 256; const g = k.getContext('2d'); g.translate(128, 128);
+const SPARK = (() => { const k = blank(); k.width = k.height = 256; const g = k.getContext('2d'); g.translate(128, 128);
   g.shadowColor = '#ff3a55'; g.shadowBlur = 22; g.fillStyle = '#ffb9c0'; star4(g, 106, .27); g.fill(); g.fill(); g.shadowBlur = 0; g.fillStyle = '#fff'; star4(g, 106, .27); g.fill();
   const c4 = ['#f4545a', '#d9262f', '#ef6a6c', '#ffb3ae']; for (let i = 0; i < 4; i++) for (const s of [0, 1]) { const a = i * Math.PI / 2, r = i % 2 ? 62 : 92, d = a + (s ? 1 : -1) * Math.PI / 4; g.fillStyle = c4[(i + s * 2) % 4]; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.sin(a) * r, -Math.cos(a) * r); g.lineTo(Math.sin(d) * 21, -Math.cos(d) * 21); g.fill(); } return k; })();
 const bit = (x, y, vx, vy) => ({ k: Math.random() < .3 ? 'curl' : 'bit', x, y, vx, vy, d: 3, g: 120, r: rnd(0, 6), w: rnd(-6, 6), s: rnd(9, 26), t: 0, L: rnd(.8, 2), c: pick(['#22d9f2', '#ffd21f', '#a06bff', '#ffd21f', '#efe4ff', '#22d9f2']) });
@@ -380,15 +387,15 @@ function twinkle(s, g) { for (const [x, y, r] of [[985, 545, 60], [925, 568, 24]
 
 // --pinwheel-unit: CSS pixels per drawing unit; --pinwheel-under: how far the box reaches down behind the composer; --pinwheel-past: how far past its right edge
 let fitted = '';
+let room = null; // what measure() says
 function size() {
-  const css = getComputedStyle(host), v = n => parseFloat(css.getPropertyValue(n)) || 0, w = host.offsetWidth, h = host.offsetHeight; if (!w || !h) { hidden = true; return; } // a column too narrow for her
+  if (!room) return; const { w, h, density, unit, past, under } = room; if (!w || !h) { hidden = true; return; } // a column too narrow for her
   if (hidden) { hidden = false; S.alpha = 0; } // back, she fades in
-  const scale = host.getBoundingClientRect().width / w || 1; // Settings can zoom the whole interface
-  D = Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * scale));
+  D = density;
   // The same size in another place: her picture and everything baked for it still hold.
-  const fit = [w, h, D, v('--pinwheel-unit'), v('--pinwheel-past'), v('--pinwheel-under')].join(); if (LIVE && fit === fitted) { wake(); return; } fitted = fit;
-  W = w; H = h; K = v('--pinwheel-unit') || .255; OX = W - v('--pinwheel-past') - 1336 * K; // the set ends just before the composer's round corner
-  OY = H - v('--pinwheel-under') - 720 * K; canvas.width = Math.round(W * D); canvas.height = Math.round(H * D); SPR = {};
+  const fit = [w, h, D, unit, past, under].join(); if (LIVE && fit === fitted) { wake(); return; } fitted = fit;
+  W = w; H = h; K = unit || .255; OX = W - past - 1336 * K; // the set ends just before the composer's round corner
+  OY = H - under - 720 * K; canvas.width = Math.round(W * D); canvas.height = Math.round(H * D); SPR = {};
   if (painted && sharp() > painted * 1.1) { paintParts(); soft?.warm(); }
   if (LIVE) { draw(); wake(); }
 }
@@ -407,7 +414,7 @@ const lively = () => S.t < LIVELY || S.alpha !== S.alphaTo;
 function wake() {
   if (!playing || !loaded || hidden || raf) return;
   clearTimeout(timer); timer = 0;
-  const now = performance.now(), wait = Math.max(held - now, S.alpha === S.alphaTo ? quiet - now : 0); if (wait > 0) { timer = window.setTimeout(wake, Math.ceil(wait)); return; }
+  const now = performance.now(), wait = Math.max(held - now, S.alpha === S.alphaTo ? quiet - now : 0); if (wait > 0) { timer = setTimeout(wake, Math.ceil(wait)); return; }
   raf = requestAnimationFrame(frame);
 }
 function frame(now) {
@@ -422,17 +429,10 @@ function frame(now) {
   if (!awake() && J.oL.v > .8) { last = 0; return; }
   // Aim at the next beat rather than a fixed pause from here, or every frame would slip by a vsync.
   const beat = S.on ? REST_MS.open : REST_MS.folded; due = Math.max(due + beat, now + 1);
-  timer = window.setTimeout(() => { timer = 0; raf = requestAnimationFrame(frame); }, Math.max(0, due - now - 5));
+  timer = setTimeout(() => { timer = 0; raf = requestAnimationFrame(frame); }, Math.max(0, due - now - 5));
 }
 function pause() { playing = false; cancelAnimationFrame(raf); clearTimeout(timer); raf = timer = last = 0; }
 
-// Answers a mouse on press, not on release. A finger that comes down may be about to scroll: it counts when it lifts, as a click.
-let answered = false;
-const press = e => { if (answered = e.button === 0 && e.pointerType !== 'touch') tap(); };
-const click = () => { if (!answered) tap(); answered = false; };
-const key = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); tap(); } };
-hit.addEventListener('pointerdown', press); hit.addEventListener('click', click); window.addEventListener('focus', wake); hit.addEventListener('keydown', key);
-const watch = new ResizeObserver(size);
 /* Bakes the layers, once. */
 async function prepare() {
   if (!loaded) await ready;
@@ -442,16 +442,44 @@ reset();
 return {
   prepare,
   /* Draws her, baked or not; the promise settles when she is on screen. `after`: for so long she keeps the picture she has. */
-  async start(after = 0) { if (after) quiet = performance.now() + after; playing = true; watch.observe(host); await prepare(); wake(); },
+  async start(after = 0) { if (after) quiet = performance.now() + after; playing = true; await prepare(); wake(); },
+  fit(next) { room = next; size(); },
   /* Something happened after `awake` had said no. */
   wake,
   /* She keeps the picture she has for so long, whatever she was in the middle of; a tap on her ends it. */
   hold(ms) { held = performance.now() + ms; },
   /* Off the page: keeps the picture and its place in the performance, spends nothing. */
-  stop() { pause(); watch.disconnect(); },
+  stop: pause,
   setCalm(on) { if (calm === on) return; calm = on; if (LIVE) { if (on) settle(); else carry(); } wake(); },
   toggle: tap,
   get open() { return S.on; },
   count,
 };
+}
+
+function measure(host) {
+  const css = getComputedStyle(host), v = n => parseFloat(css.getPropertyValue(n)) || 0, w = host.offsetWidth, h = host.offsetHeight;
+  const scale = host.getBoundingClientRect().width / w || 1; // Settings can zoom the whole interface
+  return { w, h, density: Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * scale)), unit: v('--pinwheel-unit'), past: v('--pinwheel-past'), under: v('--pinwheel-under') };
+}
+export const discAt = (hit, x, y, r) => { Object.assign(hit.style, { left: `${x}px`, top: `${y}px`, width: `${r * 2}px`, height: `${r * 2}px` }); };
+
+/* Puts a figure on the page, wherever she is drawn: host > canvas + button. */
+export function standOn({ host, hit }, figure) {
+  // Answers a mouse on press, not on release. A finger that comes down may be about to scroll: it counts when it lifts, as a click.
+  let answered = false;
+  hit.addEventListener('pointerdown', e => { if (answered = e.button === 0 && e.pointerType !== 'touch') figure.toggle(); });
+  hit.addEventListener('click', () => { if (!answered) figure.toggle(); answered = false; });
+  hit.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); figure.toggle(); } });
+  window.addEventListener('focus', () => figure.wake());
+  const look = () => figure.fit(measure(host)), watch = new ResizeObserver(look);
+  return Object.assign(Object.create(figure), {
+    prepare() { look(); return figure.prepare(); },
+    start(after) { watch.observe(host); look(); return figure.start(after); },
+    stop() { figure.stop(); watch.disconnect(); },
+  });
+}
+
+export function createPinwheel({ host, canvas, hit, art, calm, awake = () => document.hasFocus() }) {
+  return standOn({ host, hit }, createFigure({ canvas, art, calm, awake, onSpot: (x, y, r) => discAt(hit, x, y, r), onOpen: on => hit.setAttribute('aria-pressed', String(on)), onFade: alpha => { canvas.style.opacity = alpha; } }));
 }

@@ -1,5 +1,5 @@
 // What may happen while a page moves under a finger: nothing that is not the page, and the page goes where the finger goes.
-// The companion stands still, a finger that turns round at an end is followed at once, the lists wait with what is new, and
+// The companion takes nothing from it, a finger that turns round at an end is followed at once, the lists wait with what is new, and
 // the older turns that are built on the way leave the rest of the conversation alone.
 // Counted, not timed, so that a slow machine reads the same.
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ const { chromium } = await import(process.env.LOOM_PLAYWRIGHT_MODULE || "playwri
 const browser = await chromium.launch({ executablePath: process.env.LOOM_CHROMIUM_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true, ignoreDefaultArgs: ["--hide-scrollbars"] });
 const origin = process.env.LOOM_TEST_ORIGIN || "http://127.0.0.1:5199";
 const errors = [];
-async function open(query = "", { height = 792, older = false, noTranslate = false } = {}) {
+async function open(query = "", { height = 792, older = false, noThread = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 360, height }, hasTouch: true, isMobile: true, colorScheme: "dark" });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
@@ -19,7 +19,7 @@ async function open(query = "", { height = 792, older = false, noTranslate = fal
     const clear = CanvasRenderingContext2D.prototype.clearRect;
     CanvasRenderingContext2D.prototype.clearRect = function (...args) { if (this.canvas.isConnected) window.__drawn += 1; return clear.apply(this, args); };
   });
-  if (noTranslate) await page.addInitScript(() => { const has = CSS.supports.bind(CSS); CSS.supports = (...args) => args[0] !== "translate" && has(...args); });
+  if (noThread) await page.addInitScript(() => { delete window.Worker; });
   if (older) await page.route(/\.css(\?|$)/, async (route) => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace(/scrollbar-(?=width|color)/g, "--unknown-") }); });
   await page.goto(`${origin}/scripts/fixtures/mobile.html${query}`);
   await page.locator('.m-body[data-side="0"] .m-row').first().waitFor();
@@ -44,10 +44,15 @@ async function read(page, name) {
   await page.waitForTimeout(700);
 }
 const drawn = (page) => page.evaluate(() => window.__drawn);
-/** The box a finger moves here, how far it can go, and where its last piece is: what is put in above it does not count. */
+/** The box a finger moves here, counted from where its content begins (the lists give at their ends: there is room before
+ *  and after it), how far it can go, and where its last piece is: what is put in above it does not count. */
 const box = (page, selector) => ({
-  to: (place) => page.locator(selector).last().evaluate((element, place) => { element.scrollTop = place === "end" ? element.scrollHeight : place; }, place),
-  at: () => page.locator(selector).last().evaluate((element) => ({ top: Math.round(element.scrollTop), last: Math.round([...element.querySelectorAll("[data-thread], .turn-block")].at(-1)?.getBoundingClientRect().top ?? 0), end: element.scrollHeight - element.clientHeight, height: element.clientHeight, free: getComputedStyle(element).overflowY !== "hidden" && !element.style.translate && !element.style.transform, give: Math.round(new DOMMatrixReadOnly(getComputedStyle(element).transform).m42 + (parseFloat(getComputedStyle(element).translate.split(" ")[1] ?? "0") || 0)) })),
+  to: (place) => page.locator(selector).last().evaluate((element, place) => { element.scrollTop = place === "end" ? element.scrollHeight : (element.querySelector(":scope > .m-room")?.offsetTop ?? 0) + place; }, place),
+  at: () => page.locator(selector).last().evaluate((element) => {
+    const room = element.querySelector(":scope > .m-room"), style = getComputedStyle(element);
+    return { top: Math.round(element.scrollTop - (room?.offsetTop ?? 0)), last: Math.round([...element.querySelectorAll("[data-thread], .turn-block")].at(-1)?.getBoundingClientRect().top ?? 0), end: (room?.offsetHeight ?? element.scrollHeight) - element.clientHeight, height: element.clientHeight,
+      free: style.overflowY !== "hidden" && (style.translate ?? "none") === "none" && new DOMMatrixReadOnly(style.transform).m42 === 0 && !element.getAnimations().some((way) => way.playState === "running") };
+  }),
 });
 /** What the computer says about a conversation while the page is open. */
 const hear = (page, id, title, status) => page.evaluate(([id, title, status]) => {
@@ -58,7 +63,7 @@ const hear = (page, id, title, status) => page.evaluate(([id, title, status]) =>
 const checks = {
   async "the other tabs are made ready once the finger is off the page, not under it"() {
     const { page, touch, move } = await open();
-    const ready = () => page.locator(".m-body").evaluateAll((bodies) => bodies.filter((body) => body.childElementCount).length);
+    const ready = () => page.locator(".m-body").evaluateAll((bodies) => bodies.filter((body) => body.querySelector(".m-room > *")).length);
     await touch("touchStart", 600); await move(600, 590, 2);
     const from = await ready();
     assert.ok(from < 5, "the page has only just appeared");
@@ -66,11 +71,25 @@ const checks = {
     await page.waitForTimeout(500);
     assert.ok(await ready() - from <= 1, `${await ready() - from} tabs were built under the finger`);
     await touch("touchEnd");
-    await page.waitForFunction(() => [...document.querySelectorAll(".m-body")].filter((body) => body.childElementCount).length === 5);
+    await page.waitForFunction(() => [...document.querySelectorAll(".m-body")].filter((body) => body.querySelector(".m-room > *")).length === 5);
     return page;
   },
-  async "the companion stands still while the page moves, and goes on when it has come to rest"() {
+  async "the companion goes on while the page moves, and not one picture of her is drawn by the page's own thread"() {
     const { page, touch, move } = await open();
+    await page.waitForFunction(() => document.querySelector(".m-shell .pinwheel > canvas"));
+    assert.equal(page.workers().length, 1);
+    const looks = () => page.locator(".m-shell .pinwheel > canvas").evaluate((canvas) => { const copy = document.createElement("canvas"); copy.width = canvas.width; copy.height = canvas.height; const pen = copy.getContext("2d"); pen.drawImage(canvas, 0, 0); let sum = 0; pen.getImageData(0, 0, copy.width, copy.height).data.forEach((value, index) => { sum = (sum * 31 + value * (index % 7 + 1)) % 1000000007; }); return sum; });
+    await page.waitForFunction(() => document.querySelector(".m-shell .pinwheel > canvas").style.opacity === "1");
+    await touch("touchStart", 600); await move(600, 500, 6);
+    const seen = new Set();
+    for (let step = 0; step < 6; step += 1) { seen.add(await looks()); await move(500 - step * 20, 480 - step * 20, 6); }
+    await touch("touchEnd");
+    assert.ok(seen.size >= 4 && !seen.has(0), `${seen.size} different pictures under the finger`);
+    assert.equal(await drawn(page), 0);
+    return page;
+  },
+  async "without a thread of her own she stands still while the page moves, and goes on when it has come to rest"() {
+    const { page, touch, move } = await open("", { noThread: true });
     await page.waitForFunction(() => window.__drawn > 20);
     await touch("touchStart", 600); await move(600, 560, 3);
     const from = await drawn(page);
@@ -83,7 +102,7 @@ const checks = {
     return page;
   },
   async "a tap on the companion is answered at once all the same"() {
-    const { page } = await open();
+    const { page } = await open("", { noThread: true });
     await page.waitForFunction(() => window.__drawn > 20);
     // Counted in frames: the finger that comes down holds her for 0.4 s, and the tap has to end that.
     await page.evaluate(() => {
@@ -135,127 +154,48 @@ const checks = {
     await tried(talk, "a conversation", ".m-screen .transcript-scroll");
     return talk.page;
   },
-  async "a page gives at its ends: under the finger, and when it arrives at speed"() {
-   for (const older of [false, true]) {
-    const { page, touch, move } = await open("?heavy=1", { height: 640, noTranslate: older });
+  async "a list gives at its ends as part of its scrolling: with the finger, turning with it, and home when it is let go"() {
+    const { page, touch, move } = await open("?heavy=1", { height: 640 });
     await page.waitForTimeout(1200); // it still grows in its first moments
     const its = box(page, '.m-body[data-side="0"]');
     for (const end of ["end", 0]) {
       const way = end === "end" ? 1 : -1, sign = (y) => 320 + way * y;
       await its.to(end); await page.waitForTimeout(500);
-      await touch("touchStart", sign(60)); await move(sign(60), sign(0)); await move(sign(0), sign(-20)); await page.waitForTimeout(60);
-      const some = -way * (await its.at()).give;
-      await move(sign(-20), sign(-140)); await page.waitForTimeout(60);
-      const more = -way * (await its.at()).give;
-      assert.ok(some > 8 && more > some + 8 && more < 130, `it goes on under the finger, ever harder: ${some}, ${more}`);
-      await touch("touchEnd"); await page.waitForTimeout(900);
-      assert.equal((await its.at()).give, 0, "and is home again");
-      // It runs on after the finger and comes to the end at speed. Moved here frame by frame: on a busy machine a finger
-      // made of messages lifts too late to throw anything.
-      const { end: length } = await its.at();
-      await its.to(end === "end" ? length - 200 : 200); await page.waitForTimeout(700);
-      await page.locator('.m-body[data-side="0"]').evaluate((element, way) => new Promise((done) => {
-        const finger = new Touch({ identifier: 7, target: element, clientX: 180, clientY: 300 });
-        const say = (type, touches) => element.dispatchEvent(new TouchEvent(type, { bubbles: true, touches, changedTouches: [finger] }));
-        window.__give = [];
-        let frame = 0;
-        const step = () => {
-          const style = getComputedStyle(element);
-          window.__give.push(new DOMMatrixReadOnly(style.transform).m42 + (parseFloat((style.translate ?? "").split(" ")[1] ?? "0") || 0));
-          if (frame === 0) say("touchstart", [finger]);
-          if (frame === 2) say("touchend", []);
-          if (frame < 8) element.scrollTop += way * 40;
-          frame += 1;
-          if (frame < 120) requestAnimationFrame(step); else done();
-        };
-        requestAnimationFrame(step);
-      }), way);
-      const most = await page.evaluate((way) => Math.max(...window.__give.map((give) => -way * give)), way);
-      assert.ok(most > 4 && most < 70, `it runs over by a little: ${most} px`);
-      assert.equal((await its.at()).give, 0, "and is home again");
-    }
-    if (older) return page;
-    await page.context().close();
-   }
-  },
-  async "a page that is pulled past its end goes under the title, and never a step back"() {
-    const { page, touch, cdp } = await open("?heavy=1", { height: 760 });
-    await page.waitForTimeout(1500);
-    const body = page.locator('.m-body[data-side="0"]');
-    await body.evaluate((element) => {
-      window.__at = [];
-      window.addEventListener("touchend", () => { window.__up = window.__at.length; }, true);
-      const look = () => { window.__at.push(element.scrollTop - (parseFloat((getComputedStyle(element).translate ?? "").split(" ")[1] ?? "0") || 0)); requestAnimationFrame(look); };
-      look();
-    });
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 }); // at a phone's pace a movement begins later than it is asked for
-    for (let pull = 0; pull < 6; pull += 1) {
-      await body.evaluate((element) => { element.scrollTop = element.scrollHeight - element.clientHeight - 90; });
-      await page.waitForTimeout(400);
-      await page.evaluate(() => { window.__at.length = 0; });
-      // The finger does not wait until the page has heard of it.
-      const said = [touch("touchStart", 620)];
-      for (let step = 1; step <= 40; step += 1) { await new Promise((next) => setTimeout(next, 14)); said.push(touch("touchMove", 620 - step * 8)); }
-      await Promise.all(said);
+      const past = async () => { const now = await its.at(); assert.ok(now.free, "nothing but its scrolling moves it"); return way * (now.top - (end === "end" ? now.end : 0)); };
+      assert.ok(Math.abs(await past()) <= 1, "asked to go to its end it is there, and not in the room behind it");
+      await touch("touchStart", sign(100)); await move(sign(100), sign(80));
+      // To and fro with one finger, over the end and back: each step goes the finger's way, by as much as the finger.
+      let was = await past(), most = 0, least = 0;
+      for (const [from, to] of [[80, 0], [0, 130], [130, -10]]) {
+        for (let step = 1; step <= 10; step += 1) {
+          await move(sign(from + (to - from) * (step - 1) / 10), sign(from + (to - from) * step / 10), 1); await page.waitForTimeout(30);
+          const now = await past(), went = (now - was) * Math.sign(from - to);
+          assert.ok(went > -1 && went <= Math.abs(from - to) / 10 + 12, `the finger went ${from}..${to}, the page ${was} -> ${now}`);
+          was = now; most = Math.max(most, now); least = Math.min(least, now);
+        }
+      }
+      assert.ok(most > 60 && least < -15, `it was past the end and off it: ${most}, ${least}`);
       const title = await page.evaluate(() => { const box = document.querySelector(".m-head h1").getBoundingClientRect(); return Boolean(document.elementFromPoint(box.left + 10, box.bottom - 4)?.closest(".m-head")); });
       assert.ok(title, "the title is not covered");
-      await touch("touchEnd"); await page.waitForTimeout(800);
-      const { at, up, end } = await body.evaluate((element) => ({ at: window.__at, up: window.__up, end: element.scrollHeight - element.clientHeight }));
-      const near = (index) => at.slice(Math.max(0, index - 3), index + 3).map(Math.round);
-      assert.ok(at[up - 1] > end + 5, `it gave ${at[up - 1] - end}`);
-      at.forEach((place, index) => {
-        if (index && index < up) assert.ok(place >= at[index - 1] - 1, `a step back under the finger: ${near(index)}`);
-        if (index > up) assert.ok(place <= at[index - 1] + 1, `home, and away again: ${near(index)}`);
-      });
+      await touch("touchEnd"); await page.waitForTimeout(1200);
+      assert.ok(Math.abs(await past()) <= 1, "and is home again");
+      // Thrown at the end it arrives there, and stays.
+      await its.to(end === "end" ? (await its.at()).end - 200 : 200); await page.waitForTimeout(300);
+      await touch("touchStart", sign(120)); await move(sign(120), sign(-120), 5); await touch("touchEnd"); await page.waitForTimeout(1500);
+      assert.ok(Math.abs(await past()) <= 1, "thrown, it comes to rest at the end");
     }
     return page;
   },
-  async "a finger that is heard of only now and then moves the page smoothly, and 更多 says how it went"() {
-    const { page, touch } = await open("", { height: 800 });
-    await page.waitForTimeout(1500);
-    await page.locator('.m-body[data-side="0"]').evaluate((element) => { window.__give = []; const look = () => { window.__give.push(parseFloat((getComputedStyle(element).translate ?? "").split(" ")[1] ?? "0") || 0); requestAnimationFrame(look); }; look(); });
-    await touch("touchStart", 300);
-    for (let step = 1; step <= 8; step += 1) { await touch("touchMove", 300 + step * 24); await page.waitForTimeout(85); }
-    const places = await page.evaluate(() => new Set(window.__give.map((give) => give.toFixed(1))).size);
-    await touch("touchEnd"); await page.waitForTimeout(1000);
-    assert.ok(places > 20, `8 reports were drawn as ${places} places`);
-    await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "更多" }).click();
-    await page.getByText(/^上次滑动 · 现在（回弹）$/).waitFor();
-    await page.getByText(/^每秒 \d+ 帧 · 最长停顿 \d+ 毫秒 · 触点每秒 \d+ 次$/).waitFor();
+  async "a page that has nothing to scroll gives and comes home, and one that is short fills the screen"() {
+    const { page, touch, move } = await open("", { height: 1200 });
+    await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "建造" }).click(); await page.waitForTimeout(600);
+    const its = box(page, '.m-body[data-side="0"]');
+    assert.deepEqual([(await its.at()).top, (await its.at()).end], [0, 0]);
+    await touch("touchStart", 300); await move(300, 400); await page.waitForTimeout(80);
+    assert.ok((await its.at()).top < -50, "it goes along");
+    await touch("touchEnd"); await page.waitForTimeout(1200);
+    assert.equal((await its.at()).top, 0);
     return page;
-  },
-  async "past the end the page goes with the finger, though the web view tells of it five times a second"() {
-    // As on the phone: the app tells of every frame (MainActivity.kt), the web view of every twelfth.
-    for (const told of [true, false]) {
-      const { page } = await open("?heavy=1", { height: 760 });
-      await page.waitForTimeout(1500);
-      const gives = await page.locator('.m-body[data-side="0"]').evaluate((element, told) => new Promise((done) => {
-        const say = (type, y) => { const finger = new Touch({ identifier: 7, target: element, clientX: 180, clientY: y }); element.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === "touchend" ? [] : [finger], changedTouches: [finger] })); };
-        element.scrollTop = element.scrollHeight;
-        const gives = [];
-        let frame = 0;
-        const step = () => {
-          gives.push(-(parseFloat((getComputedStyle(element).translate ?? "").split(" ")[1] ?? "0") || 0));
-          const y = 600 - frame * 5;
-          if (frame === 0) say("touchstart", y);
-          else if (told) window.__loomFinger(180, y);
-          if (frame && frame % 12 === 0) say("touchmove", y);
-          frame += 1;
-          if (frame < 60) requestAnimationFrame(step); else { say("touchend", y); done(gives); }
-        };
-        setTimeout(() => requestAnimationFrame(step), 400);
-      }), told);
-      const steps = gives.slice(1).map((give, index) => give - gives[index]);
-      assert.ok(gives.at(-1) > 50, `it gave ${gives.at(-1)}`);
-      assert.ok(Math.min(...steps) > -0.5, "never a step back");
-      if (told) {
-        const begun = gives.findIndex((give) => give > 1);
-        assert.ok(begun < 12, `it began on frame ${begun}`);
-        assert.ok(steps.slice(begun).filter((step) => step < 0.05).length < 6, `it stood still: ${gives.map(Math.round)}`);
-      }
-      assert.ok(Math.max(...steps) < 14, `it leapt: ${gives.map(Math.round)}`);
-      if (told) await page.context().close(); else return page;
-    }
   },
   async "a sheet that was pulled down a little can be scrolled on by the same finger"() {
     const { page, touch, move } = await open("", { height: 520 });
@@ -305,7 +245,13 @@ const checks = {
     assert.equal(await heard(), "1234");
     await page.waitForTimeout(700); await touch("touchStart", 600); await move(600, 560, 3); await tell(5);
     await page.evaluate(() => window.__loomShellEvent(JSON.stringify({ type: "invoke_result", id: -1 })));
-    assert.equal(await heard(), "12345", "an answer lets it through");
+    assert.equal(await heard(), "1234", "nor an answer, while the list is dragged");
+    await touch("touchEnd"); await page.waitForFunction(() => window.__heard.filter((step) => step !== undefined).length >= 5);
+    // A finger that only lies there is a tap, and that wants its answer.
+    await page.waitForTimeout(700); await touch("touchStart", 600); await tell(6);
+    assert.equal(await heard(), "12345");
+    await page.evaluate(() => window.__loomShellEvent(JSON.stringify({ type: "invoke_result", id: -1 })));
+    assert.equal(await heard(), "123456", "an answer lets it through");
     await touch("touchEnd");
     return page;
   },

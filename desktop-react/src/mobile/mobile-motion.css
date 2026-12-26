@@ -45,7 +45,7 @@ html[data-loom-surface="mobile"] {
 .m-body[data-side="-1"] { transform: translateX(calc(var(--m-page-shift) * -1)); }
 .m-body[data-side="1"] { transform: translateX(var(--m-page-shift)); }
 /* What was loading gives way to the list in one breath; a tab chosen for the first time has its own arrival. */
-.m-body > * { animation: m-fade var(--loom-dur-fast) var(--loom-ease-out) backwards; }
+.m-room > * { animation: m-fade var(--loom-dur-fast) var(--loom-ease-out) backwards; }
 .m-project-view { animation: m-fade var(--loom-dur-base) var(--loom-ease-out) backwards; }
 /* Words that change in place blur across: the old go while the new come up over them (keyframes in crossfade.css). */
 .m-swap-face.is-fresh { animation: loom-roll-rise var(--loom-dur-slow) linear 90ms backwards; }
@@ -96,7 +96,7 @@ html[data-loom-surface="mobile"] .m-branch-ports button, html[data-loom-surface=
 .m-goal-phases li, .m-goal-mark { transition: background-color var(--loom-dur-base) var(--loom-ease-out), color var(--loom-dur-base) var(--loom-ease-out); }
 .m-goal-state { transition: color var(--loom-dur-base) var(--loom-ease-out); }
 
-/* What a finger scrolls or drags away is a layer of its own from the start (rubberBand.ts, motion.ts). */
+/* What a finger scrolls or drags away is a layer of its own from the start (motion.ts). */
 .m-body[data-side="0"], .m-build-stage, .m-stage .transcript-scroll, .m-sheet { will-change: transform; }
 
 /* The companion never slides from one place to another: she goes out and comes in. */

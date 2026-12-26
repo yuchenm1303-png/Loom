@@ -21,7 +21,6 @@ import { searchThreads, threadOutcome } from "./mobileProjectState";
 import { Drafts, placeToStart, readLastPlace, writeLastPlace, type Place } from "./drafts";
 import { SteadyPage, useAtRest } from "./steadyList";
 import { whenStill } from "./still";
-import { lastSwipe } from "./swipeLog";
 import {
   Activity,
   Archive,
@@ -751,7 +750,7 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
       </header>
       <AnimatedFold open={Boolean(navigationError)}><p className="m-alert m-page-alert" role="alert">{navigationError}</p></AnimatedFold>
       <ThreadHandoffPanel threadId={thread?.id} navigation={handoffNavigation} navigationError={handoffError} />
-      {space === "build" && !opening && arrived ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><MobileBuildPanel companion={<DockCompanion dock={buildDock} holds={shown} away={pane === "build"} />} model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></div> : null}
+      {space === "build" && !opening && arrived ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><div className="m-room"><MobileBuildPanel companion={<DockCompanion dock={buildDock} holds={shown} away={pane === "build"} />} model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></div></div> : null}
       {opening ? (
         <div className="m-stage is-opening"><Skeleton rows={4} /></div>
       ) : !blank && !arrived ? (
@@ -867,7 +866,6 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
   const [log, setLog] = useState(false);
   const [error, setError] = useState("");
   const about = useMemo(() => (active ? readAboutPhone() : null), [active]);
-  const swipe = useMemo(() => (active ? lastSwipe() : null), [active]);
 
   useEffect(() => {
     if (!active) return;
@@ -906,12 +904,6 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
           <div className="m-row is-static">
             <span className="m-tile" aria-hidden="true"><MonitorSmartphone {...ICON} /></span>
             <span className="m-row-text"><strong>手机版 Loom</strong><small>{[`v${about.version}`, about.hz ? `${about.hz} Hz` : "", about.webview ? `网页内核 ${about.webview.split(".")[0]}` : ""].filter(Boolean).join(" · ")}</small></span>
-          </div>
-        ) : null}
-        {swipe ? (
-          <div className="m-row is-static">
-            <span className="m-tile" aria-hidden="true"><Activity {...ICON} /></span>
-            <span className="m-row-text"><strong>上次滑动 · {swipe.page}{swipe.scrolled ? "" : "（回弹）"}</strong><small>{`每秒 ${swipe.frames} 帧 · 最长停顿 ${swipe.longest} 毫秒 · 触点每秒 ${swipe.touches} 次`}</small></span>
           </div>
         ) : null}
       </Group>
@@ -1243,7 +1235,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
                 data-side={Math.sign(index - tabIndex)}
                 ref={(node) => { if (node) pages.current.set(key, node); else pages.current.delete(key); }}
               >
-                {visited.has(key) ? (
+                <div className="m-room">{visited.has(key) ? (
                   <SteadyPage list={key === "chat" || key === "build" ? lists[key] : listed} page={() => pages.current.get(key)}>
                     {showOffline ? <Offline shell={shell} cached={cached} /> : null}
                     {loading && key !== "more" && key !== "projects" ? <Skeleton rows={5} /> : null}
@@ -1252,7 +1244,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
                     {key === "projects" ? <MobileProjects library={library} active={tab === "projects" && !open} online={online} threads={listed} onOpen={onOpen} onBegin={onBegin} /> : null}
                     {key === "more" ? <More shell={shell} active={tab === "more"} /> : null}
                   </SteadyPage>
-                ) : null}
+                ) : null}</div>
               </section>
             );
           })}

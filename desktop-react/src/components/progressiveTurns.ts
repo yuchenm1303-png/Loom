@@ -230,10 +230,7 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
       });
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
-    // Its top is not where the conversation begins: a phone does not spring back from it (mobile/rubberBand.ts).
-    scroller.dataset.moreAbove = "";
     return () => {
-      delete scroller.dataset.moreAbove;
       scroller.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
     };

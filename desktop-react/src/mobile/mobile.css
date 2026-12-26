@@ -89,10 +89,17 @@ html[data-loom-surface="mobile"] button:focus-visible, html[data-loom-surface="m
 .m-status { flex: 0 1 auto; min-width: 0; max-width: 58%; box-sizing: border-box; margin: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px 0 10px; border-radius: 999px; background: var(--m-fill); font-size: 13px; font-weight: 500; color: var(--loom-workspace-secondary); }
 .m-status.is-off { color: var(--loom-workspace-muted); }
 .m-status > span:not(.m-dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* A page that gives at its ends (rubberBand.ts) is moved with its box: it goes under the title, not over it. */
-.m-pages { position: relative; isolation: isolate; flex: 1; min-height: 0; overflow: clip; }
+.m-pages { position: relative; isolation: isolate; flex: 1; min-height: 0; }
 .m-body[data-side="0"] { z-index: 1; }
-.m-body { position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 6px var(--m-gutter) 20px; display: flex; flex-direction: column; gap: 24px; }
+.m-body { position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
+.m-body > .m-room { padding: 6px var(--m-gutter) 20px; display: flex; flex-direction: column; gap: 24px; }
+/* A page gives at its ends: there is empty room before and after it, and it always comes to rest on what lies between.
+   All of it is the browser's own scrolling, under the finger, on the way back and when it arrives at speed. No script
+   may move a page as well: two movements that hand over to each other are what made it stutter. Its beginning is therefore
+   not at scrollTop 0 (beginningOf in steadyList.ts), but whatever is asked for beyond an end becomes that end. */
+.m-body, .m-build-stage { scroll-snap-type: y mandatory; }
+:is(.m-body, .m-build-stage)::before, :is(.m-body, .m-build-stage)::after { content: ""; display: block; flex: none; height: 140px; }
+.m-room { flex: none; scroll-snap-align: start end; box-sizing: border-box; min-height: 100%; }
 
 /* Lists */
 .m-group { display: flex; flex: none; flex-direction: column; gap: 8px; }
@@ -204,7 +211,7 @@ html[data-loom-surface="mobile"] .m-round-tool:disabled { opacity: .45; }
 .pinwheel-perch[data-place="phone"] > .pinwheel > button { pointer-events: none; }
 .pinwheel-perch[data-place="phone"] > .pinwheel > button::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
 .m-shell > .pinwheel-perch { margin-right: calc(var(--m-gutter) + 22px); --pinwheel-drop: 8px; }
-.m-body[data-companion] { padding-bottom: var(--m-perch); }
+.m-body[data-companion] > .m-room { padding-bottom: var(--m-perch); }
 
 /* New task and navigation */
 .m-new { position: relative; flex: none; padding: 8px var(--m-gutter) 10px; }
@@ -868,7 +875,7 @@ html[data-keyboard] .m-thread:has(.m-composer-input:focus) :is(.m-branch-track, 
 /* With the keyboard up every line of the page counts: she leaves, but for the page that has nothing on it yet. */
 @media (max-height: 600px) {
   .m-shell > .pinwheel-perch, .m-build-dock .pinwheel-perch, .m-stage:not(.is-blank) ~ .m-composer > .pinwheel-perch { display: none; }
-  .m-body[data-companion] { padding-bottom: 20px; }
+  .m-body[data-companion] > .m-room { padding-bottom: 20px; }
   html[data-loom-surface="mobile"] .m-thread[data-companion] .m-stage ~ .m-stage .transcript, html[data-loom-surface="mobile"] .m-thread[data-companion] .transcript { padding-bottom: var(--m-read-end); }
   html[data-loom-surface="mobile"] .m-thread[data-companion] .m-build-summary { padding-right: 8px; }
 }

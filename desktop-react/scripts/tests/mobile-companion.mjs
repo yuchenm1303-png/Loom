@@ -202,7 +202,7 @@ const checks = {
     // A thumb that sets off on her disc scrolls the page as it does beside her; it neither opens her nor what lies below.
     await drag(page, await middle(disc(page)), -90);
     await page.waitForTimeout(500);
-    const moved = await list.evaluate((node) => node.scrollTop);
+    const moved = await list.evaluate((node) => node.scrollTop - node.firstElementChild.offsetTop);
     assert.ok(moved > 40, `the page went with the finger (${moved})`);
     let now = await look(page);
     assert.deepEqual([now.place, now.seen, now.open], ["pill", 1, false]);
