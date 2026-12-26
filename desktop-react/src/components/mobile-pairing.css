@@ -53,6 +53,8 @@
 .dvc-button.is-danger:hover:not(:disabled) { background: #e8826f; }
 .dvc-phone small { color: var(--loom-workspace-muted); font-size: 12px; }
 .dvc-phone small.dvc-warn { color: #e0ad5c; }
+.dvc-crash { color: var(--loom-workspace-muted); font-size: 12px; }
+.dvc-crash pre { max-height: 180px; margin: 6px 0 0; overflow: auto; font-size: 11px; user-select: text; }
 .dvc-panel.is-get .dvc-qr { width: 136px; height: 136px; padding: 9px; animation: dvc-mark-settle var(--loom-dur-flow) var(--loom-ease-out); }
 @media (max-width: 560px) {
   .dvc-panel, .dvc-panel.is-code, .dvc-panel.is-confirm { flex-direction: column; align-items: stretch; }

@@ -856,7 +856,7 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
           {devices.phones.map((phone) => (
             <div className="m-row is-static" key={phone.id}>
               <span className={`m-dot is-${phone.current || phone.online ? "on" : "idle"}`} aria-hidden="true" />
-              <span className="m-row-text"><strong><Roll text={phone.name || "手机"} /></strong><small><Roll text={[phone.online || phone.current ? "在线" : `最近使用 ${ago(phone.last_used_at)}`, phoneLine(phone.info)].filter(Boolean).join(" · ")} /></small></span>
+              <span className="m-row-text"><strong><Roll text={phone.name || "手机"} /></strong><small><Roll text={phone.online || phone.current ? "在线" : `最近使用 ${ago(phone.last_used_at)}`} /></small>{phoneLine(phone.info) ? <small>{phoneLine(phone.info)}</small> : null}</span>
               {phone.current ? <span className="m-badge is-run">这部手机</span> : null}
             </div>
           ))}

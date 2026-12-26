@@ -148,6 +148,7 @@ function AlertsSheet({ open, info, onChange, onClose }: { open: boolean; info: P
           <i className="m-switch" aria-hidden="true" />
         </button>
       </div>
+      {huawei ? <p className="m-note">华为手机要让 Loom 在后台和开机后继续运行：进“应用启动管理”，找到 Loom，关掉“自动管理”，在弹窗里打开“允许自启动”“允许关联启动”“允许后台活动”。</p> : null}
       <p className="m-note">有任务在跑时，Loom 会在后台保持连接，需要批准或做完时提醒你。打开常驻连接后，电脑上新开的任务也能提醒到手机，会多耗一些电。</p>
     </Sheet>
   );
@@ -197,7 +198,7 @@ function AboutSheet({ open, info, onClose }: { open: boolean; info: PhoneInfo; o
       </div>
       {crash ? <p className="m-note">Loom 在{ago(crash.at)}异常退出过，详情会一起复制。</p> : null}
       <button type="button" className="m-button is-tint is-block" onClick={copy}>{copied === "yes" ? "已复制" : copied === "no" ? "复制失败，再试一次" : "复制诊断信息"}</button>
-      <p className="m-note">型号、系统、版本和上面几项开关会记在你的账户里，用来在电脑上查看这部手机的情况。不含序列号、IMEI 或广告标识。诊断信息只在你复制时离开手机。</p>
+      <p className="m-note">型号、系统、版本和上面几项开关会记在你的账户里，用来在电脑上查看这部手机的情况。不含序列号、IMEI 或广告标识。上次异常退出的代码位置也会记下；连接记录和页面错误只在你复制时离开手机。</p>
     </Sheet>
   );
 }

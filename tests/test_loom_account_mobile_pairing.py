@@ -355,3 +355,11 @@ def test_an_account_database_from_before_device_info_gains_the_column(tmp_path) 
     upgraded = AccountStore(AccountConfig(db_path=tmp_path / "old.db"))
     with upgraded._connect() as db:
         assert "client_info" in {row[1] for row in db.execute("PRAGMA table_info(sessions)")}
+
+
+def test_a_crash_keeps_its_lines_and_is_cut_to_length(app) -> None:
+    from services.loom_account.server import _clean_device_info
+
+    cleaned = _clean_device_info({"crash": "Boom\n\tat A.b\x00(C.kt:1)" + "x" * 5000, "crash_at": 1_800_000_000, "app_lock": True})
+    assert cleaned["crash"].startswith("Boom\n\tat A.b(C.kt:1)") and len(cleaned["crash"]) == 2000
+    assert cleaned["crash_at"] == 1_800_000_000 and cleaned["app_lock"] is True

@@ -54,9 +54,11 @@ _DEVICE_HISTORY_LIMIT = 30
 # What a phone says about itself. Named one by one: nothing that identifies the hardware (IMEI, serial,
 # advertising id) is asked for, and anything else it sends is dropped.
 _DEVICE_INFO_TEXT = ("manufacturer", "brand", "model", "android", "harmony", "rom", "abi", "app_version", "build_source", "webview", "screen", "locale")
-_DEVICE_INFO_NUMBERS = ("sdk", "app_build", "refresh_hz")
-_DEVICE_INFO_FLAGS = ("notifications", "battery_unrestricted", "stay_connected")
+_DEVICE_INFO_NUMBERS = ("sdk", "app_build", "refresh_hz", "crash_at")
+_DEVICE_INFO_FLAGS = ("notifications", "battery_unrestricted", "stay_connected", "app_lock")
 _DEVICE_INFO_TEXT_LIMIT = 120
+# The stack of the app's last crash: the one field with line breaks.
+_DEVICE_INFO_CRASH_LIMIT = 2000
 _EMAIL_CHALLENGE_TTL_SECONDS = 10 * 60
 _EMAIL_RESEND_SECONDS = 60
 _OAUTH_STATE_TTL_SECONDS = 10 * 60
@@ -129,6 +131,11 @@ def _clean_device_info(value: Any) -> dict[str, Any]:
     for key in _DEVICE_INFO_FLAGS:
         if isinstance(value.get(key), bool):
             cleaned[key] = value[key]
+    crash = value.get("crash")
+    if isinstance(crash, str):
+        crash = "".join(char for char in crash if char.isprintable() or char in "\n\t").strip()[:_DEVICE_INFO_CRASH_LIMIT]
+        if crash:
+            cleaned["crash"] = crash
     return cleaned
 
 

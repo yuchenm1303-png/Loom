@@ -49,6 +49,12 @@ object Diagnostics {
         }
     }
 
+    /** The last crash, for the computer to see: when, and where in the code. */
+    fun lastCrash(context: Context): Pair<Long, String>? = runCatching {
+        val crash = JSONObject(preferences(context).getString("crash", null) ?: return null)
+        crash.getLong("at") / 1000 to "${crash.optString("version")}\n${crash.getString("trace")}".take(2000)
+    }.getOrNull()
+
     @Synchronized
     fun pageError(context: Context, message: String) {
         val kept = runCatching { JSONArray(preferences(context).getString("page", "[]")) }.getOrDefault(JSONArray())
@@ -117,6 +123,7 @@ object DeviceInfo {
             .put("battery_unrestricted", unrestricted(context))
             .put("stay_connected", Choices.stayConnected(context))
             .put("app_lock", Choices.appLock(context))
+            .apply { Diagnostics.lastCrash(context)?.let { (at, trace) -> put("crash_at", at).put("crash", trace) } }
     }
 
     /** HarmonyOS calls itself Android 12; its own version is only in a system property. */

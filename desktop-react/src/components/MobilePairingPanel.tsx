@@ -23,7 +23,7 @@ const COPY = {
     history: "Removed phones", removedAt: "Removed", noComputers: "No computers yet.",
     awake: "Keep this computer awake", awakeHint: "A sleeping computer cannot be reached from the phone. The screen may still turn off; closing a laptop lid still sleeps.", turnOn: "Turn on", turnOff: "Turn off",
     getApp: "Get the Android app", getHint: "Scan with your phone's camera to download Loom, then open the file to install it.", getQr: "Download code for the Android app", showQr: "Show download code", hideQr: "Hide",
-    noNotifications: "Notifications are off on this phone", restricted: "Battery optimization may stop it in the background",
+    crashed: "The app last closed unexpectedly", noNotifications: "Notifications are off on this phone", restricted: "Battery optimization may stop it in the background",
   },
   zh: {
     title: "设备", intro: "在手机上发消息、批准操作，工作仍在这台电脑上运行。",
@@ -37,7 +37,7 @@ const COPY = {
     history: "历史设备", removedAt: "移除于", noComputers: "还没有电脑。",
     awake: "让这台电脑保持唤醒", awakeHint: "电脑休眠后手机就连不上。屏幕仍可以熄灭；合上笔记本盖子仍会休眠。", turnOn: "开启", turnOff: "关闭",
     getApp: "下载手机版（安卓）", getHint: "用手机相机扫码下载 Loom，下载完打开安装包即可安装。", getQr: "手机版下载二维码", showQr: "显示下载二维码", hideQr: "收起",
-    noNotifications: "手机上关闭了通知", restricted: "电池优化可能让它在后台被结束",
+    crashed: "手机应用上次异常退出", noNotifications: "手机上关闭了通知", restricted: "电池优化可能让它在后台被结束",
   },
 } as const;
 
@@ -220,6 +220,7 @@ export function MobilePairingPanel() {
                   {phone.info && phoneLine(phone.info) ? <small>{phoneLine(phone.info)}</small> : null}
                   {phone.info?.notifications === false ? <small className="dvc-warn">{copy.noNotifications}</small> : null}
                   {phone.info?.battery_unrestricted === false ? <small className="dvc-warn">{copy.restricted}</small> : null}
+                  {phone.info?.crash ? <details className="dvc-crash"><summary>{copy.crashed}{phone.info.crash_at ? ` · ${when(phone.info.crash_at)}` : ""}</summary><pre>{phone.info.crash}</pre></details> : null}
                 </div>
                 {revoking === phone.id ? (
                   <span className="dvc-row-actions">

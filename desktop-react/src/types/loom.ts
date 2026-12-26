@@ -511,6 +511,9 @@ export interface PhoneInfo {
   battery_unrestricted?: boolean;
   stay_connected?: boolean;
   app_lock?: boolean;
+  /** The app's last crash: seconds, and its stack. */
+  crash_at?: number;
+  crash?: string;
   /** Seconds, set by the account. */
   reported_at?: number;
 }
