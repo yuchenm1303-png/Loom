@@ -245,11 +245,29 @@ const checks = {
         for (const name of ["scrollTo", "scrollBy", "scroll"]) element[name] = (...way) => { window.__set += 1; Element.prototype[name].apply(element, way); };
         const look = () => { if (!window.__watch) return; window.__given.push(new DOMMatrixReadOnly(getComputedStyle(room).transform).m42); requestAnimationFrame(look); }; look();
       });
-      await touch("touchStart", sign(120)); await move(sign(120), sign(0), 5); await touch("touchEnd"); await page.waitForTimeout(1600);
+      await touch("touchStart", sign(120)); await move(sign(120), sign(0), 5); await touch("touchEnd"); await page.waitForTimeout(500);
+      for (let was; was !== (was = JSON.stringify(await its.at()));) await page.waitForTimeout(400);
       const { set, given } = await page.evaluate(() => { window.__watch = false; const element = document.querySelector('.m-body[data-side="0"]'); for (const name of ["scrollTop", "scrollTo", "scrollBy", "scroll"]) delete element[name]; return { set: window.__set, given: window.__given }; });
+      assert.equal(set, 0);
       const most = Math.max(...given.map((px) => -way * px)), least = Math.min(...given.map((px) => -way * px));
-      assert.ok(most > 4 && most < 40 && least > -1, `it ran on ${most} px, and ${least} the other way`);
-      assert.deepEqual([set, given.at(-1), (await its.at()).top], [0, 0, top]);
+      assert.ok(most < 40 && least > -1, `it ran on ${most} px, and ${least} the other way`);
+      // How far it runs on goes by the speed, and a slow machine shows a flick in too few frames to tell one: so here the
+      // frames and their times are given, 16 ms apart, 30 px each, and the last cut short by the end.
+      await its.to(top - way * 130); await page.waitForTimeout(500);
+      const ran = await page.evaluate(async ([way, top]) => {
+        const element = document.querySelector('.m-body[data-side="0"]'), room = element.querySelector(".m-room"), from = Number(document.timeline.currentTime) - 100;
+        for (const [step, left] of [100, 70, 40, 10, 0].entries()) {
+          Object.defineProperty(document.timeline, "currentTime", { configurable: true, get: () => from + step * 16 });
+          element.scrollTop = top - way * left; element.dispatchEvent(new Event("scroll"));
+        }
+        delete document.timeline.currentTime;
+        const home = room.getAnimations()[0]; if (!home) return null;
+        const { duration } = home.effect.getTiming(), places = home.effect.getKeyframes().map((key) => -way * new DOMMatrixReadOnly(key.transform).m42);
+        for (let more = 0; room.getAnimations().length && more < 400; more += 1) await new Promise(requestAnimationFrame);
+        return { duration, most: Math.max(...places), least: Math.min(...places), first: places[0], last: places.at(-1), rest: getComputedStyle(room).transform };
+      }, [way, top]);
+      assert.ok(ran && ran.most > 20 && ran.most < 32 && ran.least > -1 && ran.duration > 200 && ran.duration < 700, JSON.stringify(ran));
+      assert.deepEqual([Math.abs(ran.first), Math.abs(ran.last), ran.rest, (await its.at()).top], [0, 0, "none", top]);
     }
     return page;
   },
