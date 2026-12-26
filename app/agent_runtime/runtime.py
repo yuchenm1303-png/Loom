@@ -30,6 +30,7 @@ from .contracts import (
 from .diff_tracker import DiffTrackerRegistry
 from .model_execution import ModelExecutor
 from .instructions import InstructionLoader
+from .local_inference import local_inference
 from .execution_binding import action_binding_digest
 from .journal import ExecutionLease
 from .orchestrator import PreparedToolCall, ToolOrchestrator
@@ -696,7 +697,10 @@ class AgentRuntime:
             extra = {}
         # Mid-turn, the level is restated last (see progress_feedback_reminder). It is read from
         # the step's frozen prompt, so it always matches the policy and the logged level.
-        reminder = progress_feedback_reminder(progress_feedback_mode(step.request_state.system_prompt))
+        # Not for a small local model: it reads a trailing user item as the person speaking again and starts
+        # over. Replaying a stuck Qwen3.5-9B step, only dropping this as well as refusing the repeat ended it.
+        reminder = (None if local_inference(session) else
+                    progress_feedback_reminder(progress_feedback_mode(step.request_state.system_prompt)))
         if reminder and session.messages and session.messages[-1].role is MessageRole.TOOL:
             messages = [*messages, AIMessage(role=MessageRole.USER, name=PROGRESS_FEEDBACK_REMINDER_NAME, content=reminder)]
         extra = dict(extra)
@@ -1022,8 +1026,10 @@ class AgentRuntime:
 
         from .execution_guidance import tool_call_fingerprint
         batch = [first]
-        # Serialize identical commands so later calls see the earlier outcome.
-        commands = {tool_call_fingerprint(first.call)} if first.call.name == "exec" else set()
+        # Serialize identical commands (and identical lookups, so a third one in one response is seen to be
+        # a third) so later calls see the earlier outcome.
+        commands = ({tool_call_fingerprint(first.call)}
+                    if first.call.name == "exec" or first.tool.stable_answer else set())
         failures = None
         limit = min(len(session.pending_tool_calls), self.max_parallel_tools)
         for offset in range(1, limit):
@@ -1041,14 +1047,18 @@ class AgentRuntime:
             if (
                 prepared.decision is not PermissionDecision.ALLOW
                 or not self._prepared_supports_parallel(prepared, step)
+                or self._repeat_refusal(session, prepared) is not None
             ):
                 break
-            if call.name == "exec":
+            if call.name == "exec" or prepared.tool.stable_answer:
                 fingerprint = tool_call_fingerprint(call)
-                if failures is None:
-                    failures = self._failed_commands(session)
-                if fingerprint in commands or failures.get(fingerprint, 0) >= 2:
+                if fingerprint in commands:
                     break
+                if call.name == "exec":
+                    if failures is None:
+                        failures = self._failed_commands(session)
+                    if failures.get(fingerprint, 0) >= 2:
+                        break
                 commands.add(fingerprint)
             batch.append(prepared)
         return batch
@@ -1225,6 +1235,13 @@ class AgentRuntime:
                 )
                 continue
 
+            # Before any approval is asked for: nobody should be asked to allow a call that will not run.
+            refusal = self._repeat_refusal(session, prepared)
+            if refusal is not None:
+                session.pending_tool_calls.pop(0)
+                self._append_tool_result(session, call, refusal, failed=True, step=execution_step)
+                continue
+
             if call.name == "exec":
                 from .execution_guidance import tool_call_fingerprint
                 fingerprint = tool_call_fingerprint(call)
@@ -1352,7 +1369,7 @@ class AgentRuntime:
         )
 
         call_fingerprint = tool_call_fingerprint(prepared.call)
-        if prepared.tool.effect is ToolEffect.READ_ONLY:
+        if prepared.tool.reads_only:
             repeat_count = recent_read_only_repeat_count(
                 self._lifecycle_events(session.session_id, turn_id=session.current_turn_id,
                                        kinds=(AgentEventKind.TOOL_STARTED,)),
@@ -1369,6 +1386,37 @@ class AgentRuntime:
         else:
             repeat_count = 0
         return call_fingerprint, repeat_count
+
+    def _repeat_refusal(self, session: AgentSession, prepared: PreparedToolCall) -> ToolResult | None:
+        """The answer to asking the same lookup a third time: it is not run.
+
+        A warning in the context was not enough: a small local model sent one identical web search eleven times
+        running, and replaying that step it repeated in 8 of 8 tries with the warning freshly restated.
+        """
+        if not prepared.tool.stable_answer:
+            return None
+        from .execution_guidance import (REPEAT_BOUNDARIES, REPEATS_BEFORE_REFUSAL, earlier_identical_lookups,
+                                         tool_call_fingerprint)
+
+        fingerprint = tool_call_fingerprint(prepared.call)
+        earlier = earlier_identical_lookups(
+            self._lifecycle_events(session.session_id, turn_id=session.current_turn_id,
+                                   kinds=(AgentEventKind.TOOL_STARTED, *REPEAT_BOUNDARIES)),
+            turn_id=session.current_turn_id, fingerprint=fingerprint)
+        if len(earlier) < REPEATS_BEFORE_REFUSAL:
+            return None
+        recover = ("" if prepared.call.name == "read_durable_tool_result" else
+                   f' (read_durable_tool_result with call_id "{earlier[0]}" gives its full text)')
+        if prepared.call.name == "web_search" and "://" in str(prepared.call.arguments.get("query") or ""):
+            recover += ". To read an address, use web_fetch"
+        return ToolResult(
+            False,
+            f"Not executed: this exact {prepared.call.name} call has already run {len(earlier)} times in this turn "
+            "with nothing done in between, so it would only return the same thing again. Do not send it again. "
+            f"Use what it already returned{recover}, try something different, or tell the user what is blocking you.",
+            {"failure_kind": "repeat_refused", "operation_id": fingerprint, "execution_status": "not_executed",
+             "retry_policy": "do_not_repeat_unchanged"},
+        )
 
     def _record_tool_started(
         self,
@@ -1438,6 +1486,8 @@ class AgentRuntime:
                 "visual_feedback": self.visual_feedback,
                 "development_verification": self.development_verification,
                 "execution_step": step,
+                # So a tool that returns long text can size it to what the model will actually be shown.
+                "tool_output_token_limit": getattr(step.request_state.context_limits, "tool_output_token_limit", None),
             },
             emit_event=emit_event,
         )
@@ -1778,6 +1828,7 @@ class AgentRuntime:
             result = replace(result, content=hint + "\n" + result.content)
         model_payload = result.model_payload(
             max_tokens=context_limits.tool_output_token_limit,
+            call_id=call.call_id,
         )
         session.messages.append(
             AIMessage(

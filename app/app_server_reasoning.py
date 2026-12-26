@@ -30,7 +30,7 @@ from .app_server_thread_management import (
 _CAPABILITY_MATCHERS: dict[str, Callable[[str], bool]] = {
     "computerUse": lambda name: name.startswith("computer_"),
     "browserUse": lambda name: name.startswith("browser_"),
-    "webSearch": lambda name: name.startswith("web_search"),
+    "webSearch": lambda name: name.startswith("web_search") or name == "web_fetch",
     "mcp": lambda name: name.startswith("mcp."),
     "skills": lambda name: name.startswith("skill_"),
     "toolSearch": lambda name: name == "tool_search",

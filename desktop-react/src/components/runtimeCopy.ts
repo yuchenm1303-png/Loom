@@ -257,6 +257,7 @@ const TOOL_SPECS: Record<string, ToolSpec> = {
   code_mode: { category: "command", verb: "run", target: fixed("代码片段", "a code snippet") },
   web_search: { category: "web", verb: "webSearch", target: (a, _, lang) => quoted(text(a.query), lang) },
   web_search_status: { category: "web", verb: "inspect", target: fixed("联网搜索状态", "web search status") },
+  web_fetch: { category: "web", verb: "read", target: (a, _, lang) => (text(a.url) ? displayUrl(text(a.url)) : lang === "zh" ? "网页" : "a page") },
   browser_open: { category: "browser", verb: "open", target: (a, _, lang) => (text(a.url) ? displayUrl(text(a.url)) : lang === "zh" ? "浏览器" : "the browser") },
   browser_navigate: { category: "browser", verb: "open", target: (a, _, lang) => (text(a.url) ? displayUrl(text(a.url)) : lang === "zh" ? "网页" : "a page") },
   browser_switch_tab: { category: "browser", verb: "switchTab", target: (a, _, lang) => (text(a.url) ? displayUrl(text(a.url)) : lang === "zh" ? "另一个标签页" : "another tab") },

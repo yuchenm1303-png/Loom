@@ -23,11 +23,21 @@ def failed_commands(events):
     return failures
 
 
+#: Refused repeats in a row, with no call that ran in between, after which the turn is stopped.
+REFUSALS_BEFORE_STOP = 3
+
+
 def unresolved_operation_loop(events) -> str | None:
     failures: dict[str, int] = {}
     thresholds: dict[str, int] = {}
+    refused = 0
     for event in events:
         kind = getattr(event.kind, "value", event.kind)
+        if kind == "tool_failed" and (event.data.get("data") or {}).get("failure_kind") == "repeat_refused":
+            refused += 1
+            continue
+        if kind in ("tool_completed", "tool_failed", "turn_diff_updated", "user_message"):
+            refused = 0
         if kind in ("turn_diff_updated", "user_message"):
             failures.clear()
         elif kind == "tool_completed" and event.data.get("tool") == "exec":
@@ -60,6 +70,8 @@ def unresolved_operation_loop(events) -> str | None:
             thresholds[operation] = threshold
     # Evaluate the final state: a later successful observation or workspace
     # change can settle a failure sequence earlier in this same event batch.
+    if refused >= REFUSALS_BEFORE_STOP:
+        return "repeat:refused"
     for operation, count in failures.items():
         if count >= thresholds[operation]:
             return str(operation)

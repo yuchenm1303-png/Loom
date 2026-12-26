@@ -143,6 +143,13 @@ class TurnRunner:
                             "The same command failed twice. Further retries were blocked. Check the last "
                             "diagnostic above and change the arguments or use a different tool."
                         )
+                    elif blocked_operation.startswith("repeat:"):
+                        session.final_text = (
+                            "模型一直在重复同一个查询，已停下这一轮，查到的内容都保留着。可以换个说法，或换一个能力更强的模型再试。"
+                            if session.communication_language == "zh" else
+                            "The model kept asking for the same thing again, so this turn was stopped. What it had "
+                            "already found is kept. Rephrase the request or try a stronger model."
+                        )
                     return rt._limit(session, session.final_text, "no_progress")
                 if rt.limits.max_model_steps > 0 and session.model_steps >= rt.limits.max_model_steps:
                     return rt._limit(session, "model step limit reached", "model_steps")

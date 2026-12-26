@@ -18,6 +18,17 @@ Restart the host after changing the environment.
   may add a model round and change the cache prefix.
 - Automatic titles wait while the same session is running or awaiting approval.
   This does not arbitrate requests across unrelated sessions or other clients.
+- `web_search` and `web_fetch` stay available. Search returns leads; `web_fetch`
+  reads the page at an address, in parts sized to the model's per-result limit
+  (`tool_output_token_limit` in the model profile).
+- The mid-turn progress reminder is left out: a small model reads a trailing user
+  item as a new message from the person and starts the task over.
+
+For every model, a third identical lookup in one turn (a web search, a page
+read, a tool search, reading a saved result) with nothing done in between is not
+run, and three such refusals in a row end the turn. Reading files is only warned
+about, since a file can change on its own; tools that wait or watch are not
+affected.
 
 To compare performance, use a new session per mode with identical tools and
 prompt, and record model input tokens, cached tokens, prompt evaluation time

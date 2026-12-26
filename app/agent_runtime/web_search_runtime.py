@@ -4,6 +4,7 @@ import threading
 
 from .memory_configured_runtime import ConfiguredSemanticMemoryRuntime
 from .tools import ToolRegistry
+from .web_fetch import page_reader, web_fetch_tool
 from .web_search import (
     WebSearchProvider,
     web_search_provider_from_env,
@@ -91,7 +92,11 @@ class WebSearchRuntime(_DefaultSemanticMemoryRuntime):
         """
 
         keep = [tool for tool in self.tools.all() if tool.name not in _WEB_SEARCH_TOOL_NAMES]
-        keep.extend(web_search_tools(self.web_search_provider))
+        read_page = page_reader()
+        keep.extend(web_search_tools(self.web_search_provider, read_page))
+        # Reading a page needs no search key, so it is there with or without a provider.
+        if not any(tool.name == "web_fetch" for tool in keep):
+            keep.append(web_fetch_tool(read_page))
         self.tools = ToolRegistry(tuple(keep))
 
     def web_search_install_provider(

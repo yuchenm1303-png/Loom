@@ -97,7 +97,8 @@ def _runtime(store) -> AgentRuntime:
 
 
 def _prepared(effect: ToolEffect) -> SimpleNamespace:
-    return SimpleNamespace(call=ToolCall(call_id="x", name="read", arguments={"path": "a"}), tool=SimpleNamespace(effect=effect))
+    tool = SimpleNamespace(effect=effect, reads_only=effect is ToolEffect.READ_ONLY)
+    return SimpleNamespace(call=ToolCall(call_id="x", name="read", arguments={"path": "a"}), tool=tool)
 
 
 @pytest.mark.parametrize("effect", [ToolEffect.READ_ONLY, ToolEffect.SENSITIVE])

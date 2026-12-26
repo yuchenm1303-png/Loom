@@ -39,7 +39,7 @@ def tool_capability_name(tool_name: str) -> str:
         return "computerUse"
     if name.startswith("browser_"):
         return "browserUse"
-    if name.startswith("web_search"):
+    if name.startswith("web_search") or name == "web_fetch":
         return "webSearch"
     if name.startswith("mcp."):
         return "mcp"
@@ -161,6 +161,17 @@ def _approx_model_tokens(value: str) -> int:
     return max(1, (len(str(value or "").encode("utf-8")) + 2) // 3)
 
 
+def model_text_budget(context: "ToolContext") -> int | None:
+    """Bytes of text, as JSON, that reach the model whole from one result; None when the limit is unknown.
+
+    A tool returning long text sizes it to this, so it chooses what is left out instead of
+    ``model_payload`` cutting the middle from it.
+    """
+
+    limit = context.service("tool_output_token_limit", required=False)
+    return max(600, int(limit) * 3 - 540) if limit else None
+
+
 def _truncate_middle_for_model(value: str, max_tokens: int) -> str:
     """Retain both the beginning and the outcome-bearing tail of a tool result."""
 
@@ -200,6 +211,7 @@ class ToolResult:
         *,
         max_tokens: int | None = None,
         max_chars: int | None = None,
+        call_id: str = "",
     ) -> str:
         """Return the bounded copy stored in active model history.
 
@@ -229,25 +241,34 @@ class ToolResult:
             # a head+tail preview. Command/test failures usually live at the tail.
             preview_budget = max(96, token_limit - 180)
             preview = _truncate_middle_for_model(self.content, preview_budget)
-            projected = {
-                "ok": bool(self.ok),
-                "content": preview,
-                "data": {
-                    "truncated": True,
-                    "truncation": "head_tail",
-                    "original_approx_tokens": original_tokens,
-                    "model_context_token_limit": token_limit,
-                    "exact_result_remains_in_durable_transcript": True,
-                },
-            }
-            bounded = json.dumps(projected, ensure_ascii=False, separators=(",", ":"))
+
+            def project(text: str) -> str:
+                if text == self.content:
+                    # Only the structured fields were too big. Saying "truncated" over text that is all there
+                    # sends a model back to read what it already has.
+                    note: dict[str, Any] = {"data_omitted": True}
+                else:
+                    note = {
+                        "truncated": True,
+                        "truncation": "head_tail",
+                        "original_approx_tokens": original_tokens,
+                        "model_context_token_limit": token_limit,
+                    }
+                note["exact_result_remains_in_durable_transcript"] = True
+                if call_id:
+                    # A chat template may not show the model its own call ids, and read_durable_tool_result
+                    # needs this one to hand back what was left out.
+                    note["call_id"] = call_id
+                return json.dumps({"ok": bool(self.ok), "content": text, "data": note},
+                                  ensure_ascii=False, separators=(",", ":"))
+
+            bounded = project(preview)
             if _approx_model_tokens(bounded) > token_limit:
                 tighter_budget = max(
                     32,
                     preview_budget - (_approx_model_tokens(bounded) - token_limit) - 16,
                 )
-                projected["content"] = _truncate_middle_for_model(self.content, tighter_budget)
-                bounded = json.dumps(projected, ensure_ascii=False, separators=(",", ":"))
+                bounded = project(_truncate_middle_for_model(self.content, tighter_budget))
             return bounded
 
         if max_chars is None:
@@ -291,6 +312,10 @@ class AgentTool:
     read_only: bool | None = None
     # Reaches outside this computer (the web, a remote service).
     open_world: bool = False
+    # Asking again with the same arguments, with nothing done in between, gets the same answer (a web search, a
+    # saved result). The runtime refuses the third such ask in a turn. Never set it on anything that waits or
+    # watches, or on a file read: a file can change on its own.
+    stable_answer: bool = False
 
     def __post_init__(self) -> None:
         name = str(self.name or "").strip()
@@ -309,6 +334,7 @@ class AgentTool:
         object.__setattr__(self, "exposure", ToolExposure(self.exposure))
         object.__setattr__(self, "supports_parallel_tool_calls", bool(self.supports_parallel_tool_calls))
         object.__setattr__(self, "open_world", bool(self.open_world))
+        object.__setattr__(self, "stable_answer", bool(self.stable_answer))
 
     @property
     def reads_only(self) -> bool:
@@ -317,8 +343,16 @@ class AgentTool:
 
     def started_marks(self) -> dict[str, bool]:
         """What every tool_started event records about the tool beyond its effect: a read from outside this
-        computer is marked, so a long goal can tell a literature search by what the tool is, not by its name."""
-        return {"lookup": True} if self.reads_only and self.open_world else {}
+        computer is marked, so a long goal can tell a literature search by what the tool is, not by its name.
+        Repeat handling reads the other two: a read that needs permission, and an answer that will not change."""
+        marks: dict[str, bool] = {}
+        if self.reads_only and self.effect is not ToolEffect.READ_ONLY:
+            marks["reads_only"] = True
+        if self.reads_only and self.open_world:
+            marks["lookup"] = True
+        if self.stable_answer:
+            marks["stable_answer"] = True
+        return marks
 
     def definition(self) -> ToolDefinition:
         return ToolDefinition(

@@ -407,7 +407,8 @@ def _context_event_projection(payload):
                                              "subject_snapshot", "acceptance_evidence", "check_kind", "evidence_refs",
                                              "definition_fingerprint", "definition_changed") if key in data}
     elif kind == "tool_started":
-        selected = {key: data[key] for key in ("call_id", "tool", "effect", "call_fingerprint", "repeat_count") if key in data}
+        selected = {key: data[key] for key in ("call_id", "tool", "effect", "call_fingerprint", "repeat_count",
+                                              "reads_only", "stable_answer") if key in data}
     elif kind == "turn_started":  # who started a turn: a task list belongs to the person's request it serves
         selected = {key: data[key] for key in ("source", "retrying_failed_input") if key in data}
     elif kind == "tool_failed":

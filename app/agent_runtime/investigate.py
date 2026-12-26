@@ -35,7 +35,7 @@ from .tools import AgentTool, ToolResult
 
 ROLE = "investigator"
 READ_TOOLS = ("list_workspace_files", "read_workspace_text", "search_workspace_text", "search_memory", "read_memory",
-              "web_search")
+              "web_search", "web_fetch")
 WORKSPACE_READS = frozenset({"list_workspace_files", "read_workspace_text", "search_workspace_text"})
 MIN_QUESTION = 20
 ANSWER_CHARS = 4000

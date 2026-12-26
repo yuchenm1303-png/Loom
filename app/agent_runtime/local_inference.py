@@ -30,5 +30,5 @@ def local_inference(session: AgentSession) -> bool:
 CORE_TOOLS = frozenset({
     "tool_search", "exec", "exec_wait", "exec_write", "exec_interrupt", "exec_terminate",
     "apply_patch", "list_workspace_files", "read_workspace_text", "search_workspace_text",
-    "read_durable_tool_result", "update_plan", "manage_plan", "web_search",
+    "read_durable_tool_result", "update_plan", "manage_plan", "web_search", "web_fetch",
 })

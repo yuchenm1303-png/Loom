@@ -112,6 +112,7 @@ def durable_tool_result_tool(store: FileAgentSessionStore) -> AgentTool:
         handler=read_result,
         effect=ToolEffect.READ_ONLY,
         supports_parallel_tool_calls=True,
+        stable_answer=True,
     )
 
 

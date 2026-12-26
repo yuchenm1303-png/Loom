@@ -222,6 +222,8 @@ export function activityIdentity(item: TranscriptItem): ActivityIdentity {
     || /^(read|write|edit)[_.-].*file/.test(name)
   ) return IDENTITIES.workspace;
 
+  if (name === "web_fetch") return IDENTITIES.browser;
+
   if (
     name === "web_search"
     || name === "search_web"
@@ -293,6 +295,7 @@ export function activityToolLabel(item: TranscriptItem): string {
   if (!raw) return identity.label;
   if (name === "computer_action") return "电脑操作";
   if (name === "web_search") return "联网搜索";
+  if (name === "web_fetch") return "读取网页";
   if (name === "calculator") return "计算器";
   if (name === "spawn_agent") return "启动子代理";
 

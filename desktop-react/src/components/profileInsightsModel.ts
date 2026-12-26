@@ -172,6 +172,7 @@ const TOOL_LABELS: Record<string, readonly [string, string]> = {
   list_workspace_files: ["浏览目录", "List files"],
   list_workspace_processes: ["查看进程", "List processes"],
   web_search: ["网页搜索", "Web search"],
+  web_fetch: ["读取网页", "Read page"],
   tool_search: ["查找工具", "Find tools"],
   browser_open: ["打开网页", "Open page"],
   browser_navigate: ["打开网页", "Open page"],

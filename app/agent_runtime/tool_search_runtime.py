@@ -115,6 +115,7 @@ class ToolSearchRuntime(ConfiguredMCPRuntime):
             effect=ToolEffect.READ_ONLY,
             supports_parallel_tool_calls=True,
             exposure=ToolExposure.DIRECT,
+            stable_answer=True,
         )
 
     def _search_tools(self, context: ToolContext, arguments: dict[str, Any]) -> ToolResult:
