@@ -7,7 +7,7 @@ const { chromium } = await import(process.env.LOOM_PLAYWRIGHT_MODULE || "playwri
 const browser = await chromium.launch({ executablePath: process.env.LOOM_CHROMIUM_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true, ignoreDefaultArgs: ["--hide-scrollbars"] });
 const origin = process.env.LOOM_TEST_ORIGIN || "http://127.0.0.1:5199";
 const errors = [];
-async function open(query = "", { height = 792, older = false } = {}) {
+async function open(query = "", { height = 792, older = false, noTranslate = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 360, height }, hasTouch: true, isMobile: true, colorScheme: "dark" });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
@@ -19,6 +19,7 @@ async function open(query = "", { height = 792, older = false } = {}) {
     const clear = CanvasRenderingContext2D.prototype.clearRect;
     CanvasRenderingContext2D.prototype.clearRect = function (...args) { if (this.canvas.isConnected) window.__drawn += 1; return clear.apply(this, args); };
   });
+  if (noTranslate) await page.addInitScript(() => { const has = CSS.supports.bind(CSS); CSS.supports = (...args) => args[0] !== "translate" && has(...args); });
   if (older) await page.route(/\.css(\?|$)/, async (route) => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace(/scrollbar-(?=width|color)/g, "--unknown-") }); });
   await page.goto(`${origin}/scripts/fixtures/mobile.html${query}`);
   await page.locator('.m-body[data-side="0"] .m-row').first().waitFor();
@@ -46,7 +47,7 @@ const drawn = (page) => page.evaluate(() => window.__drawn);
 /** The box a finger moves here, how far it can go, and where its last piece is: what is put in above it does not count. */
 const box = (page, selector) => ({
   to: (place) => page.locator(selector).last().evaluate((element, place) => { element.scrollTop = place === "end" ? element.scrollHeight : place; }, place),
-  at: () => page.locator(selector).last().evaluate((element) => ({ top: Math.round(element.scrollTop), last: Math.round([...element.querySelectorAll("[data-thread], .turn-block")].at(-1)?.getBoundingClientRect().top ?? 0), end: element.scrollHeight - element.clientHeight, height: element.clientHeight, free: getComputedStyle(element).overflowY !== "hidden" && !element.style.transform })),
+  at: () => page.locator(selector).last().evaluate((element) => ({ top: Math.round(element.scrollTop), last: Math.round([...element.querySelectorAll("[data-thread], .turn-block")].at(-1)?.getBoundingClientRect().top ?? 0), end: element.scrollHeight - element.clientHeight, height: element.clientHeight, free: getComputedStyle(element).overflowY !== "hidden" && !element.style.translate && !element.style.transform, give: Math.round(new DOMMatrixReadOnly(getComputedStyle(element).transform).m42 + (parseFloat(getComputedStyle(element).translate.split(" ")[1] ?? "0") || 0)) })),
 });
 /** What the computer says about a conversation while the page is open. */
 const hear = (page, id, title, status) => page.evaluate(([id, title, status]) => {
@@ -133,6 +134,40 @@ const checks = {
     await read(talk.page, /升级 Electron 44/);
     await tried(talk, "a conversation", ".m-screen .transcript-scroll");
     return talk.page;
+  },
+  async "a page gives at its ends: under the finger, and when it arrives at speed"() {
+   for (const older of [false, true]) {
+    const { page, touch, move } = await open("?heavy=1", { height: 640, noTranslate: older });
+    await page.waitForTimeout(1200); // it still grows in its first moments
+    const its = box(page, '.m-body[data-side="0"]');
+    for (const end of ["end", 0]) {
+      const way = end === "end" ? 1 : -1, sign = (y) => 320 + way * y;
+      await its.to(end); await page.waitForTimeout(500);
+      await touch("touchStart", sign(60)); await move(sign(60), sign(0)); await move(sign(0), sign(-20)); await page.waitForTimeout(60);
+      const some = -way * (await its.at()).give;
+      await move(sign(-20), sign(-140)); await page.waitForTimeout(60);
+      const more = -way * (await its.at()).give;
+      assert.ok(some > 8 && more > some + 8 && more < 130, `it goes on under the finger, ever harder: ${some}, ${more}`);
+      await touch("touchEnd"); await page.waitForTimeout(900);
+      assert.equal((await its.at()).give, 0, "and is home again");
+      // Thrown at the end from 140 px away.
+      const { end: length } = await its.at();
+      await page.locator('.m-body[data-side="0"]').evaluate((element) => { window.__give = []; const look = () => { const style = getComputedStyle(element); window.__give.push(new DOMMatrixReadOnly(style.transform).m42 + (parseFloat(style.translate.split(" ")[1] ?? "0") || 0)); requestAnimationFrame(look); }; look(); });
+      // On a busy machine the finger may lift so late that it is no throw: then once more.
+      for (let tries = 0, there = false; !there && tries < 4; tries += 1) {
+        await its.to(end === "end" ? length - 140 : 140); await page.waitForTimeout(700);
+        await touch("touchStart", sign(80)); await move(sign(80), sign(-60), 6); await touch("touchEnd");
+        await page.waitForTimeout(1600);
+        const { top } = await its.at();
+        there = end === "end" ? top >= length - 1 : top === 0;
+      }
+      const most = await page.evaluate((way) => Math.max(...window.__give.map((give) => -way * give)), way);
+      assert.ok(most > 4 && most < 70, `it runs over by a little: ${most} px`);
+      assert.equal((await its.at()).give, 0, "and is home again");
+    }
+    if (older) return page;
+    await page.context().close();
+   }
   },
   async "a sheet that was pulled down a little can be scrolled on by the same finger"() {
     const { page, touch, move } = await open("", { height: 520 });

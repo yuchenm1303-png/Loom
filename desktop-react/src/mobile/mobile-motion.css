@@ -96,7 +96,7 @@ html[data-loom-surface="mobile"] .m-branch-ports button, html[data-loom-surface=
 .m-goal-phases li, .m-goal-mark { transition: background-color var(--loom-dur-base) var(--loom-ease-out), color var(--loom-dur-base) var(--loom-ease-out); }
 .m-goal-state { transition: color var(--loom-dur-base) var(--loom-ease-out); }
 
-/* What a finger scrolls or drags away is a layer of its own from the start (motion.ts). */
+/* What a finger scrolls or drags away is a layer of its own from the start (rubberBand.ts, motion.ts). */
 .m-body[data-side="0"], .m-build-stage, .m-stage .transcript-scroll, .m-sheet { will-change: transform; }
 
 /* The companion never slides from one place to another: she goes out and comes in. */
