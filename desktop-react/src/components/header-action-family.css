@@ -24,14 +24,6 @@ html[data-loom-theme="light"] .app-shell .thread-header .polished-thread-header-
   transition: color var(--loom-dur-fast) ease, background-color var(--loom-dur-fast) ease,
     border-color var(--loom-dur-fast) ease, box-shadow var(--loom-dur-fast) ease;
 }
-.app-shell .thread-header .polished-thread-header-actions > .thread-header-icon-button {
-  width: 30px;
-  flex: 0 0 30px;
-}
-.app-shell .thread-header .polished-thread-header-actions > .thread-review-button {
-  gap: 7px;
-  font-weight: 600;
-}
 .app-shell .thread-header .polished-thread-header-actions > :is(.thread-review-button, .thread-header-icon-button) > svg {
   width: 18px;
   height: 18px;
@@ -56,11 +48,6 @@ html[data-loom-theme="light"] .app-shell .thread-header .polished-thread-header-
   outline: 2px solid var(--header-accent);
   outline-offset: 3px;
 }
-.app-shell .thread-header .polished-thread-header-actions .thread-review-button :is(.thread-review-count, .thread-agent-count, .thread-artifact-count) {
-  color: inherit;
-  opacity: .8;
-  font-weight: 600;
-}
 
 /* Status remains semantic, but shares the row's neutral surface and baseline. */
 .app-shell .thread-header .polished-thread-header-actions > .thread-status-chip {
@@ -77,17 +64,6 @@ html[data-loom-theme="light"] .app-shell .thread-header .polished-thread-header-
 .app-shell .thread-header .polished-thread-header-actions > .thread-status-chip.ready .thread-status-orb {
   background: #719782;
   color: #719782;
-}
-.app-shell .thread-header .polished-thread-header-actions > .thread-header-divider {
-  height: 16px;
-  opacity: .65;
-}
-.app-shell .thread-header .polished-thread-header-actions .thread-account-avatar-image,
-.app-shell .thread-header .polished-thread-header-actions .thread-account-initial {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  font-size: 10px;
 }
 
 @media (prefers-reduced-motion: reduce) {

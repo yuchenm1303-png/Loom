@@ -31,12 +31,10 @@ body {
 /* Conversation header ---------------------------------------------------- */
 .thread-heading strong { font-size: 15px !important; }
 .thread-heading span { font-size: 13px !important; }
-.running-pill { font-size: 12px !important; }
 .thread-title-line strong { font-size: 15px !important; }
 .workspace-leaf { font-size: 13px !important; }
 .workspace-full-path { font-size: 12px !important; }
-.thread-status-chip,
-.thread-meta-chip { font-size: 12px !important; }
+.thread-status-chip { font-size: 12px !important; }
 
 /* The conversation home sizes its text from the tokens above
    (components/conversation-home.css, home-token-activity.css). */
@@ -44,9 +42,6 @@ body {
 /* Main transcript -------------------------------------------------------- */
 .user-message,
 .assistant-message { font-size: var(--loom-chat-font-size, 14px) !important; }
-.streaming-placeholder { font-size: 13px !important; }
-.disclosure-trigger { font-size: 13px !important; }
-.reasoning-copy { font-size: 15px !important; }
 .activity-title { font-size: 14px !important; }
 .activity-status { font-size: 12px !important; }
 .activity-output,
@@ -69,14 +64,10 @@ body {
 .composer-hint { font-size: 12px !important; }
 
 /* Model manager ---------------------------------------------------------- */
-.model-compact-current strong { font-size: 13px !important; }
-.model-compact-current span:not(.model-compact-icon) { font-size: 12px !important; }
 
 /* Run progress ----------------------------------------------------------- */
-.run-progress-brand { font-size: 12px !important; }
 .run-progress-phase { font-size: 13px !important; }
 .run-progress-meta { font-size: var(--loom-font-micro) !important; }
-.run-progress-frame.bottom .run-progress-brand,
 .run-progress-frame.bottom .run-progress-phase { font-size: 12px !important; }
 .run-progress-frame.bottom .run-progress-meta { font-size: var(--loom-font-micro) !important; }
 
@@ -96,11 +87,7 @@ body {
 .runtime-footer { font-size: 12px !important; }
 
 /* Legacy/fallback inspector selectors still present in the shell CSS. */
-.inspector-header strong { font-size: 14px !important; }
 .inspector-tabs button { font-size: 12px !important; }
-.inspector-empty { font-size: 13px !important; }
-.inspector-row-title { font-size: 13px !important; }
-.inspector-row-meta { font-size: 12px !important; }
 
 /* Sub-agent panel: the one dock whose cards, filter bar and status pills were still 8.4-10.25px.
    Count badges keep their own compact step (--loom-font-badge), like the inspector's tab counts. */
@@ -134,19 +121,14 @@ body {
 .settings-detail-row strong,
 .capability-title-line strong,
 .safety-summary strong,
-.plugin-row strong,
 .permission-card strong { font-size: 14px !important; }
 .settings-detail-row span,
 .capability-copy span:not(.settings-status-pill),
 .settings-callout span,
 .settings-callout-inline span,
-.model-summary-copy > span:last-child,
 .safety-summary span,
-.plugin-row span:not(.settings-status-pill),
 .permission-card span:not(.settings-status-pill) { font-size: 13px !important; }
 .settings-detail-row code { font-size: 13px !important; }
-.settings-option-card strong { font-size: 14px !important; }
-.settings-option-card span { font-size: 13px !important; }
 .settings-status-pill { font-size: 12px !important; }
 
 /* Generic semantic small text ------------------------------------------- */
@@ -169,7 +151,6 @@ body {
 @media (max-width: 760px) {
   /* Compact windows may hide low-priority labels, but visible text should remain readable. */
   .workspace-leaf { font-size: 12px !important; }
-  .run-progress-brand { font-size: 11.5px !important; }
   .run-progress-phase { font-size: 13px !important; }
   .run-progress-meta { font-size: 11.5px !important; }
 }

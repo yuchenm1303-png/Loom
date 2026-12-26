@@ -64,14 +64,6 @@ html[data-loom-reduced-motion="true"] .artifact-library-card { animation: none; 
   background: var(--pl-well);
 }
 
-.artifact-preview-frame {
-  width: 100%;
-  height: 100%;
-  display: block;
-  border: 0;
-  background: #fff;
-}
-
 .artifact-preview-state {
   position: absolute;
   inset: 0;
@@ -120,15 +112,6 @@ html[data-loom-reduced-motion="true"] .artifact-library-card { animation: none; 
   color: var(--pl-danger);
 }
 
-.artifact-preview-spinner {
-  width: 18px;
-  height: 18px;
-  border: 2px solid rgba(139,124,246,.16);
-  border-top-color: rgba(139,124,246,.72);
-  border-radius: 50%;
-  animation: li-spin var(--ic-t-spin) linear infinite;
-}
-
 body.loom-artifact-dock-resizing {
   cursor: col-resize !important;
   user-select: none !important;
@@ -153,14 +136,4 @@ body.loom-artifact-dock-resizing * {
     padding-right: 0;
   }
 
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .artifact-preview-spinner {
-    animation: none !important;
-  }
-}
-
-html[data-loom-reduced-motion="true"] .artifact-preview-spinner {
-  animation: none !important;
 }

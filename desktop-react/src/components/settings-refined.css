@@ -166,19 +166,8 @@ html[data-loom-theme="light"] .settings-host {
   background: var(--sr-hover);
 }
 
-.settings-shell.settings-refined .settings-brand-orb {
-  color: var(--sr-accent-ink);
-  border: 1px solid color-mix(in srgb, var(--sr-accent) 30%, transparent);
-  background: var(--sr-accent-soft);
-  box-shadow: none;
-}
-
 /* The gear: a touch larger than a nav icon, on a lighter stroke so its teeth stay
    crisp at this size (the alignment sheet pins every orb glyph to 16px). */
-.settings-shell.settings-refined .settings-brand-orb > svg {
-  width: 18px;
-  height: 18px;
-}
 
 .settings-shell.settings-refined .settings-sidebar-title strong {
   color: var(--sr-ink);
@@ -399,31 +388,27 @@ html[data-loom-theme="light"] .settings-host {
 
 .settings-shell.settings-refined .mature-preference-row,
 .settings-shell.settings-refined .settings-detail-row,
-.settings-shell.settings-refined .capability-row,
-.settings-shell.settings-refined .plugin-row {
+.settings-shell.settings-refined .capability-row {
   border-color: var(--sr-line-soft);
   transition: background-color var(--loom-dur-fast) ease;
 }
 
 .settings-shell.settings-refined .mature-preference-row:hover,
-.settings-shell.settings-refined .capability-list .capability-row:hover,
-.settings-shell.settings-refined .plugin-row:hover {
+.settings-shell.settings-refined .capability-list .capability-row:hover {
   background-color: var(--sr-hover);
 }
 
 .settings-shell.settings-refined .mature-preference-copy strong,
 .settings-shell.settings-refined .settings-detail-row strong,
 .settings-shell.settings-refined .capability-title-line strong,
-.settings-shell.settings-refined .capability-list .capability-title-line strong,
-.settings-shell.settings-refined .plugin-row strong {
+.settings-shell.settings-refined .capability-list .capability-title-line strong {
   color: var(--sr-ink);
 }
 
 .settings-shell.settings-refined .mature-preference-copy span,
 .settings-shell.settings-refined .settings-detail-row > div > span,
 .settings-shell.settings-refined .capability-copy > span:not(.settings-status-pill),
-.settings-shell.settings-refined .capability-list .capability-copy > span,
-.settings-shell.settings-refined .plugin-row span:not(.settings-status-pill) {
+.settings-shell.settings-refined .capability-list .capability-copy > span {
   color: var(--sr-ink-3);
 }
 
@@ -445,10 +430,7 @@ html[data-loom-theme="light"] .settings-host {
 /* Icon tiles: a glyph in the muted ink on the faintest plate; colour is for state, not for decoration. */
 .settings-shell.settings-refined .mature-preference-icon,
 .settings-shell.settings-refined .capability-icon,
-.settings-shell.settings-refined .capability-list .capability-icon,
-.settings-shell.settings-refined .general-default-card-icon,
-.settings-shell.settings-refined .general-overview-icon,
-.settings-shell.settings-refined .model-summary-icon {
+.settings-shell.settings-refined .capability-list .capability-icon {
   color: var(--sr-ink-3);
   border: 1px solid transparent;
   background: var(--sr-hover);
@@ -541,9 +523,7 @@ html[data-loom-theme="light"] .settings-host {
 /* -------------------------------------------------------------------------- */
 
 .settings-shell.settings-refined .mature-action-button,
-.settings-shell.settings-refined .mature-model-card button,
-.settings-shell.settings-refined .general-copy-button,
-.settings-shell.settings-refined .general-reset-button {
+.settings-shell.settings-refined .general-copy-button {
   min-height: 34px;
   border: 1px solid var(--sr-line-strong);
   border-radius: 9px;
@@ -557,9 +537,7 @@ html[data-loom-theme="light"] .settings-host {
 }
 
 .settings-shell.settings-refined .mature-action-button:hover:not(:disabled),
-.settings-shell.settings-refined .mature-model-card button:hover:not(:disabled),
-.settings-shell.settings-refined .general-copy-button:hover,
-.settings-shell.settings-refined .general-reset-button:hover {
+.settings-shell.settings-refined .general-copy-button:hover {
   border-color: color-mix(in srgb, var(--sr-ink) 24%, transparent);
   background: color-mix(in srgb, var(--sr-ink) 5%, var(--sr-raised));
   color: var(--sr-ink);
@@ -784,81 +762,6 @@ html[data-loom-theme="light"] .settings-host {
   border-radius: 16px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--sr-accent) 6%, var(--sr-card)), var(--sr-card) 62%);
   box-shadow: var(--sr-shadow-card);
-}
-
-.settings-shell.settings-refined .general-overview-copy strong,
-.settings-shell.settings-refined .general-default-card strong,
-.settings-shell.settings-refined .general-quick-card strong {
-  color: var(--sr-ink);
-}
-
-.settings-shell.settings-refined .general-overview-copy p,
-.settings-shell.settings-refined .general-default-card p,
-.settings-shell.settings-refined .general-default-card label,
-.settings-shell.settings-refined .general-quick-card span,
-.settings-shell.settings-refined .general-stat span {
-  color: var(--sr-ink-3);
-}
-
-.settings-shell.settings-refined .general-stat-grid {
-  border: 1px solid var(--sr-line-soft);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--sr-inset) 40%, var(--sr-card));
-}
-
-.settings-shell.settings-refined .general-stat {
-  background: transparent;
-}
-
-.settings-shell.settings-refined .general-stat:nth-child(odd) {
-  border-right-color: var(--sr-line-soft);
-}
-
-.settings-shell.settings-refined .general-stat:nth-child(-n + 2) {
-  border-bottom-color: var(--sr-line-soft);
-}
-
-.settings-shell.settings-refined .general-stat > svg {
-  color: var(--sr-accent);
-}
-
-.settings-shell.settings-refined .general-stat strong {
-  color: var(--sr-ink);
-}
-
-.settings-shell.settings-refined .general-default-card,
-.settings-shell.settings-refined .general-quick-card {
-  border: 1px solid var(--sr-line);
-  border-radius: 13px;
-  background: var(--sr-card);
-  box-shadow: var(--sr-shadow-card);
-  transition:
-    border-color var(--loom-dur-fast) ease,
-    background-color var(--loom-dur-fast) ease,
-    transform var(--loom-dur-base) var(--loom-ease-out);
-}
-
-.settings-shell.settings-refined button.general-default-card:hover,
-.settings-shell.settings-refined .general-quick-card:hover {
-  border-color: var(--sr-line-strong);
-  background: var(--sr-card);
-  transform: none;
-  box-shadow: var(--sr-shadow-card);
-}
-
-.settings-shell.settings-refined .general-default-card-head > svg:last-child,
-.settings-shell.settings-refined .general-quick-card > svg:last-child {
-  color: var(--sr-ink-4);
-  transition: color var(--loom-dur-fast) ease;
-}
-
-.settings-shell.settings-refined button.general-default-card:hover .general-default-card-head > svg:last-child,
-.settings-shell.settings-refined .general-quick-card:hover > svg:last-child {
-  color: var(--sr-accent);
-}
-
-.settings-shell.settings-refined .general-quick-card > svg:first-child {
-  color: var(--sr-accent);
 }
 
 /* -------------------------------------------------------------------------- */

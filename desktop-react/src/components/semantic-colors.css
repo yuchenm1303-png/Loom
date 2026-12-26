@@ -60,27 +60,23 @@ html[data-loom-theme="light"] {
 /* Diff / file-change counters. */
 .review-additions,
 .review-file-stats b,
-.review-tree-stats b,
-.inline-diff-tool .diff-added {
+.review-tree-stats b {
   color: var(--semantic-success-strong) !important;
 }
 
 .review-deletions,
 .review-file-stats em,
-.review-tree-stats em,
-.inline-diff-tool .diff-removed {
+.review-tree-stats em {
   color: var(--semantic-danger-strong) !important;
 }
 
 /* Full review diff: the row carries a light tint of its meaning, the code keeps the reading ink. */
-.review-code-row.is-add,
-.inline-diff-row.is-add {
+.review-code-row.is-add {
   background: var(--semantic-success-fill) !important;
   color: var(--loom-workspace-ink) !important;
 }
 
-.review-code-row.is-delete,
-.inline-diff-row.is-delete {
+.review-code-row.is-delete {
   background: var(--semantic-danger-fill) !important;
   color: var(--loom-workspace-ink) !important;
 }
@@ -88,66 +84,54 @@ html[data-loom-theme="light"] {
 /* On the light review surface the row is a light wash of its meaning and the
    line keeps the reading ink (a green or red line of code is harder to read
    and says what the marker and the wash already say). */
-html[data-loom-theme="light"] .review-code-row.is-add,
-html[data-loom-theme="light"] .inline-diff-row.is-add {
+html[data-loom-theme="light"] .review-code-row.is-add {
   background: rgba(22, 139, 82, .07) !important;
   color: var(--loom-workspace-ink) !important;
 }
 
 html[data-loom-theme="light"] .review-code-row.is-add code,
-html[data-loom-theme="light"] .inline-diff-row.is-add code,
-html[data-loom-theme="light"] .review-code-row.is-delete code,
-html[data-loom-theme="light"] .inline-diff-row.is-delete code {
+html[data-loom-theme="light"] .review-code-row.is-delete code {
   background: transparent !important;
   color: inherit !important;
 }
 
-html[data-loom-theme="light"] .review-code-row.is-delete,
-html[data-loom-theme="light"] .inline-diff-row.is-delete {
+html[data-loom-theme="light"] .review-code-row.is-delete {
   background: rgba(217, 54, 80, .065) !important;
   color: var(--loom-workspace-ink) !important;
 }
 
-html[data-loom-theme="light"] .review-code-row.is-add .review-line-number,
-html[data-loom-theme="light"] .inline-diff-row.is-add .inline-diff-number {
+html[data-loom-theme="light"] .review-code-row.is-add .review-line-number {
   color: #2f9666 !important;
 }
 
-html[data-loom-theme="light"] .review-code-row.is-delete .review-line-number,
-html[data-loom-theme="light"] .inline-diff-row.is-delete .inline-diff-number {
+html[data-loom-theme="light"] .review-code-row.is-delete .review-line-number {
   color: #c45164 !important;
 }
 
-html[data-loom-theme="light"] .review-code-row.is-add .review-line-marker,
-html[data-loom-theme="light"] .inline-diff-row.is-add .inline-diff-marker {
+html[data-loom-theme="light"] .review-code-row.is-add .review-line-marker {
   color: #168b52 !important;
   text-shadow: none;
 }
 
-html[data-loom-theme="light"] .review-code-row.is-delete .review-line-marker,
-html[data-loom-theme="light"] .inline-diff-row.is-delete .inline-diff-marker {
+html[data-loom-theme="light"] .review-code-row.is-delete .review-line-marker {
   color: #d93650 !important;
   text-shadow: none;
 }
 
-.review-code-row.is-add .review-line-number,
-.inline-diff-row.is-add .inline-diff-number {
+.review-code-row.is-add .review-line-number {
   color: color-mix(in srgb, var(--semantic-success-strong) 78%, transparent) !important;
 }
 
-.review-code-row.is-delete .review-line-number,
-.inline-diff-row.is-delete .inline-diff-number {
+.review-code-row.is-delete .review-line-number {
   color: color-mix(in srgb, var(--semantic-danger-strong) 78%, transparent) !important;
 }
 
-.review-code-row.is-add .review-line-marker,
-.inline-diff-row.is-add .inline-diff-marker {
+.review-code-row.is-add .review-line-marker {
   color: var(--semantic-success-strong) !important;
   text-shadow: none;
 }
 
-.review-code-row.is-delete .review-line-marker,
-.inline-diff-row.is-delete .inline-diff-marker {
+.review-code-row.is-delete .review-line-marker {
   color: var(--semantic-danger-strong) !important;
   text-shadow: none;
 }
@@ -259,7 +243,6 @@ html[data-loom-theme="light"] .inline-diff-row.is-delete .inline-diff-marker {
 
 /* Generic semantic utility hooks for current and future components. */
 .status-success,
-.text-success,
 .diff-added,
 .added {
   color: var(--semantic-success-strong) !important;
@@ -267,15 +250,13 @@ html[data-loom-theme="light"] .inline-diff-row.is-delete .inline-diff-marker {
 
 .status-danger,
 .status-error,
-.text-danger,
 .text-error,
 .diff-removed,
 .removed {
   color: var(--semantic-danger-strong) !important;
 }
 
-.status-info,
-.text-info {
+.status-info {
   color: var(--semantic-info) !important;
 }
 

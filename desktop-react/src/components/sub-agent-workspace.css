@@ -439,7 +439,6 @@ html[data-loom-theme="light"] .sub-agent-event {
 
 @media (prefers-reduced-motion: reduce) {
   .sub-agent-workspace,
-.sub-agent-spinner,
 .sub-agent-chevron,
 .sub-agent-detail-grid {
     animation: none !important;

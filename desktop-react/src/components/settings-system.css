@@ -109,7 +109,6 @@
 .settings-shell.settings-refined .models-active-meta > div { padding: 13px 16px; border-color: var(--sr-line-soft); }
 .settings-shell.settings-refined :is(.models-active-meta span, .models-profile-data span) { color: var(--sr-ink-3); text-transform: none; letter-spacing: 0; }
 .settings-shell.settings-refined :is(.models-active-meta code, .models-profile-data code, .models-active-meta strong) { color: var(--sr-ink-2); font-weight: 500; }
-.settings-shell.settings-refined .models-profile-data > div { background: var(--sr-well); border-radius: 6px; }
 .settings-shell.settings-refined .models-capability-row > span { background: transparent; border-color: var(--sr-line); color: var(--sr-ink-3); border-radius: 5px; }
 
 /* Seven live memory values share one compact band on a wide desktop. */
@@ -133,20 +132,12 @@
 .settings-shell.settings-refined .websearch-choice-list { gap: 10px; }
 .settings-shell.settings-refined .websearch-choice { min-height: 76px; padding: 14px; }
 .settings-shell.settings-refined .websearch-choice-title { color: var(--sr-ink); font-weight: 600; }
-.settings-shell.settings-refined .websearch-choice-description { color: var(--sr-ink-3); }
 .settings-shell.settings-refined .websearch-provider-glyph { width: 28px; height: 28px; border-radius: 7px; background: transparent; color: var(--sr-ink-3); border-color: var(--sr-line-strong); }
-.settings-shell.settings-refined .websearch-provider-footer { padding: 12px 0 0; }
 
 /* Permission and shortcut summaries use the same row density as preferences. */
 .settings-shell.settings-refined :is(.permission-overview-card, .shortcuts-overview-card) { min-height: 0; padding: 18px; gap: 20px; }
-.settings-shell.settings-refined .permission-overview-main strong { color: var(--sr-ink); font-size: 18px; font-weight: 600; }
 .settings-shell.settings-refined :is(.permission-overview-main p, .shortcuts-overview-copy > p) { color: var(--sr-ink-3); line-height: 1.55; }
-.settings-shell.settings-refined .permission-overview-facts { border-color: var(--sr-line-soft); background: transparent; }
-.settings-shell.settings-refined .permission-overview-facts > div { padding: 12px 16px; border-color: var(--sr-line-soft); }
-.settings-shell.settings-refined .permission-profile-card { padding: 16px; }
-.settings-shell.settings-refined .permission-profile-head strong { color: var(--sr-ink); font-weight: 600; }
 .settings-shell.settings-refined :is(.permission-profile-card > p, .permission-profile-bullets, .permission-overview-facts span) { color: var(--sr-ink-3); }
-.settings-shell.settings-refined .permission-overview-facts strong { color: var(--sr-ink-2); }
 .settings-shell.settings-refined .shortcuts-overview-copy > strong { font-size: 16px; font-weight: 600; }
 .settings-shell.settings-refined .shortcuts-overview-stats strong { font-size: 20px; font-weight: 600; }
 

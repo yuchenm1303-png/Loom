@@ -1,12 +1,5 @@
 /* Observation branches share the hub's material and scroll within its side column. */
-.bo-nav { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 2px 8px; }
-.bo-nav button { border: 0; border-radius: 6px; background: var(--pf-well); color: var(--pl-secondary); padding: 4px 7px; font: inherit; font-size: 11.5px; cursor: pointer; }
-.bo-nav button:hover, .bo-nav button[aria-pressed="true"] { background: var(--pf-raise); color: var(--pl-ink); }
-.bo-nav button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--pf-live); }
-.bo-nav button:disabled { opacity: .45; cursor: default; }
-.bo-nav button:focus-visible, .bo-panel button:focus-visible, .bo-entry summary:focus-visible { outline: 2px solid var(--pf-live); outline-offset: 2px; }
-.bo-snapshot { flex-basis: 100%; font-size: 11.5px; color: var(--pl-faint); padding: 0 3px 3px; }
-.bo-snapshot[data-offline="true"] { color: var(--pf-warn); }
+.bo-panel button:focus-visible, .bo-entry summary:focus-visible { outline: 2px solid var(--pf-live); outline-offset: 2px; }
 .pf-observation { max-height: min(660px, 78cqh); }
 .pf-observation > .pf-card-head { color: var(--pf-live); }
 .pf-observation > .pf-list { display: block; }

@@ -20,11 +20,7 @@
 
 /* Settings icon tiles: use the same centering model everywhere. */
 .settings-shell .mature-preference-icon,
-.settings-shell .general-default-card-icon,
-.settings-shell .general-overview-icon,
-.settings-shell .capability-icon,
-.settings-shell .model-summary-icon,
-.settings-shell .settings-brand-orb {
+.settings-shell .capability-icon {
   box-sizing: border-box;
   display: grid;
   place-items: center;
@@ -43,17 +39,10 @@
 .settings-shell .settings-nav button,
 .settings-shell .mature-action-button,
 .settings-shell .general-copy-button,
-.settings-shell .general-reset-button,
-.settings-shell .general-quick-card,
-.settings-shell .general-stat,
 .settings-shell .settings-callout,
 .settings-shell .settings-callout-inline,
 .settings-shell .permission-card,
-.settings-shell .plugin-row,
-.settings-shell .capability-row,
-.settings-shell .model-summary-card,
-.settings-shell .mature-model-card-head,
-.settings-shell .mature-shortcut-row {
+.settings-shell .capability-row {
   align-items: center;
 }
 
@@ -62,19 +51,12 @@
 .settings-shell .settings-nav button > svg,
 .settings-shell .mature-action-button > svg,
 .settings-shell .general-copy-button > svg,
-.settings-shell .general-reset-button > svg,
-.settings-shell .general-quick-card > svg,
-.settings-shell .general-stat > svg,
 .settings-shell .settings-callout > svg,
 .settings-shell .settings-callout-inline > svg,
 .settings-shell .permission-card > svg,
 .settings-shell .settings-row-link > svg,
 .settings-shell .mature-preference-icon > svg,
-.settings-shell .general-default-card-icon > svg,
-.settings-shell .general-overview-icon > svg,
-.settings-shell .capability-icon > svg,
-.settings-shell .model-summary-icon > svg,
-.settings-shell .settings-brand-orb > svg {
+.settings-shell .capability-icon > svg {
   display: block;
   align-self: center;
   justify-self: center;
@@ -90,23 +72,7 @@
   height: 30px;
 }
 
-.settings-shell .general-default-card-icon,
 .settings-shell .capability-icon {
-  width: 34px;
-  height: 34px;
-}
-
-.settings-shell .general-overview-icon {
-  width: 34px;
-  height: 34px;
-}
-
-.settings-shell .model-summary-icon {
-  width: 48px;
-  height: 48px;
-}
-
-.settings-shell .settings-brand-orb {
   width: 34px;
   height: 34px;
 }
@@ -116,32 +82,17 @@
   height: 17px;
 }
 
-.settings-shell .general-default-card-icon > svg,
 .settings-shell .capability-icon > svg {
   width: 17px;
   height: 17px;
 }
 
-.settings-shell .general-overview-icon > svg,
-.settings-shell .general-stat > svg,
-.settings-shell .general-quick-card > svg:first-child {
-  width: 18px;
-  height: 18px;
-}
-
-.settings-shell .model-summary-icon > svg {
-  width: 22px;
-  height: 22px;
-}
-
-.settings-shell .settings-brand-orb > svg,
 .settings-shell .settings-nav button > svg,
 .settings-shell .settings-row-link > svg,
 .settings-shell .settings-back > svg,
 .settings-shell .settings-search > svg,
 .settings-shell .mature-action-button > svg,
 .settings-shell .general-copy-button > svg,
-.settings-shell .general-reset-button > svg,
 .settings-shell .settings-callout > svg,
 .settings-shell .settings-callout-inline > svg,
 .settings-shell .permission-card > svg {
@@ -151,8 +102,6 @@
 
 /* Ensure icon columns themselves are centered. */
 .settings-shell .settings-nav button > svg,
-.settings-shell .general-stat > svg,
-.settings-shell .general-quick-card > svg:first-child,
 .settings-shell .permission-card > svg,
 .settings-shell .settings-callout > svg,
 .settings-shell .settings-callout-inline > svg {
@@ -161,8 +110,6 @@
 }
 
 /* Keep chevrons centered without changing their hover animation. */
-.settings-shell .general-default-card-head > svg:last-child,
-.settings-shell .general-quick-card > svg:last-child,
 .settings-shell .settings-row-link > svg {
   align-self: center;
   justify-self: center;

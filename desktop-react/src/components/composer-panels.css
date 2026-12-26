@@ -349,7 +349,6 @@ html[data-loom-theme="light"] .cp-tokens {
 .cp-identity:focus-visible,
 .cp-foot-action:focus-visible,
 .cp-primary:focus-visible,
-.cp-button:focus-visible,
 .cp-chip:focus-visible {
   outline: 2px solid var(--cp-focus);
   outline-offset: -2px;
@@ -839,8 +838,7 @@ html[data-loom-theme="light"] .cp-mark {
 }
 
 /* Buttons inside a panel: one primary, one plain, and the foot's actions. */
-.cp-primary,
-.cp-button {
+.cp-primary {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -871,17 +869,7 @@ html[data-loom-theme="light"] .cp-mark {
   background: color-mix(in srgb, var(--cp-ink) 88%, var(--cp-surface));
 }
 
-.cp-button {
-  background: var(--cp-field);
-  color: var(--cp-ink);
-}
-
-.cp-button:hover:not(:disabled) {
-  background: var(--cp-selected);
-}
-
-.cp-primary:disabled,
-.cp-button:disabled {
+.cp-primary:disabled {
   cursor: default;
   opacity: .45;
 }
@@ -1407,10 +1395,6 @@ html[data-loom-theme="light"] .cp-mark {
 .cp-connect-form {
   display: flex;
   gap: 8px;
-}
-
-.cp-connect-form > .cp-button:only-child {
-  margin-left: 30px;
 }
 
 /* Tools & skills ------------------------------------------------------------------------------------------------- */

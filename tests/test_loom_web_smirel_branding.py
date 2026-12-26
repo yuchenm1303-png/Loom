@@ -8,7 +8,8 @@ def test_loom_web_routes_the_gate_through_the_functional_glass_portal():
     gate = (ROOT / "desktop-react/src/components/WebAppGate.tsx").read_text(encoding="utf-8")
     portal = (ROOT / "desktop-react/src/components/WebPortal.tsx").read_text(encoding="utf-8")
     mark = (ROOT / "desktop-react/public/smirel-mark.svg").read_text(encoding="utf-8")
-    assert 'import { WebPortal, type PortalHostState } from "./WebPortal"' in gate
+    # Web-only, so it loads on demand and the desktop app never fetches it.
+    assert 'import("./WebPortal")' in gate
     assert "<WebPortal" in gate
     assert "function SmirelShell" not in gate
     assert "AccountDialog" not in gate

@@ -9,14 +9,6 @@
   padding-right: var(--review-pane-width);
 }
 
-.app-shell.sidebar-collapsed.with-review {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.app-shell.with-review.with-inspector {
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-}
-
 .review-workspace {
   inset: 0 0 0 auto !important;
   width: var(--review-pane-width) !important;

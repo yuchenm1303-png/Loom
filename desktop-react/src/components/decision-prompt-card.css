@@ -167,7 +167,6 @@
 }
 .decision-submit:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 26%, var(--panel-soft)); }
 .decision-submit:disabled { opacity: 1; background: var(--loom-workspace-hover); color: var(--loom-workspace-muted); border-color: transparent; cursor: default; }
-.decision-submitted { min-height: 42px; display: flex; align-items: center; gap: 7px; padding: 0 15px; border-top: 1px solid var(--border-soft); color: var(--success); font-size: 10.5px; font-weight: 600; }
 .decision-card.is-submitted .decision-options { opacity: .7; }
 @media (max-width: 720px) {
   .decision-card-head, .decision-card-foot { padding-inline: 16px; }

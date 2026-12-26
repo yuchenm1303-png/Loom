@@ -48,4 +48,3 @@
 .background-task-notice { display:flex; align-items:center; gap:7px; padding:8px 14px; overflow-wrap:anywhere; font-size:11.5px; }
 .background-task-empty, .background-task-loading { margin:0; padding:13px; color: var(--pl-muted); font-size:12px; }
 @media (max-width:650px) { .background-task-panel { top:57px; right:9px; width:calc(100vw - 18px); height:min(680px,calc(100dvh - 70px)); } }
-@media (max-width:1120px) { .thread-background-button { min-width:32px; width:32px; padding:0; } .thread-background-button > span { display:none; } }

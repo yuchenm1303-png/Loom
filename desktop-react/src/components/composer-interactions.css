@@ -78,42 +78,6 @@
 }
 
 /* Hairline focus trace. It grows from the centre rather than flashing on. */
-.composer-refined .composer-glow {
-  left: 11%;
-  right: 11%;
-  height: 1px;
-  opacity: .10;
-  transform: scaleX(.42);
-  transform-origin: center;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--composer-accent) 38%, transparent) 24%,
-    color-mix(in srgb, var(--composer-accent) 74%, white 26%) 50%,
-    color-mix(in srgb, var(--composer-accent) 38%, transparent) 76%,
-    transparent
-  );
-  box-shadow: 0 1px 8px color-mix(in srgb, var(--composer-accent) 8%, transparent);
-  transition:
-    opacity var(--loom-dur-panel) ease,
-    transform var(--loom-dur-slow) var(--loom-ease-out),
-    box-shadow var(--loom-dur-slow) ease;
-}
-
-.composer-refined .composer:hover .composer-glow {
-  opacity: .24;
-  transform: scaleX(.70);
-}
-
-.composer-refined .composer:is(.is-focused, .has-panel, :focus-within) .composer-glow {
-  opacity: .62;
-  transform: scaleX(1);
-  box-shadow: 0 1px 12px color-mix(in srgb, var(--composer-accent) 13%, transparent);
-}
-
-.composer-refined .composer.has-content .composer-glow {
-  opacity: .34;
-}
 
 /* Dragging files gets a clear but non-alarming acceptance state. */
 .composer-refined .composer.is-dragging {
@@ -126,11 +90,6 @@
     0 18px 44px rgba(0,0,0,.24),
     0 0 0 4px color-mix(in srgb, var(--composer-accent) 8%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--composer-accent) 9%, transparent);
-}
-
-.composer-refined .composer.is-dragging .composer-glow {
-  opacity: .88;
-  transform: scaleX(1);
 }
 
 /* Input ------------------------------------------------------------------- */
@@ -387,17 +346,6 @@ html[data-loom-theme="light"] .composer-refined .composer::before {
     radial-gradient(360px 130px at 100% 116%, rgba(83,116,205,.025), transparent 64%);
 }
 
-html[data-loom-theme="light"] .composer-refined .composer-glow {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(105,90,216,.18) 24%,
-    rgba(126,111,225,.56) 50%,
-    rgba(105,90,216,.18) 76%,
-    transparent
-  );
-}
-
 html[data-loom-theme="light"] .composer-refined .composer textarea::placeholder {
   color: #8d96a1;
 }
@@ -461,8 +409,7 @@ html[data-loom-theme="light"] .composer-refined .composer .model-chip:hover:not(
   background: rgba(105,90,216,.035);
 }
 
-html[data-loom-theme="light"] .composer-refined .composer .model-chip.is-open,
-html[data-loom-theme="light"] .composer-refined .composer .sticker-chip.is-open {
+html[data-loom-theme="light"] .composer-refined .composer .model-chip.is-open {
   color: #584abd;
   border-color: rgba(105,90,216,.14);
   background: rgba(105,90,216,.055);
@@ -545,7 +492,6 @@ html:not([data-loom-theme="light"]) .composer-refined .composer .send-button.is-
   .composer-refined.composer-wrap::before,
   .composer-refined .composer,
   .composer-refined .composer::before,
-  .composer-refined .composer-glow,
   .composer-refined .composer-toolbar::before,
   .composer-refined .composer textarea,
   .composer-refined .composer textarea::placeholder,
@@ -566,7 +512,6 @@ html:not([data-loom-theme="light"]) .composer-refined .composer .send-button.is-
 html[data-loom-reduced-motion="true"] .composer-refined.composer-wrap::before,
 html[data-loom-reduced-motion="true"] .composer-refined .composer,
 html[data-loom-reduced-motion="true"] .composer-refined .composer::before,
-html[data-loom-reduced-motion="true"] .composer-refined .composer-glow,
 html[data-loom-reduced-motion="true"] .composer-refined .composer-toolbar::before,
 html[data-loom-reduced-motion="true"] .composer-refined .composer textarea,
 html[data-loom-reduced-motion="true"] .composer-refined .composer textarea::placeholder,
@@ -595,76 +540,14 @@ html[data-loom-reduced-motion="true"] .composer-refined .composer .send-button::
 }
 
 /* Keep the optical layer above the surface background but below real content. */
-.composer-refined .composer > .composer-pointer-glow {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  background:
-    radial-gradient(
-      240px 130px at var(--composer-pointer-x) var(--composer-pointer-y),
-      color-mix(in srgb, var(--composer-accent) 10%, transparent),
-      color-mix(in srgb, var(--composer-accent) 3.5%, transparent) 42%,
-      transparent 76%
-    );
-  transition:
-    opacity var(--loom-dur-flow) ease,
-    filter var(--loom-dur-panel) ease;
-}
 
 .composer-refined .composer > :not(.composer-pointer-glow):not(.composer-glow) {
   position: relative;
   z-index: 1;
 }
 
-.composer-refined .composer:hover > .composer-pointer-glow {
-  opacity: .66;
-}
-
-.composer-refined .composer:is(.is-focused, :focus-within, .has-panel) > .composer-pointer-glow {
-  opacity: .82;
-}
-
-.composer-refined .composer.is-dragging > .composer-pointer-glow {
-  opacity: 1;
-  filter: saturate(1.16);
-}
-
 /* A short light trace skims the upper edge. It is deliberately narrow so it
    reads as material catching light rather than a loading indicator. */
-.composer-refined .composer-glow {
-  top: 0;
-  left: 0;
-  right: auto;
-  width: 210px;
-  height: 1px;
-  opacity: 0;
-  transform: translateX(-118%);
-  transform-origin: center;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--composer-accent) 26%, transparent) 22%,
-    color-mix(in srgb, var(--composer-accent) 82%, white 18%) 50%,
-    color-mix(in srgb, var(--composer-accent) 26%, transparent) 78%,
-    transparent
-  );
-  box-shadow:
-    0 1px 6px color-mix(in srgb, var(--composer-accent) 16%, transparent),
-    0 2px 14px color-mix(in srgb, var(--composer-accent) 7%, transparent);
-}
-
-.composer-refined .composer:hover .composer-glow {
-  opacity: .72;
-  animation: composer-edge-glide-once 1.55s var(--loom-ease-out) both;
-}
-
-.composer-refined .composer:is(.is-focused, :focus-within, .has-panel) .composer-glow {
-  opacity: .62;
-  animation: composer-edge-glide 4.8s var(--loom-ease-out) infinite;
-}
 
 @keyframes composer-edge-glide-once {
   0% { transform: translateX(-118%); opacity: 0; }
@@ -766,15 +649,6 @@ html[data-loom-reduced-motion="true"] .composer-refined .composer .send-button::
 
 /* Light mode needs a little more local contrast than dark mode because the
    white surface otherwise swallows micro-interactions. */
-html[data-loom-theme="light"] .composer-refined .composer > .composer-pointer-glow {
-  background:
-    radial-gradient(
-      250px 135px at var(--composer-pointer-x) var(--composer-pointer-y),
-      rgba(105,90,216,.095),
-      rgba(105,90,216,.032) 42%,
-      transparent 76%
-    );
-}
 
 html[data-loom-theme="light"] .composer-refined .composer:hover {
   border-color: rgba(105,90,216,.24);
@@ -794,9 +668,6 @@ html[data-loom-theme="light"] .composer-refined .composer .composer-chip:hover:n
 /* On narrow composers, use percentage travel so the edge trace does not rely
    on the desktop content-width token. */
 @media (max-width: 920px) {
-  .composer-refined .composer-glow {
-    width: 160px;
-  }
 
   @keyframes composer-edge-glide-once {
     0% { transform: translateX(-118%); opacity: 0; }
@@ -814,8 +685,6 @@ html[data-loom-theme="light"] .composer-refined .composer .composer-chip:hover:n
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .composer-refined .composer > .composer-pointer-glow,
-  .composer-refined .composer-glow,
   .composer-refined .composer:is(.is-focused, :focus-within),
   .composer-refined .composer .composer-tool::after,
   .composer-refined .composer .composer-chip::after,
@@ -824,14 +693,8 @@ html[data-loom-theme="light"] .composer-refined .composer .composer-chip:hover:n
     transition: none !important;
     transform: none !important;
   }
-
-  .composer-refined .composer-glow {
-    display: none;
-  }
 }
 
-html[data-loom-reduced-motion="true"] .composer-refined .composer > .composer-pointer-glow,
-html[data-loom-reduced-motion="true"] .composer-refined .composer-glow,
 html[data-loom-reduced-motion="true"] .composer-refined .composer:is(.is-focused, :focus-within),
 html[data-loom-reduced-motion="true"] .composer-refined .composer .composer-tool::after,
 html[data-loom-reduced-motion="true"] .composer-refined .composer .composer-chip::after,
@@ -839,8 +702,4 @@ html[data-loom-reduced-motion="true"] .composer-refined .composer.has-content .s
   animation: none !important;
   transition: none !important;
   transform: none !important;
-}
-
-html[data-loom-reduced-motion="true"] .composer-refined .composer-glow {
-  display: none;
 }

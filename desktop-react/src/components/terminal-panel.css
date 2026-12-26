@@ -46,7 +46,6 @@ html[data-loom-theme="light"] .terminal-content { --terminal-bg: #f8f9fb; }
 .terminal-emulator { height: 100%; width: 100%; min-height: 0; }
 .terminal-emulator .xterm { height: 100%; padding: 0; }
 .terminal-emulator .xterm-viewport { scrollbar-width: thin; background-color: var(--terminal-bg) !important; }
-.terminal-emulator .composition-view { background: var(--terminal-bg); color: var(--pl-ink); }
 .terminal-emulator .xterm-screen { user-select: none; }
 .terminal-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--pl-muted); padding: 20px; text-align: center; }
 .terminal-empty strong { color: var(--pl-ink); font-weight: 500; font-size: 15px; }

@@ -171,47 +171,6 @@ html[data-loom-density="spacious"] .sidebar.compact-sidebar { --sb-row-h: 38px; 
   app-region: no-drag;
 }
 
-.sidebar-secondary-action {
-  width: 100%;
-  height: var(--sb-row-h);
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--sb-radius);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: transparent;
-  color: var(--sb-ink-2);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color var(--loom-dur-fast) ease,
-    color var(--loom-dur-fast) ease;
-}
-
-.sidebar-secondary-action > svg {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  color: var(--sb-ink-3);
-}
-
-.sidebar-secondary-action > span {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-}
-
-.sidebar-secondary-action:hover {
-  color: var(--sb-ink);
-  background: var(--sb-hover);
-}
-
 
 /* Search --------------------------------------------------------------------- */
 .compact-search-shell {

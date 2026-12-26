@@ -95,15 +95,6 @@
   animation: li-spin var(--ic-t-spin) linear infinite;
 }
 .browser-tabs-spacer { flex: 1 1 auto; min-width: 4px; }
-.browser-isolated-label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--pl-faint);
-  font-size: 11.5px;
-  white-space: nowrap;
-  padding: 0 6px;
-}
 .browser-navigation {
   flex: 0 0 49px;
   display: flex;
@@ -207,7 +198,6 @@
 .browser-unavailable button { color: inherit; background: var(--pl-card); border: 1px solid var(--pl-line); padding: 8px 14px; border-radius: calc(var(--pl-radius-control) + 1px); cursor: pointer; }
 .browser-spinning { animation: li-spin var(--ic-t-spin) linear infinite; }
 @media (max-width: 1160px) {
-  .browser-isolated-label { display: none; }
   .browser-tab { flex-basis: 130px; }
 }
 @media (prefers-reduced-motion: reduce) {

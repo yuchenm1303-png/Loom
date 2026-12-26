@@ -205,7 +205,6 @@
 
 .markdown-body :not(pre) > code,
 .markdown-code-block pre,
-.command-preview,
 .tool-detail pre,
 .activity-row code,
 .activity-detail code {
@@ -383,11 +382,6 @@ html[data-loom-density="spacious"] .tool-row {
 .appearance-theme-option-copy > span:last-child {
   color: var(--muted);
   font-size: 11.5px;
-}
-
-.appearance-theme-check {
-  margin-left: auto;
-  color: var(--accent-soft);
 }
 
 @media (max-width: 760px) {

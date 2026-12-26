@@ -149,13 +149,6 @@ html[data-loom-theme="light"] .thread-header-copy span:not(.animated-thread-titl
   color: #747b86;
 }
 
-html[data-loom-theme="light"] .thread-header-mark {
-  color: #6e60cf;
-  border-color: rgba(105,90,216,.16);
-  background: rgba(105,90,216,.06);
-  box-shadow: inset 0 1px rgba(255,255,255,.72), 0 8px 20px rgba(33,37,45,.05);
-}
-
 html[data-loom-theme="light"] .user-message {
   border-color: #d8d3ec;
   background: linear-gradient(145deg, #f1eff9, #eceaf5);
@@ -168,18 +161,8 @@ html[data-loom-theme="light"] .user-message:hover {
   box-shadow: 0 10px 28px rgba(32,28,48,.08);
 }
 
-html[data-loom-theme="light"] .assistant-message,
-html[data-loom-theme="light"] .assistant-copy {
+html[data-loom-theme="light"] .assistant-message {
   color: var(--text);
-}
-
-html[data-loom-theme="light"] .streaming-placeholder,
-html[data-loom-theme="light"] .reasoning-copy {
-  color: #6f7784;
-}
-
-html[data-loom-theme="light"] .reasoning-copy {
-  border-left-color: #d3d6dc;
 }
 
 html[data-loom-theme="light"] .activity-row:hover {
@@ -249,19 +232,8 @@ html[data-loom-theme="light"] .inspector-tabs {
   border-bottom-color: rgba(28,31,37,.075);
 }
 
-html[data-loom-theme="light"] .inspector-header strong,
-html[data-loom-theme="light"] .inspector-row-title {
-  color: #363b44;
-}
-
-html[data-loom-theme="light"] .inspector-row-meta,
-html[data-loom-theme="light"] .inspector-empty {
-  color: #7b828d;
-}
-
 html[data-loom-theme="light"] .inspector-tabs button:hover,
-html[data-loom-theme="light"] .inspector-tabs button.active,
-html[data-loom-theme="light"] .inspector-row:hover {
+html[data-loom-theme="light"] .inspector-tabs button.active {
   background: rgba(28,31,37,.045);
   color: #4d545f;
 }
@@ -302,8 +274,7 @@ html[data-loom-theme="light"] .settings-page-heading h1,
 html[data-loom-theme="light"] .settings-section-heading h2,
 html[data-loom-theme="light"] .settings-detail-row strong,
 html[data-loom-theme="light"] .mature-preference-copy strong,
-html[data-loom-theme="light"] .general-overview-card strong,
-html[data-loom-theme="light"] .general-default-card strong {
+html[data-loom-theme="light"] .general-overview-card strong {
   color: #20232a;
 }
 
@@ -353,11 +324,6 @@ html[data-loom-theme="light"] .settings-sidebar-footer strong {
 
 html[data-loom-theme="light"] .settings-card,
 html[data-loom-theme="light"] .general-overview-card,
-html[data-loom-theme="light"] .general-default-card,
-html[data-loom-theme="light"] .general-theme-card,
-html[data-loom-theme="light"] .general-quick-card,
-html[data-loom-theme="light"] .mature-model-card,
-html[data-loom-theme="light"] .settings-option-card,
 html[data-loom-theme="light"] .permission-card,
 html[data-loom-theme="light"] .appearance-overview-card {
   border-color: rgba(28,31,37,.09);
@@ -367,10 +333,7 @@ html[data-loom-theme="light"] .appearance-overview-card {
 
 html[data-loom-theme="light"] .settings-detail-row,
 html[data-loom-theme="light"] .capability-row,
-html[data-loom-theme="light"] .plugin-row,
 html[data-loom-theme="light"] .mature-preference-row,
-html[data-loom-theme="light"] .mature-shortcut-row,
-html[data-loom-theme="light"] .general-preference-row,
 html[data-loom-theme="light"] .language-settings-dock {
   border-color: rgba(28,31,37,.07);
 }
@@ -387,18 +350,14 @@ html[data-loom-theme="light"] .appearance-reading-preview {
 }
 
 html[data-loom-theme="light"] .mature-action-button,
-html[data-loom-theme="light"] .mature-model-card button,
-html[data-loom-theme="light"] .general-copy-button,
-html[data-loom-theme="light"] .general-reset-button {
+html[data-loom-theme="light"] .general-copy-button {
   border-color: rgba(28,31,37,.09);
   background: #f4f5f6;
   color: #4a505a;
 }
 
 html[data-loom-theme="light"] .mature-action-button:hover:not(:disabled),
-html[data-loom-theme="light"] .mature-model-card button:hover:not(:disabled),
-html[data-loom-theme="light"] .general-copy-button:hover,
-html[data-loom-theme="light"] .general-reset-button:hover {
+html[data-loom-theme="light"] .general-copy-button:hover {
   background: #eceef1;
   border-color: rgba(28,31,37,.14);
 }
@@ -414,10 +373,7 @@ html[data-loom-theme="light"] .settings-switch.on {
 }
 
 html[data-loom-theme="light"] .capability-icon,
-html[data-loom-theme="light"] .model-summary-icon,
-html[data-loom-theme="light"] .mature-preference-icon,
-html[data-loom-theme="light"] .general-default-card-icon,
-html[data-loom-theme="light"] .general-overview-icon {
+html[data-loom-theme="light"] .mature-preference-icon {
   color: #6659ba;
   border-color: rgba(105,90,216,.12);
   background: rgba(105,90,216,.055);
@@ -624,62 +580,6 @@ html[data-loom-theme="light"] .thread-header .thread-status-chip.ready {
   color: #52665b;
 }
 
-html[data-loom-theme="light"] .thread-review-button {
-  color: #59626d;
-  border-color: #d9dde3;
-  background: rgba(255,255,255,.72);
-  box-shadow: inset 0 1px rgba(255,255,255,.94);
-}
-
-html[data-loom-theme="light"] .thread-review-button > svg {
-  color: #69727d;
-}
-
-html[data-loom-theme="light"] .thread-review-button:hover {
-  color: #30363e;
-  border-color: rgba(105,90,216,.22);
-  background: #ffffff;
-}
-
-html[data-loom-theme="light"] .thread-review-button:hover > svg {
-  color: #6253ca;
-}
-
-html[data-loom-theme="light"] .thread-review-button.active {
-  color: #584bad;
-  border-color: rgba(105,90,216,.24);
-  background: rgba(105,90,216,.085);
-}
-
-html[data-loom-theme="light"] .thread-review-button.active > svg {
-  color: #6253ca;
-}
-
-html[data-loom-theme="light"] .thread-review-count {
-  color: #168b52;
-  background: rgba(57,118,90,.10);
-}
-
-html[data-loom-theme="light"] .thread-header-icon-button {
-  color: #66707b;
-}
-
-html[data-loom-theme="light"] .thread-header-icon-button:hover {
-  color: #30363e;
-  border-color: rgba(28,31,37,.07);
-  background: rgba(28,31,37,.045);
-}
-
-html[data-loom-theme="light"] .thread-header-icon-button.active {
-  color: #6253ca;
-  border-color: rgba(105,90,216,.12);
-  background: rgba(105,90,216,.075);
-}
-
-html[data-loom-theme="light"] .thread-header-divider {
-  background: linear-gradient(180deg, transparent, rgba(28,31,37,.11), transparent);
-}
-
 html[data-loom-theme="light"] .workspace-path-button {
   color: #626b76;
 }
@@ -831,13 +731,11 @@ html[data-loom-theme="light"] .models-active-meta > div:where(:not(:first-child)
   border-left-color: rgba(28,31,37,.075);
 }
 
-html[data-loom-theme="light"] .models-active-meta span,
-html[data-loom-theme="light"] .models-profile-data span {
+html[data-loom-theme="light"] .models-active-meta span {
   color: #747d88;
 }
 
-html[data-loom-theme="light"] .models-active-meta code,
-html[data-loom-theme="light"] .models-profile-data code {
+html[data-loom-theme="light"] .models-active-meta code {
   color: #4c5561;
 }
 
@@ -983,11 +881,6 @@ html[data-loom-theme="light"] .models-kind-badge.saved {
   border-color: rgba(105,90,216,.14);
   background: rgba(105,90,216,.065);
   color: #6255b8;
-}
-
-html[data-loom-theme="light"] .models-profile-data > div {
-  background: #f6f7f9;
-  box-shadow: inset 0 0 0 1px rgba(28,31,37,.025);
 }
 
 html[data-loom-theme="light"] .models-card-diagnostic {
@@ -1275,60 +1168,6 @@ html[data-loom-theme="light"] .general-overview-card {
 
 html[data-loom-theme="light"] .general-overview-card::after {
   background: linear-gradient(90deg, transparent, rgba(105,90,216,.18) 18%, rgba(28,31,37,.035) 48%, transparent 84%);
-}
-
-html[data-loom-theme="light"] .general-overview-copy strong {
-  color: #252b32;
-}
-
-html[data-loom-theme="light"] .general-overview-copy p {
-  color: #69727d;
-}
-
-html[data-loom-theme="light"] .general-stat {
-  border-color: #dce0e5;
-  background: #f6f7f9;
-  box-shadow: inset 0 1px rgba(255,255,255,.94);
-}
-
-html[data-loom-theme="light"] .general-stat > svg {
-  color: #6558be;
-}
-
-html[data-loom-theme="light"] .general-stat span {
-  color: #737c87;
-}
-
-html[data-loom-theme="light"] .general-stat strong {
-  color: #343b44;
-}
-
-html[data-loom-theme="light"] .general-default-card {
-  border-color: #d9dde3;
-  background: #ffffff;
-  box-shadow:
-    inset 0 1px rgba(255,255,255,.95),
-    0 5px 16px rgba(27,31,40,.03);
-}
-
-html[data-loom-theme="light"] button.general-default-card:hover {
-  border-color: rgba(105,90,216,.19);
-  background: #fbfaff;
-  box-shadow:
-    0 9px 24px rgba(27,31,40,.055),
-    inset 0 1px rgba(255,255,255,.96);
-}
-
-html[data-loom-theme="light"] .general-default-card label {
-  color: #747d88;
-}
-
-html[data-loom-theme="light"] .general-default-card strong {
-  color: #30363e;
-}
-
-html[data-loom-theme="light"] .general-default-card p {
-  color: #707985;
 }
 
 html[data-loom-theme="light"] .general-copy-button {
@@ -2079,20 +1918,6 @@ html[data-loom-theme="light"] .composer .composer-chip:disabled {
   opacity: 1;
 }
 
-html[data-loom-theme="light"] .composer .composer-divider {
-  width: 1px;
-  height: 18px;
-  margin: 0 4px;
-  background: #e0e4e9;
-}
-
-html[data-loom-theme="light"] .composer .sticker-chip {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 9px;
-}
-
 /* Key hint is subordinate to the real action buttons. */
 html[data-loom-theme="light"] .composer .composer-keycap {
   height: 28px;
@@ -2115,11 +1940,6 @@ html[data-loom-theme="light"] .composer.is-focused .composer-keycap {
 }
 
 /* Running status gets its own stable 32px capsule instead of loose text. */
-html[data-loom-theme="light"] .composer-status-zone {
-  display: flex;
-  align-items: center;
-  min-height: 36px;
-}
 
 html[data-loom-theme="light"] .composer-running-label {
   height: 32px;

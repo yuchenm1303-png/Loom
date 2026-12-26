@@ -40,53 +40,6 @@
   gap: 11px;
 }
 
-.thread-header-mark {
-  position: relative;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(164, 154, 255, .20);
-  border-radius: 11px;
-  color: #b8b0ff;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .012)),
-    rgba(139, 124, 246, .075);
-  box-shadow:
-    inset 0 1px rgba(255, 255, 255, .045),
-    0 8px 20px rgba(0, 0, 0, .12);
-}
-
-.thread-header-mark::before {
-  content: "";
-  position: absolute;
-  inset: 5px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, .035);
-  pointer-events: none;
-}
-
-.thread-header-mark::after {
-  content: "";
-  position: absolute;
-  right: 6px;
-  top: 6px;
-  width: 4px;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(168, 158, 255, .9);
-  box-shadow: 0 0 8px rgba(139, 124, 246, .35);
-  pointer-events: none;
-}
-
-.thread-header-mark > svg {
-  position: relative;
-  z-index: 1;
-  width: 15px;
-  height: 15px;
-}
-
 .thread-header-copy {
   min-width: 0;
   display: grid;
@@ -117,23 +70,6 @@
   letter-spacing: -.018em;
   text-shadow: none;
 }
-
-.thread-state-dot {
-  position: relative;
-  top: 1px;
-  flex: none;
-  width: 5.5px;
-  height: 5.5px;
-  border-radius: 999px;
-  background: #717783;
-  box-shadow: 0 0 0 3px rgba(113, 119, 131, .045);
-}
-
-.thread-state-dot.ready { background: #77b394; box-shadow: 0 0 0 3px rgba(118, 176, 146, .06); }
-.thread-state-dot.working { background: #aaa0ff; box-shadow: 0 0 0 3px rgba(139, 124, 246, .075), 0 0 10px rgba(139, 124, 246, .18); animation: header-state-breathe var(--loom-period-breathe) ease-in-out infinite; }
-.thread-state-dot.approval { background: #d9ae6e; box-shadow: 0 0 0 3px rgba(217, 174, 110, .065); }
-.thread-state-dot.connecting { background: #98a0b2; box-shadow: 0 0 0 3px rgba(152, 160, 178, .06); animation: header-state-breathe var(--loom-period-breathe) ease-in-out infinite; }
-.thread-state-dot.archived { background: #777d87; }
 
 .workspace-path-button {
   position: relative;
@@ -243,8 +179,7 @@
   gap: 7px;
 }
 
-.thread-status-chip,
-.thread-meta-chip {
+.thread-status-chip {
   height: 27px;
   display: inline-flex;
   align-items: center;
@@ -302,82 +237,17 @@
   animation: header-state-breathe var(--loom-period-breathe) ease-in-out infinite;
 }
 
-.thread-header-meta {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.thread-meta-chip {
-  max-width: 154px;
-  padding: 0 8px;
-  transition: color var(--loom-dur-fast) ease, border-color var(--loom-dur-fast) ease, background var(--loom-dur-fast) ease;
-}
-
-.thread-meta-chip > svg {
-  flex: none;
-  color: #6e7581;
-}
-
-.thread-meta-chip > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.thread-meta-chip:hover {
-  color: #aeb4be;
-  border-color: rgba(255, 255, 255, .075);
-  background: rgba(26, 28, 35, .76);
-}
-
-.thread-header-divider {
-  width: 1px;
-  height: 19px;
-  margin: 0 1px;
-  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, .085), transparent);
-}
-
-.thread-header-icon-button {
-  position: relative;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  background: transparent;
-  color: #747b88;
-  cursor: pointer;
-  transition: color var(--loom-dur-fast) ease, background var(--loom-dur-fast) ease, border-color var(--loom-dur-fast) ease;
-}
-
-.thread-header-icon-button:hover {
-  color: #d0d4dc;
-  background: rgba(255, 255, 255, .042);
-  border-color: rgba(255, 255, 255, .038);
-}
-
-.thread-header-icon-button.active {
-  color: #ada5ef;
-  background: rgba(139, 124, 246, .06);
-  border-color: rgba(139, 124, 246, .1);
-}
-
 @keyframes header-state-breathe {
   0%, 100% { opacity: .7; transform: scale(.92); }
   50% { opacity: 1; transform: scale(1.08); }
 }
 
 @media (max-width: 1180px) {
-  .thread-meta-chip.permission-chip { display: none; }
   .thread-title-line strong { max-width: min(430px, 42vw); }
 }
 
 @media (max-width: 960px) {
   .thread-header.polished-thread-header { padding-inline: 12px; }
-  .thread-header-meta { display: none; }
   .workspace-full-path { display: none; }
   .workspace-path-button { max-width: 260px; }
 }
@@ -385,21 +255,17 @@
 @media (max-width: 760px) {
   .workspace { grid-template-rows: 64px minmax(0, 1fr) auto; }
   .thread-header.polished-thread-header { height: 64px; gap: 10px; padding-left: 14px; }
-  .thread-header-mark { width: 32px; height: 32px; border-radius: 10px; }
   .thread-header-copy { gap: 4px; }
   .thread-title-line strong { max-width: 44vw; font-size: 14px; line-height: 18px; }
   .workspace-path-button { height: 20px; max-width: 235px; }
   .workspace-leaf { font-size: 10.5px; }
   .thread-status-chip { display: none; }
-  .thread-header-divider { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .thread-state-dot,
   .thread-status-orb,
   .workspace-path-button,
-  .workspace-copy-icon,
-  .thread-header-icon-button {
+  .workspace-copy-icon {
     animation: none !important;
     transition-duration: .001ms !important;
   }
@@ -408,10 +274,8 @@
 .thread-header.polished-thread-header { background: #101115; box-shadow: none; }
 .thread-header .workspace-path-button { border-color: transparent; background: transparent; box-shadow: none; }
 .thread-header .workspace-full-path { display: none; }
-.thread-header .thread-header-icon-button { background: transparent; box-shadow: none; }
 .thread-header .thread-status-chip.ready { background: transparent; border-color: transparent; color: #939b98; }
 .thread-header .thread-status-chip.error { color: #e99b9b; }
-.thread-header .thread-state-dot.error { background: #e99b9b; }
 
 
 /* Header context popover layering + motion -------------------------------- */
@@ -644,11 +508,4 @@ html[data-loom-theme="light"] .thread-header .workspace-path-button:not(:disable
   width: 94px;
   height: 30px;
   visibility: hidden;
-}
-
-
-.thread-header-icon-button:focus-visible,
-.thread-meta-chip:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  outline-offset: 2px;
 }

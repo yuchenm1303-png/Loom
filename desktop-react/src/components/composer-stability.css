@@ -41,7 +41,7 @@
 
 /* A single quiet input surface, with focus carried by its border. */
 .composer-wrap { padding: 12px 26px 18px; }
-.composer-wrap::before, .composer::before, .composer::after, .composer-glow { display: none; }
+.composer-wrap::before, .composer::before, .composer::after { display: none; }
 .composer,
 .composer:hover,
 .composer.is-focused,
@@ -56,9 +56,6 @@
 .composer-left { flex-wrap: wrap; gap: 4px; }
 .composer .composer-spark { display: none; }
 .composer .composer-chip, .composer .composer-tool { border-radius: 7px; }
-.composer .sticker-chip { width: 30px; padding: 0; justify-content: center; }
-.composer .sticker-chip > span:not(.composer-glyph-well), .composer .sticker-chip > .composer-chip-chevron { display: none; }
-.composer .sticker-chip > svg:first-child { width: 16px; height: 16px; }
 .composer-hint { min-height: 16px; margin-top: 8px; color: #8b8d98; }
 .composer .send-button:not(:disabled):not(.stop) { background: #d8d1f0; color: #24212d; box-shadow: none; }
 
@@ -79,7 +76,6 @@
 :root .composer-wrap .composer-left { height: auto; min-height: 34px; gap: 8px; }
 :root .composer-wrap .composer-chip,
 :root .composer-wrap .composer-tool { height: 34px; padding-inline: 10px; }
-:root .composer-wrap .sticker-chip { width: 34px; padding: 0; }
 
 /* The composer measures itself: next to an open review or panel it is narrow while the window is not. Below
    600px of its own width the attach button is its glyph alone, so the permission and the model keep one row
@@ -100,5 +96,4 @@
   :root .composer-wrap .composer-left { gap: 6px; }
   :root .composer-wrap .composer-tool { width: 34px; padding: 0; }
   :root .composer-wrap .composer-chip { padding-inline: 8px; }
-  :root .composer-wrap .sticker-chip { padding: 0; }
 }

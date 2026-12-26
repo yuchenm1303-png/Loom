@@ -378,34 +378,6 @@ html[data-loom-theme="light"] .composer .model-chip > span {
 }
 
 /* Semantic accents remain intentionally restrained. */
-.composer .permission-chip > .composer-access-glyph {
-  color: #a98448;
-}
-
-.composer .permission-chip:hover:not(:disabled) > .composer-access-glyph,
-.composer .permission-chip.is-open > .composer-access-glyph {
-  color: #c49a57;
-}
-
-.composer .model-chip > .composer-model-glyph {
-  color: #7f85a7;
-}
-
-.composer .model-chip:hover:not(:disabled) > .composer-model-glyph,
-.composer .model-chip.is-open > .composer-model-glyph {
-  color: #9a91d2;
-}
-
-.composer .sticker-chip > .composer-expression-glyph,
-.composer .composer-tool > .composer-attach-glyph {
-  color: #76808c;
-}
-
-.composer .sticker-chip:hover:not(:disabled) > .composer-expression-glyph,
-.composer .sticker-chip.is-open > .composer-expression-glyph,
-.composer .composer-tool:hover:not(:disabled) > .composer-attach-glyph {
-  color: #a6aeb8;
-}
 
 .composer .composer-chip-chevron {
   width: 11px;
@@ -454,19 +426,6 @@ html[data-loom-theme="light"] .composer .composer-chip > svg:not(.composer-chip-
   color: #6e7884;
 }
 
-html[data-loom-theme="light"] .composer .permission-chip > .composer-access-glyph {
-  color: #9a7537;
-}
-
-html[data-loom-theme="light"] .composer .model-chip > .composer-model-glyph {
-  color: #6f7894;
-}
-
-html[data-loom-theme="light"] .composer .sticker-chip > .composer-expression-glyph,
-html[data-loom-theme="light"] .composer .composer-tool > .composer-attach-glyph {
-  color: #697481;
-}
-
 html[data-loom-theme="light"] .composer .composer-chip-chevron {
   color: #7c8692;
 }
@@ -496,7 +455,6 @@ html[data-loom-theme="light"] .composer .composer-chip-chevron {
 
 .composer .permission-chip { --composer-accent-rgb: 184, 137, 63; }
 .composer .model-chip { --composer-accent-rgb: 116, 103, 200; }
-.composer .sticker-chip { --composer-accent-rgb: 102, 116, 132; }
 
 .composer .composer-tool:hover:not(:disabled),
 .composer .composer-chip:hover:not(:disabled) {
@@ -594,7 +552,6 @@ html[data-loom-theme="light"] .composer .composer-chip-chevron {
   color: #777fa0;
 }
 
-.composer .sticker-chip .composer-glyph-well,
 .composer .composer-tool .composer-glyph-well {
   color: #6f7a87;
 }

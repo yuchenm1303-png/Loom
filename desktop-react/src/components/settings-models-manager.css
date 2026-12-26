@@ -239,8 +239,7 @@
   border-left: 1px solid rgba(255,255,255,.05);
 }
 
-.models-active-meta span,
-.models-profile-data span {
+.models-active-meta span {
   color: #6f7682;
   font-size: 11.5px;
   font-weight: 500;
@@ -248,8 +247,7 @@
   text-transform: none;
 }
 
-.models-active-meta code,
-.models-profile-data code {
+.models-active-meta code {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -506,21 +504,6 @@
   border-color: rgba(154,140,255,.13);
   background: rgba(154,140,255,.055);
   color: #aaa2e7;
-}
-
-.models-profile-data {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-  gap: 8px;
-}
-
-.models-profile-data > div {
-  min-width: 0;
-  display: grid;
-  gap: 5px;
-  padding: 9px 10px;
-  border-radius: 8px;
-  background: #0f1115;
 }
 
 .models-card-diagnostic {
@@ -833,7 +816,6 @@
   .models-filter { width: fit-content; }
   .models-form-grid { grid-template-columns: 1fr; }
   .models-form-grid > .wide, .models-form-switch.wide { grid-column: auto; }
-  .models-profile-data { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

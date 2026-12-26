@@ -83,24 +83,6 @@
   opacity: 1;
 }
 
-.composer-glow {
-  position: absolute;
-  top: 0;
-  left: 7%;
-  right: 7%;
-  height: 1px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(165,153,255,.32), transparent);
-  opacity: .2;
-  pointer-events: none;
-  transition: opacity var(--loom-dur-fast) ease, transform var(--loom-dur-base) ease;
-}
-
-.composer.is-focused .composer-glow {
-  opacity: .88;
-  transform: scaleX(1.04);
-}
-
 .composer-input-row {
   display: grid;
   grid-template-columns: 22px minmax(0,1fr);
@@ -338,7 +320,6 @@
   .composer-wrap::before,
   .composer,
   .composer::before,
-  .composer-glow,
   .composer-spark,
   .composer textarea::placeholder,
   .composer-tool,
@@ -392,16 +373,6 @@
 
 /* Readable at once: the popover starts at .72 on the frame it first appears. Presence owns the exit and turns it
    around from where it is painted. */
-
-.model-notice-dot {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  margin-top: 4px;
-  border-radius: 50%;
-  background: #7e8796;
-  box-shadow: 0 0 0 3px rgba(126,135,150,.08);
-}
 
 @media (prefers-reduced-motion: reduce) {
   .composer-chip-chevron {
