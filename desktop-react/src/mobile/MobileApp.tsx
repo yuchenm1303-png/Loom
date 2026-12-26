@@ -1290,7 +1290,6 @@ export function MobileApp() {
     if (shell.paired && !wasPaired.current) restart();
     wasPaired.current = shell.paired;
   }, [restart, shell.paired]);
-  useEffect(() => { document.documentElement.dataset.loomTheme = "dark"; }, []);
   if (!shell.paired) return <Pair removed={Boolean(shell.removed)} />;
   return <Session key={`${session}:${shell.deviceId}`} shell={shell} onRestart={restart} />;
 }
