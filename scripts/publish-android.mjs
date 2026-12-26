@@ -74,11 +74,13 @@ if (!existsSync(keystore)) {
   process.exit(1);
 }
 
+// The shell as git names its folder: phones already running this one take just the page.
+const shell = capture("git", ["rev-parse", `${sha}:android`]);
 run(windows ? "npm.cmd" : "npm", ["run", "build:mobile"], { cwd: path.join(root, "desktop-react"), shell: windows });
 run(windows ? ".\\gradlew.bat" : "bash", [...(windows ? [] : ["gradlew"]), "--no-daemon", "--console=plain", ":app:assembleRelease"], {
   cwd: path.join(root, "android"),
   shell: windows,
-  env: { ...process.env, LOOM_ANDROID_VERSION_CODE: String(versionCode), LOOM_ANDROID_SOURCE_SHA: sha, LOOM_ANDROID_KEYSTORE: keystore },
+  env: { ...process.env, LOOM_ANDROID_VERSION_CODE: String(versionCode), LOOM_ANDROID_SOURCE_SHA: sha, LOOM_ANDROID_SHELL: shell, LOOM_ANDROID_KEYSTORE: keystore },
 });
 
 const output = path.join(root, "android", "app", "build", "outputs", "apk", "release");
@@ -91,6 +93,10 @@ rmSync(staging, { recursive: true, force: true });
 mkdirSync(staging, { recursive: true });
 const apk = path.join(staging, name);
 copyFileSync(path.join(output, built.outputFile), apk);
+
+const bundle = path.join(staging, `Loom-web-${versionCode}.zip`);
+const web = JSON.parse(execFileSync("java", ["scripts/WebBundle.java", "desktop-react/dist-mobile", path.relative(root, bundle).replaceAll("\\", "/"), String(versionCode), shell],
+  { cwd: root, encoding: "utf8", env: { ...process.env, LOOM_ANDROID_KEYSTORE: keystore } }));
 
 const since = last && known(last.sourceSha) ? [`${last.sourceSha}..${sha}`] : ["-1", sha];
 const notes = option("--notes") || capture("git", ["log", "--format=%s", ...since, "--", ...PHONE])
@@ -105,6 +111,7 @@ writeFileSync(manifest, JSON.stringify({
   minSdk: MIN_SDK,
   notes,
   sourceSha: sha,
+  web,
 }, null, 2));
 console.log(`Built ${apk}`);
 
@@ -112,6 +119,6 @@ if (flag("--dry-run")) {
   console.log("Dry run: nothing was published.");
 } else {
   // Never "latest": the desktop app updates itself from that one.
-  run("gh", ["release", "create", `android-v${versionCode}`, apk, manifest, "--target", sha, "--prerelease", "--latest=false",
+  run("gh", ["release", "create", `android-v${versionCode}`, apk, bundle, manifest, "--target", sha, "--prerelease", "--latest=false",
     "--title", `Loom for Android ${built.versionName} (${versionCode})`, "--notes", notes || "Loom for Android"]);
 }

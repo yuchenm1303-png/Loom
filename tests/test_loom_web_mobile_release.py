@@ -123,3 +123,22 @@ def test_the_list_is_cached_and_the_last_good_answer_outlives_an_outage(github, 
     github.down = True
     gateway.mobile_releases._fresh_until = 0
     assert client.get("/api/mobile/update").json()["versionCode"] == 20
+
+
+def test_a_release_with_a_page_bundle_offers_it_and_serves_it(github, client) -> None:
+    page = b"PK\x03\x04page" * 50
+    name, shell = "Loom-web-7.zip", "a" * 40
+    github.publish(7, web={"name": name, "sha256": hashlib.sha256(page).hexdigest(), "size": len(page), "shell": shell, "signature": "c2ln"})
+    github.files[f"{DOWNLOADS}android-v7/{name}"] = page
+    github.releases[0]["assets"].append({"name": name, "browser_download_url": f"{DOWNLOADS}android-v7/{name}"})
+    web = client.get("/api/mobile/update").json()["web"]
+    assert web["shell"] == shell and web["url"].endswith("/api/mobile/web/7") and "sourceUrl" not in web
+    assert client.get("/api/mobile/web/7").content == page
+    assert client.get("/api/mobile/web/6").status_code == 404
+
+
+def test_a_page_bundle_the_release_does_not_carry_is_not_offered(github, client) -> None:
+    github.publish(8, web={"name": "missing.zip", "sha256": "0" * 64, "size": 1, "shell": "a" * 40, "signature": "c2ln"})
+    answer = client.get("/api/mobile/update").json()
+    assert answer["versionCode"] == 8 and "web" not in answer
+    assert client.get("/api/mobile/web/8").status_code == 404

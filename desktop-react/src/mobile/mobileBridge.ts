@@ -31,6 +31,9 @@ export type PairingProgress =
   | { state: "failed"; message: string };
 
 export type UpdateState = {
+  /** The version of the page on screen, and whether a newer one is waiting. Absent in an older app. */
+  page?: number;
+  pageReady?: boolean;
   phase: "idle" | "checking" | "latest" | "available" | "downloading" | "ready" | "failed";
   progress: number;
   message: string;
@@ -81,6 +84,8 @@ export type LoomShell = {
   haptic?(kind: string): void;
   ends?(toFirst: number, toLast: number, landed: boolean): void;
   updateState?(): string;
+  pageReady?(): void;
+  applyPage?(): void;
   checkUpdate?(): void;
   downloadUpdate?(): void;
   installUpdate?(): void;
@@ -368,6 +373,10 @@ export const onUpdate = (listener: (update: UpdateState) => void) => listen(upda
 export const checkUpdate = () => shell().checkUpdate?.();
 export const downloadUpdate = () => shell().downloadUpdate?.();
 export const installUpdate = () => shell().installUpdate?.();
+/** This page came up: an app that swapped it in can keep it. */
+export const pageReady = () => window.LoomShell?.pageReady?.();
+/** Show the newer page the app has fetched. */
+export const applyPage = () => window.LoomShell?.applyPage?.();
 
 export const readDeviceInfo = () => answer<PhoneInfo>(() => shell().deviceInfo?.());
 export const readDiagnostics = () => answer<Diagnostics>(() => shell().diagnostics?.());

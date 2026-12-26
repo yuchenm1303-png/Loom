@@ -437,7 +437,12 @@ async def mobile_update() -> Response:
         return failure
     return JSONResponse(
         {
-            **{key: value for key, value in release.items() if key != "sourceUrl"},
+            **{key: value for key, value in release.items() if key not in ("sourceUrl", "web")},
+            **({"web": {
+                **{key: value for key, value in release["web"].items() if key != "sourceUrl"},
+                "url": f"{WEB_ORIGIN}/api/mobile/web/{release['versionCode']}",
+                "fallbackUrl": release["web"]["sourceUrl"],
+            }} if "web" in release else {}),
             "url": f"{WEB_ORIGIN}/api/mobile/apk/{release['versionCode']}",
             "fallbackUrl": release["sourceUrl"],
         },
@@ -471,6 +476,20 @@ async def mobile_apk(version_code: int) -> Response:
         filename=f"Loom-{release['versionName']}-{release['versionCode']}.apk",
         headers={"Cache-Control": "public, max-age=31536000, immutable"},
     )
+
+
+@app.get("/api/mobile/web/{version_code}")
+async def mobile_web(version_code: int) -> Response:
+    release, failure = await _mobile_release()
+    if release is None:
+        return failure
+    if version_code != release["versionCode"] or "web" not in release:
+        return JSONResponse({"error": "这个版本已经不再提供，请重新检查更新。"}, status_code=404)
+    try:
+        path = await mobile_releases.web(release)
+    except MobileReleaseError as error:
+        return JSONResponse({"error": str(error)}, status_code=502)
+    return FileResponse(path, media_type="application/zip", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @app.get("/setup")

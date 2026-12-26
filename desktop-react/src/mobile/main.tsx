@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { BootErrorBoundary } from "../components/BootErrorBoundary";
 import { I18nProvider, bootstrapDocumentLanguage } from "../i18n";
 import { bootstrapTheme } from "../theme";
+import { HotPage } from "./HotPage";
 import { loadMarkdownPlugins } from "../components/markdownPlugins";
 import { buildOnlyAhead } from "../components/progressiveTurns";
 import "./shared-styles";
@@ -34,6 +35,7 @@ createRoot(document.getElementById("root")!).render(
   <BootErrorBoundary>
     <I18nProvider>
       <MobileApp />
+      <HotPage />
     </I18nProvider>
   </BootErrorBoundary>,
 );

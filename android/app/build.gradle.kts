@@ -13,6 +13,8 @@ val desktopVersion = desktopPackage.readText().let { text ->
 // phone changes, and Android installs an update only over a lower number. Minutes since September 2020.
 val buildCode = System.getenv("LOOM_ANDROID_VERSION_CODE")?.toIntOrNull()
     ?: ((System.currentTimeMillis() / 1000 - 1_600_000_000L) / 60).toInt()
+// The Android shell this is, as git names that folder: a page built beside the same shell can be swapped in (Hot.kt).
+val buildShell = System.getenv("LOOM_ANDROID_SHELL") ?: "local"
 val buildSource = System.getenv("LOOM_ANDROID_SOURCE_SHA")?.take(12) ?: "local"
 // The key every installed phone was signed with. Elsewhere than on the machine that owns it (CI), it comes from here.
 val sharedKeystore = System.getenv("LOOM_ANDROID_KEYSTORE")?.takeIf { it.isNotBlank() }
@@ -49,6 +51,7 @@ android {
             buildConfigField("boolean", "QA", "false")
             buildConfigField("String", "UPDATE_URL", "\"https://loom.smirel.com/api/mobile/update\"")
             buildConfigField("String", "SOURCE_SHA", "\"$buildSource\"")
+            buildConfigField("String", "SHELL", "\"$buildShell\"")
         }
         // What phones are sent: not debuggable, and signed like the builds already installed so it goes over them.
         getByName("release") { signingConfig = signingConfigs.getByName("debug") }

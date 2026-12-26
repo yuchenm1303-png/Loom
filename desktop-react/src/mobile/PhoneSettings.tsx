@@ -101,7 +101,7 @@ function UpdateSheet({ open, update, onClose }: { open: boolean; update: UpdateS
   return (
     <Sheet open={open} label="版本与更新" onClose={onClose}>
       <div className="m-rows">
-        <div className="m-row is-static"><span className="m-row-text"><strong>当前版本</strong><small>v{current.versionName} · 构建 {current.versionCode}</small></span></div>
+        <div className="m-row is-static"><span className="m-row-text"><strong>当前版本</strong><small>v{current.versionName} · 构建 {update.page ?? current.versionCode}</small></span></div>
         <div className="m-row is-static" role="status">
           <span className="m-row-text">
             <strong>{updateLine(update) || "还没有检查过更新"}</strong>
@@ -119,7 +119,7 @@ function UpdateSheet({ open, update, onClose }: { open: boolean; update: UpdateS
       ) : (
         <button type="button" className="m-button is-tint is-block" disabled={phase === "checking" || phase === "downloading"} onClick={checkUpdate}>检查更新</button>
       )}
-      <p className="m-note">下载好后由系统安装，第一次需要允许 Loom 安装应用。华为手机如果提示拦截，请先在设置里关闭“纯净模式”。</p>
+      <p className="m-note">大多数更新会自动生效，不用安装。需要安装时由系统确认，第一次需要允许 Loom 安装应用。华为手机如果提示拦截，请先在设置里关闭“纯净模式”。</p>
     </Sheet>
   );
 }

@@ -24,7 +24,8 @@ import java.util.concurrent.Executors
  */
 object Updater {
     private const val PREFS = "loom_update"
-    private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
+    /** A check nobody asked for is not repeated sooner than this. */
+    private const val CHECK_EVERY_MS = 60 * 1000L
     private const val TELL_EVERY_MS = 150L
     private const val APK_TYPE = "application/vnd.android.package-archive"
 
@@ -36,10 +37,11 @@ object Updater {
         val notes: String,
         val url: String,
         val fallbackUrl: String,
+        val web: JSONObject?,
     ) {
         fun json(): JSONObject = JSONObject()
             .put("versionCode", versionCode).put("versionName", versionName).put("sha256", sha256)
-            .put("size", size).put("notes", notes).put("url", url).put("fallbackUrl", fallbackUrl)
+            .put("size", size).put("notes", notes).put("url", url).put("fallbackUrl", fallbackUrl).put("web", web)
 
         companion object {
             fun of(json: JSONObject) = Release(
@@ -50,6 +52,7 @@ object Updater {
                 json.optString("notes"),
                 json.getString("url"),
                 json.optString("fallbackUrl"),
+                json.optJSONObject("web"),
             )
         }
     }
@@ -73,6 +76,7 @@ object Updater {
     fun init(context: Context) {
         if (::app.isInitialized) return
         app = context.applicationContext
+        Hot.init(app)
         val saved = runCatching { preferences().getString("release", null)?.let { Release.of(JSONObject(it)) } }.getOrNull()
         if (saved != null && saved.versionCode > BuildConfig.VERSION_CODE) {
             release = saved
@@ -93,6 +97,8 @@ object Updater {
         .put("checkedAt", preferences().getLong("checkedAt", 0))
         .put("current", JSONObject().put("versionName", BuildConfig.VERSION_NAME).put("versionCode", BuildConfig.VERSION_CODE))
         .put("latest", release?.json() ?: JSONObject.NULL)
+        .put("page", Hot.current())
+        .put("pageReady", Hot.ready() != 0L)
 
     private fun tell(next: String = phase, words: String = "") {
         phase = next
@@ -114,7 +120,10 @@ object Updater {
             try {
                 val found = read()
                 preferences().edit().putLong("checkedAt", System.currentTimeMillis()).apply()
-                if (found == null || found.versionCode <= BuildConfig.VERSION_CODE) {
+                val inPlace = found != null && Hot.fits(found.web)
+                // Only the page moved: fetch it now, whatever the network, and let the page choose its moment.
+                if (inPlace && found!!.versionCode > Hot.current() && !Hot.isBad(found.versionCode)) Hot.fetch(found.versionCode, found.web!!)
+                if (found == null || inPlace || found.versionCode <= BuildConfig.VERSION_CODE) {
                     release = null
                     preferences().edit().remove("release").apply()
                     tell("latest")
@@ -172,12 +181,22 @@ object Updater {
                     continue
                 }
                 check(partial.renameTo(target)) { "rename" }
-                return tell("ready")
+                tell("ready")
+                offer(wanted)
+                return
             } catch (_: Exception) {
                 partial.delete()
             }
         }
         tell("failed", failure)
+    }
+
+    /** An install cannot be silent; asking for it at once, one time for each version, is as far as an app may go. */
+    private fun offer(wanted: Release) {
+        if (!Relay.visible || preferences().getLong("offered", 0) == wanted.versionCode) return
+        if (!app.packageManager.canRequestPackageInstalls()) return
+        preferences().edit().putLong("offered", wanted.versionCode).apply()
+        install(app)
     }
 
     private fun save(address: String, wanted: Release, into: File) {

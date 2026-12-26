@@ -86,6 +86,29 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         web.setBackgroundColor(tone)
     }
 
+    private val lookForUpdate = object : Runnable {
+        override fun run() {
+            Updater.check(this@MainActivity, false)
+            main.postDelayed(this, 2 * 60 * 1000L)
+        }
+    }
+
+    /** A page fetched a moment ago has twenty seconds to say it is up, or the one before it comes back. */
+    private val judgePage = Runnable {
+        if (Hot.onTrial()) {
+            Hot.reject()
+            web.clearCache(false)
+            web.loadUrl(PAGE_URL)
+        }
+    }
+
+    private fun loadPage() {
+        web.clearCache(false)
+        web.loadUrl(PAGE_URL)
+        main.removeCallbacks(judgePage)
+        if (Hot.onTrial()) main.postDelayed(judgePage, 20_000L)
+    }
+
     private fun openPicker() {
         runCatching { filePicker.launch(Picker.intent(this)) }.onFailure {
             pickerCallback?.onReceiveValue(null)
@@ -131,7 +154,7 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         }
         val assets = WebViewAssetLoader.Builder()
             .setDomain(PAGE_HOST)
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/assets/", Hot.Pages(this))
             // What another app shared, copied into its own folder for the page to read (Incoming.kt).
             .addPathHandler(
                 "/${Incoming.FOLDER}/",
@@ -164,7 +187,7 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         web.addJavascriptInterface(Shell(), "LoomShell")
         // Before the page is up, so a light phone does not flash dark.
         if (Choices.light(this)) paintBars(true)
-        web.loadUrl(PAGE_URL)
+        loadPage()
         appLock = AppLock(this, web)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -235,7 +258,8 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
             RelayService.keepAlive(this)
             Relay.reportDevice()
         }
-        Updater.check(this, false)
+        main.removeCallbacks(lookForUpdate)
+        lookForUpdate.run()
         appLock.started(freshStart)
         freshStart = false
     }
@@ -263,6 +287,7 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         Relay.visible = false
         RelayService.settle(this)
         appLock.stopped()
+        main.removeCallbacks(lookForUpdate)
         super.onStop()
     }
 
@@ -574,6 +599,19 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
                 Choices.setLight(this@MainActivity, light)
                 paintBars(light)
             }
+        }
+
+        @JavascriptInterface
+        fun pageReady() {
+            main.post {
+                Hot.confirm()
+                main.removeCallbacks(judgePage)
+            }
+        }
+
+        @JavascriptInterface
+        fun applyPage() {
+            main.post { if (Hot.apply()) loadPage() }
         }
 
         @JavascriptInterface
