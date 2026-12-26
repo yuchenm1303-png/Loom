@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Roll } from "../components/RollText";
 import { MorphText } from "./MotionRows";
+import { endsOf } from "./Room";
 import { AnimatedFold } from "../motion/AnimatedFold";
 import {
   Blocks,
@@ -121,8 +122,8 @@ export const MobileProjects = memo(function MobileProjects({
     setSelected(id);
   };
   useLayoutEffect(() => {
-    const page = view.current?.closest(".m-body");
-    if (page) page.scrollTop = selected ? 0 : listTop.current;
+    const page = view.current?.closest<HTMLElement>(".m-body");
+    if (page) page.scrollTop = Math.max(endsOf(page)[0], selected ? 0 : listTop.current);
   }, [selected]);
   // The system's Back goes from a project to the list, and closes the form that adds one, before it leaves the tab.
   // The event is sent to the window itself, where listeners run in the order they were added, capturing or not: the

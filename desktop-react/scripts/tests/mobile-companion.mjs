@@ -8,12 +8,14 @@ const browser = await chromium.launch({ executablePath: process.env.LOOM_CHROMIU
 const origin = process.env.LOOM_TEST_ORIGIN || "http://127.0.0.1:5199";
 const errors = [];
 const PHONE = { width: 390, height: 844 }, KEYBOARD_UP = { width: 390, height: 520 };
-async function open({ query = "", viewport = PHONE, reducedMotion = "no-preference", summoned = true } = {}) {
+async function open({ query = "", viewport = PHONE, reducedMotion = "no-preference", summoned = true, noThread = false } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, colorScheme: "dark", reducedMotion });
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   page.on("pageerror", (error) => errors.push(error.message));
   // The page's clock can be put forward: half a minute without a touch is not waited for.
+  // Her pictures can only be counted, and her clock put forward, where she is drawn by the page itself.
+  if (noThread) await page.addInitScript(() => { delete window.Worker; });
   await page.addInitScript(() => { const now = performance.now.bind(performance); window.ahead = 0; performance.now = () => now() + window.ahead; });
   await page.goto(`${origin}/scripts/fixtures/mobile.html${query}`);
   await page.locator(".m-nav").waitFor();
@@ -111,7 +113,7 @@ const checks = {
   },
 
   async "slides in and out with the conversation, one figure that leaves her picture behind"() {
-    const page = await open();
+    const page = await open({ noThread: true });
     await until(page, standing("pill"), "on the first page");
     await tapDisc(page);
     await page.evaluate((live) => { document.querySelector(live).dataset.mark = "same"; }, LIVE);
@@ -325,7 +327,7 @@ const checks = {
   },
 
   async "rests when nobody has touched the phone for a while"() {
-    const page = await open();
+    const page = await open({ noThread: true });
     await until(page, standing("pill"), "on the first page");
     await page.waitForTimeout(2600);
     const moves = async () => { const before = await drawn(page); await page.waitForTimeout(500); return await drawn(page) !== before; };

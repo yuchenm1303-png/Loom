@@ -19,6 +19,7 @@ import { MobileBuildPanel } from "./MobileBuildPanel";
 import { DockCompanion, PhoneCompanion, showCompanion, useCompanionShown } from "./companion";
 import { searchThreads, threadOutcome } from "./mobileProjectState";
 import { Drafts, placeToStart, readLastPlace, writeLastPlace, type Place } from "./drafts";
+import { Room } from "./Room";
 import { SteadyPage, useAtRest } from "./steadyList";
 import { whenStill } from "./still";
 import {
@@ -750,7 +751,7 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
       </header>
       <AnimatedFold open={Boolean(navigationError)}><p className="m-alert m-page-alert" role="alert">{navigationError}</p></AnimatedFold>
       <ThreadHandoffPanel threadId={thread?.id} navigation={handoffNavigation} navigationError={handoffError} />
-      {space === "build" && !opening && arrived ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><div className="m-room"><MobileBuildPanel companion={<DockCompanion dock={buildDock} holds={shown} away={pane === "build"} />} model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></div></div> : null}
+      {space === "build" && !opening && arrived ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><Room><MobileBuildPanel companion={<DockCompanion dock={buildDock} holds={shown} away={pane === "build"} />} model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></Room></div> : null}
       {opening ? (
         <div className="m-stage is-opening"><Skeleton rows={4} /></div>
       ) : !blank && !arrived ? (
@@ -1235,7 +1236,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
                 data-side={Math.sign(index - tabIndex)}
                 ref={(node) => { if (node) pages.current.set(key, node); else pages.current.delete(key); }}
               >
-                <div className="m-room">{visited.has(key) ? (
+                <Room>{visited.has(key) ? (
                   <SteadyPage list={key === "chat" || key === "build" ? lists[key] : listed} page={() => pages.current.get(key)}>
                     {showOffline ? <Offline shell={shell} cached={cached} /> : null}
                     {loading && key !== "more" && key !== "projects" ? <Skeleton rows={5} /> : null}
@@ -1244,7 +1245,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
                     {key === "projects" ? <MobileProjects library={library} active={tab === "projects" && !open} online={online} threads={listed} onOpen={onOpen} onBegin={onBegin} /> : null}
                     {key === "more" ? <More shell={shell} active={tab === "more"} /> : null}
                   </SteadyPage>
-                ) : null}</div>
+                ) : null}</Room>
               </section>
             );
           })}
