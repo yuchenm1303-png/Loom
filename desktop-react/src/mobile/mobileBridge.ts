@@ -88,6 +88,7 @@ export type LoomShell = {
   diagnostics?(): string;
   recordError?(message: string): void;
   setStayConnected?(on: boolean): void;
+  setAppLock?(on: boolean): void;
   openNotificationSettings?(): void;
   requestBatteryExemption?(): void;
   openAutostartSettings?(): void;
@@ -372,6 +373,8 @@ export const readDiagnostics = () => answer<Diagnostics>(() => shell().diagnosti
 /** Back in the app, possibly from a settings page where a permission was changed. */
 export const onPhoneSettings = (listener: () => void) => listen(settingsListeners, listener);
 export const setStayConnected = (on: boolean) => shell().setStayConnected?.(on);
+/** The app asks for a fingerprint first; the answer arrives as a "settings" event. */
+export const setAppLock = (on: boolean) => shell().setAppLock?.(on);
 export const openNotificationSettings = () => shell().openNotificationSettings?.();
 export const requestBatteryExemption = () => shell().requestBatteryExemption?.();
 export const openAutostartSettings = () => shell().openAutostartSettings?.();

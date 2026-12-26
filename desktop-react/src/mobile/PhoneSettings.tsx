@@ -1,6 +1,6 @@
 // This phone and the app on it: keeping the app up to date, what the phone lets Loom do, and what it is.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Bell, ChevronRight, Download, Info } from "../components/icons";
+import { Bell, ChevronRight, Download, Info, Lock } from "../components/icons";
 import { AnimatedFold } from "../motion/AnimatedFold";
 import type { PhoneInfo } from "../types/loom";
 import { ago } from "./ago";
@@ -18,6 +18,7 @@ import {
   readShellState,
   readUpdate,
   requestBatteryExemption,
+  setAppLock,
   setStayConnected,
   type UpdateState,
 } from "./mobileBridge";
@@ -221,6 +222,13 @@ export function PhoneRows({ active }: { active: boolean }) {
     <>
       {update ? row("update", <Download {...ICON} />, "版本与更新", updateLine(update) || `v${update.current.versionName}`, newer ? " is-accent" : "") : null}
       {info ? row("alerts", <Bell {...ICON} />, "通知与后台", info.notifications === false ? "通知已关闭" : info.stay_connected ? "常驻连接已开启" : "通知已开启") : null}
+      {info && info.app_lock !== undefined ? (
+        <button type="button" role="switch" aria-checked={info.app_lock} className="m-row" onClick={() => setAppLock(!info.app_lock)}>
+          <span className="m-row-icon" aria-hidden="true"><Lock {...ICON} /></span>
+          <span className="m-row-text"><strong>应用锁</strong><small>{info.app_lock ? "打开时验证指纹或锁屏密码" : "关闭"}</small></span>
+          <i className="m-switch" aria-hidden="true" />
+        </button>
+      ) : null}
       {info ? row("about", <Info {...ICON} />, "关于这部手机", [info.model, systemOf(info)].filter(Boolean).join(" · ")) : null}
       {update ? <UpdateSheet open={opened === "update"} update={update} onClose={close} /> : null}
       {info ? <AlertsSheet open={opened === "alerts"} info={info} onChange={readInfo} onClose={close} /> : null}

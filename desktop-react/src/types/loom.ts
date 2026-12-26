@@ -510,6 +510,7 @@ export interface PhoneInfo {
   notifications?: boolean;
   battery_unrestricted?: boolean;
   stay_connected?: boolean;
+  app_lock?: boolean;
   /** Seconds, set by the account. */
   reported_at?: number;
 }

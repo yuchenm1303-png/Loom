@@ -624,7 +624,7 @@ const shell = {
   updating(patch: object) { Object.assign(shell.update, patch); emit({ type: "update", update: shell.update }); },
   phone: { manufacturer: "HUAWEI", brand: "HUAWEI", model: "CET-AL00", android: "12", harmony: "4.2.0", sdk: 31, rom: "CET-AL00 4.2.0.168", abi: "arm64-v8a",
     app_version: "0.1.232", app_build: 3346000, build_source: "", webview: "138.0.0.0", screen: "1224x2700", refresh_hz: 90, locale: "zh-CN",
-    notifications: true, battery_unrestricted: false, stay_connected: false },
+    notifications: true, battery_unrestricted: false, stay_connected: false, app_lock: false },
   errors: [] as string[],
   waiting: params.has("share") ? JSON.stringify({ share: { text: "看看这张图哪里不对", files: [{ url: "/loom-icon.png", name: "截图.png", type: "image/png" }], skipped: 0 } })
     : params.has("notified") ? JSON.stringify({ threadId: params.get("notified") }) : "",
@@ -693,6 +693,7 @@ window.LoomShell = {
   diagnostics: () => JSON.stringify({ crash: null, page: [] }),
   recordError: (message) => { shell.errors.push(message); },
   setStayConnected: (on) => { shell.phone.stay_connected = on; },
+  setAppLock: (on) => { shell.phone.app_lock = on; },
   openNotificationSettings: () => { shell.calls.push({ operation: "openNotificationSettings", args: [] }); },
   requestBatteryExemption: () => { shell.phone.battery_unrestricted = true; emit({ type: "settings" }); },
   openAutostartSettings: () => { shell.calls.push({ operation: "openAutostartSettings", args: [] }); },

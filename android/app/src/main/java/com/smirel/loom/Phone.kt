@@ -77,6 +77,13 @@ object Choices {
     fun setStayConnected(context: Context, on: Boolean) {
         preferences(context).edit().putBoolean("stayConnected", on).apply()
     }
+
+    /** Ask who is holding the phone before showing anything (Lock.kt). */
+    fun appLock(context: Context): Boolean = preferences(context).getBoolean("appLock", false)
+
+    fun setAppLock(context: Context, on: Boolean) {
+        preferences(context).edit().putBoolean("appLock", on).apply()
+    }
 }
 
 /**
@@ -109,6 +116,7 @@ object DeviceInfo {
             .put("notifications", context.getSystemService(NotificationManager::class.java).areNotificationsEnabled())
             .put("battery_unrestricted", unrestricted(context))
             .put("stay_connected", Choices.stayConnected(context))
+            .put("app_lock", Choices.appLock(context))
     }
 
     /** HarmonyOS calls itself Android 12; its own version is only in a system property. */

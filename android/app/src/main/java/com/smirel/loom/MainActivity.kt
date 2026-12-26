@@ -65,10 +65,23 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         if (contents == null) pairing(JSONObject().put("state", "cancelled")) else claim(contents)
     }
 
-    private val filePicker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        pickerCallback?.onReceiveValue(uris.toTypedArray())
+    private val filePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        pickerCallback?.onReceiveValue(Picker.result(this, result.resultCode == RESULT_OK, result.data))
         pickerCallback = null
     }
+
+    /** Asked once, when a file is first added, so the camera can be offered beside the files. */
+    private val cameraForPhotos = registerForActivityResult(ActivityResultContracts.RequestPermission()) { openPicker() }
+
+    private fun openPicker() {
+        runCatching { filePicker.launch(Picker.intent(this)) }.onFailure {
+            pickerCallback?.onReceiveValue(null)
+            pickerCallback = null
+        }
+    }
+
+    private lateinit var appLock: AppLock
+    private var freshStart = true
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -130,15 +143,18 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
             ): Boolean {
                 pickerCallback?.onReceiveValue(null)
                 pickerCallback = callback
-                filePicker.launch("*/*")
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) openPicker()
+                else cameraForPhotos.launch(Manifest.permission.CAMERA)
                 return true
             }
         }
         web.addJavascriptInterface(Shell(), "LoomShell")
         web.loadUrl(PAGE_URL)
+        appLock = AppLock(this, web)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (appLock.locked) { moveTaskToBack(true); return }
                 web.evaluateJavascript(
                     "!window.dispatchEvent(new CustomEvent('loom:mobile-back',{cancelable:true}))",
                 ) { handled -> if (handled != "true") moveTaskToBack(true) }
@@ -205,10 +221,18 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
             Relay.reportDevice()
         }
         Updater.check(this, false)
+        appLock.started(freshStart)
+        freshStart = false
+    }
+
+    override fun onPause() {
+        appLock.shield(true)
+        super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        appLock.shield(false)
         // Back from a page of the system's settings: what is allowed may have changed, and an install may go on.
         Updater.resume(this)
         Relay.emit(JSONObject().put("type", "settings"))
@@ -223,6 +247,7 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
     override fun onStop() {
         Relay.visible = false
         RelayService.settle(this)
+        appLock.stopped()
         super.onStop()
     }
 
@@ -518,6 +543,13 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
                 // Posted again so the ongoing notification says which it is.
                 if (Relay.paired()) RelayService.keepAlive(this@MainActivity)
                 Relay.reportDevice()
+            }
+        }
+
+        @JavascriptInterface
+        fun setAppLock(on: Boolean) {
+            main.post {
+                appLock.set(on) { Relay.emit(JSONObject().put("type", "settings")) }
             }
         }
 
