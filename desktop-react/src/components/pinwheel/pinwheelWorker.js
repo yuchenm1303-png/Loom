@@ -3,12 +3,10 @@
 import { createFigure } from './pinwheelEngine.js';
 
 const SPOT_PX = 2, COUNT_EVERY = 10;
-let figure, rests = 0, wokenAt = 0, shown, spot = [-99, 0, 0];
+let figure, shown, spot = [-99, 0, 0];
 
-function make({ canvas, art, calm, restsAfter }) {
-  rests = restsAfter;
-  wokenAt = performance.now();
-  figure = createFigure({ canvas, art, calm, awake: () => performance.now() - wokenAt < rests,
+function make({ canvas, art, calm }) {
+  figure = createFigure({ canvas, art, calm, awake: () => true,
     // The disc is only there to be tapped: the page need not follow every breath of hers.
     onSpot(x, y, r) { if (Math.max(Math.abs(x - spot[0]), Math.abs(y - spot[1]), Math.abs(r - spot[2])) > SPOT_PX) postMessage({ spot: spot = [x, y, r] }); },
     onOpen(on) { postMessage({ open: on }); },
@@ -19,10 +17,9 @@ function make({ canvas, art, calm, restsAfter }) {
 const acts = {
   make,
   fit: room => figure.fit(room),
-  wake() { wokenAt = performance.now(); figure.wake(); },
   stop: () => figure.stop(),
   calm: on => figure.setCalm(on),
-  toggle() { wokenAt = performance.now(); figure.toggle(); },
+  toggle: () => figure.toggle(),
 };
 self.onmessage = async ({ data: { act, value, id } }) => {
   if (!id) { acts[act](value); return; }

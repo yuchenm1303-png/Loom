@@ -1,6 +1,6 @@
 // The pinwheel companion on the phone (src/mobile/companion.tsx): where she stands, that the end of every page is clear of her,
 // that the page scrolls behind her and under a finger that starts on her,
-// that a conversation slides in and out with her, and that she costs nothing when nobody looks.
+// that a conversation slides in and out with her, and that she never stops for want of a touch.
 // Usage: node scripts/tests/mobile-companion.mjs [part of a check's name]
 import assert from "node:assert/strict";
 const { chromium } = await import(process.env.LOOM_PLAYWRIGHT_MODULE || "playwright-core");
@@ -326,7 +326,7 @@ const checks = {
     return page;
   },
 
-  async "rests when nobody has touched the phone for a while"() {
+  async "goes on moving while nobody touches the phone"() {
     const page = await open({ noThread: true });
     await until(page, standing("pill"), "on the first page");
     await page.waitForTimeout(2600);
@@ -334,9 +334,7 @@ const checks = {
     assert.equal(await moves(), true, "she breathes while the phone is in use");
     await page.evaluate(() => { window.ahead = 31_000; });
     await page.waitForTimeout(600);
-    assert.equal(await moves(), false, "half a minute later she holds still");
-    await page.locator(".m-head h1").tap();
-    assert.equal(await moves(), true, "and goes on at the next touch");
+    assert.equal(await moves(), true, "and half a minute later she still does");
     return page;
   },
 

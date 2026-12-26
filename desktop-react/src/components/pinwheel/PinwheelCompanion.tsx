@@ -22,9 +22,6 @@ function quietMoment(): Promise<void> {
   });
 }
 
-/** A phone has no other window to be in use instead, but it has a battery: there she rests once nobody has touched the
- *  screen for a while, and goes on at the next touch. */
-const PHONE_RESTS_MS = 30_000;
 /** Where she cannot have a thread of her own (pinwheelRemote.js) every picture of her is drawn by the one that also has to
  *  keep up with the finger, and takes a phone longer than a frame. So there she stands still while the page moves, under
  *  the finger or by its own momentum. */
@@ -33,10 +30,7 @@ const PAGE_MOVES_MS = 400;
 const FINGER_MS = 5000;
 /** The longest a page runs on by itself; what scrolls later follows new text, not a finger. */
 const MOMENTUM_MS = 4000;
-let touchedAt = 0;
-function wakeOnTouch(controls: PinwheelControls): void {
-  const wake = () => { touchedAt = performance.now(); controls.wake(); };
-  wake();
+function holdWhileScrolling(controls: PinwheelControls): void {
   let movedAt = -Infinity;
   let until = 0;
   let dragged = false;
@@ -44,11 +38,10 @@ function wakeOnTouch(controls: PinwheelControls): void {
   const moved = () => { movedAt = performance.now(); dragged = true; hold(); };
   const lifted = () => { if (dragged) { dragged = false; hold(); } };
   // A finger that comes down may be about to scroll: she waits to see, and is not drawn on the frame it sets off.
-  window.addEventListener("pointerdown", () => { hold(); wake(); }, { capture: true, passive: true });
+  window.addEventListener("pointerdown", hold, { capture: true, passive: true });
   window.addEventListener("touchmove", moved, { capture: true, passive: true });
   for (const type of ["touchend", "touchcancel"]) window.addEventListener(type, lifted, { capture: true, passive: true });
   document.addEventListener("scroll", () => { const now = performance.now(); if (now < until && now - movedAt < MOMENTUM_MS) hold(); }, { capture: true, passive: true });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
 }
 
 /** She stands where a thumb begins to scroll, and is no part of the page that would move: a touch that landed on her disc
@@ -96,10 +89,10 @@ function summon(): Promise<Figure> {
     const phone = document.documentElement.dataset.loomSurface === "mobile";
     const parts = { host, canvas, hit, art: { n56, n59 }, calm: prefersReducedMotionNow() };
     // On a phone a picture of her takes longer than a frame: there she has a thread of her own, and need not stop for anything.
-    const remote = phone ? await (await import("./pinwheelRemote")).createRemotePinwheel({ ...parts, restsAfter: PHONE_RESTS_MS }) : null;
-    const controls = remote ?? (await import("./pinwheelEngine")).createPinwheel({ ...parts,
-      awake: phone ? () => performance.now() - touchedAt < PHONE_RESTS_MS : undefined });
-    if (phone) { wakeOnTouch(controls); tapThrough(hit); }
+    const remote = phone ? await (await import("./pinwheelRemote")).createRemotePinwheel(parts) : null;
+    // A phone has no other window to be in use instead: there she goes on for as long as the screen shows her.
+    const controls = remote ?? (await import("./pinwheelEngine")).createPinwheel({ ...parts, awake: phone ? () => true : undefined });
+    if (phone) { holdWhileScrolling(controls); tapThrough(hit); }
     onReducedMotionChange(() => controls.setCalm(prefersReducedMotionNow()));
     ready = { host, hit, controls };
     return ready;

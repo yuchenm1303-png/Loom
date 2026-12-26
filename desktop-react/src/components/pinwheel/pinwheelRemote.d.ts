@@ -6,5 +6,4 @@ export function createRemotePinwheel(options: {
   hit: HTMLButtonElement;
   art: { n56: string; n59: string };
   calm?: boolean;
-  restsAfter: number;
 }): Promise<PinwheelControls | null>;
