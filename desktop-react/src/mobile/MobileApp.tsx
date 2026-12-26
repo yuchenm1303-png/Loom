@@ -9,6 +9,7 @@ import { TickText } from "../components/TickText";
 import { agentRoleName } from "../components/agentPeek";
 import { PRESS_EVENT, playEntrance } from "./motion";
 import { ago } from "./ago";
+import { ApprovalRules } from "./ApprovalRules";
 import { PhoneRows, UpdateNotice, phoneLine } from "./PhoneSettings";
 import { Sheet, useLatchedWhile } from "./Sheet";
 import { recordSendOrigin } from "../sendFlight";
@@ -52,7 +53,7 @@ import {
   RotateCw,
   Send,
   ShieldCheck,
-  Sparkles,
+  Sparkles, Trash2,
   Square,
   WifiOff,
 } from "../components/icons";
@@ -419,7 +420,8 @@ function ThreadActions({ open, loom, online, running, space, modeLocked, onMode,
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { if (open) { setTitle(thread?.title || ""); setError(""); } }, [open, thread?.id]);
+  const [deleting, setDeleting] = useState(false);
+  useEffect(() => { if (open) { setTitle(thread?.title || ""); setError(""); setDeleting(false); } }, [open, thread?.id]);
   const act = async (action: () => Promise<unknown>) => {
     if (busy || !online) return;
     setBusy(true); setError("");
@@ -454,6 +456,10 @@ function ThreadActions({ open, loom, online, running, space, modeLocked, onMode,
       <div className="m-rows">
         <ActionRow icon={<GitFork {...ICON} />} title="从这里分支新对话" disabled={!online || busy || running} onClick={() => void act(async () => { await loom.forkThread(thread.id); onClose(); })} />
         <ActionRow icon={thread.archived ? <ArchiveRestore {...ICON} /> : <Archive {...ICON} />} title={thread.archived ? "恢复到对话列表" : "归档对话"} tone={thread.archived ? undefined : "danger"} disabled={!online || busy || running} onClick={() => void act(async () => { await loom.archiveThread(thread.id, !thread.archived, () => undefined); onClose(); onLeave(); })} />
+        <ActionRow icon={<Trash2 {...ICON} />} title={deleting ? "再点一次，永久删除" : "删除对话"} detail={deleting ? "对话记录删除后无法恢复，电脑上的项目文件不受影响" : undefined} tone="danger" disabled={!online || busy || running} onClick={() => {
+          if (!deleting) { setDeleting(true); return; }
+          void act(async () => { if (!(await confirmBiometric("删除对话"))) return; await loom.deleteThread(thread.id); onClose(); onLeave(); });
+        }} />
       </div>
     </> : <p className="m-note">模型和权限可从输入框旁调整。</p>}
     <Fold open={Boolean(error)}><p className="m-alert" role="alert">{error}</p></Fold>
@@ -867,6 +873,9 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
         </Group>
       ) : null}
       <Fold open={Boolean(error)}><p className="m-alert" role="alert"><CircleAlert size={16} strokeWidth={1.75} />{error}</p></Fold>
+      <Group title="权限">
+        <ApprovalRules online={shell.online} />
+      </Group>
       <Group title="帮助">
         <button type="button" className="m-row" onClick={() => setLog(true)}>
           <span className="m-row-icon" aria-hidden="true"><History {...ICON} /></span>

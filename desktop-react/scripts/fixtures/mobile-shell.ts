@@ -552,6 +552,9 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   },
   "thread/rename": (args) => { const record = threads.find((item) => item.id === args.threadId)!; record.title = String(args.title); return { thread: record }; },
   "thread/archive": (args) => { const record = threads.find((item) => item.id === args.threadId)!; record.archived = Boolean(args.archived); return { thread: record }; },
+  "thread/delete": (args) => { const at = threads.findIndex((item) => item.id === args.threadId); if (at >= 0) threads.splice(at, 1); return { deleted: true }; },
+  "approvalRules/list": () => ({ available: true, projects: [{ root: "D:/work/loom", rules: [{ prefix: ["npm", "run", "test"], sandbox: "policy", createdAt: 0 }] }] }),
+  "approvalRules/remove": () => ({ removed: true }),
   "thread/read": (args) => {
     const child = args.threadId === "checker-1" || args.threadId === "line-1";
     if (child && shell.agentReadMode === "error") throw new Error("模拟子代理读取失败");
