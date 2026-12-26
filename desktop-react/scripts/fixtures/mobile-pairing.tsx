@@ -22,6 +22,8 @@ Reflect.set(window, "loom", {
   mobilePairStatus: async () => ({ state: pair.state, phoneName: "HUAWEI Mate 50", confirmCode: "482913" }),
   mobilePairDecide: async (_id: string, approve: boolean) => { pair.decisions.push(approve); pair.state = "waiting"; },
   accountDevices: async () => ({ phones, history, computers, thisComputer: "desk-1" }),
+  keepAwake: async () => false,
+  setKeepAwake: async (on: boolean) => on,
   mobileAppRelease: async () => ({ versionName: "0.1.234", size: 11_800_000, url: "https://loom.smirel.com/api/mobile/apk" }),
   mobileDeviceRevoke: async (id: string) => {
     const phone = phones.find((entry) => entry.id === id)!;

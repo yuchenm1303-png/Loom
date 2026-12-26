@@ -41,6 +41,9 @@ export interface LoomBridge {
   mobileDevices?(): Promise<{ devices: Array<{ id: string; name: string; created_at: number; last_used_at: number }> }>;
   mobileDeviceRevoke?(sessionId: string): Promise<unknown>;
   accountDevices?(): Promise<import("./loom").AccountDevices>;
+  /** Whether the computer stays out of sleep so the phone can reach it. */
+  keepAwake?(): Promise<boolean>;
+  setKeepAwake?(on: boolean): Promise<boolean>;
   /** The published phone app; null when there is none yet. */
   mobileAppRelease?(): Promise<{ versionName: string; size: number; url: string } | null>;
   accountDeviceForget?(kind: "phone" | "computer", id: string): Promise<unknown>;

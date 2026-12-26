@@ -53,6 +53,7 @@ import {
   resolveHostPythonExecutable,
   resolveHostSandboxExecutable,
 } from "./hostRuntime.js";
+import "./keepAwake.js";
 import { hostLaunchExecutable } from "./hostImage.js";
 import { observeHostExit, RespawnPolicy } from "./hostRespawn.js";
 

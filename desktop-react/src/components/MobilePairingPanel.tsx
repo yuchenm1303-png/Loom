@@ -21,6 +21,7 @@ const COPY = {
     revoke: "Remove", confirmRevoke: "Confirm removal", keep: "Keep", lastUsed: "Last used", paired: "Paired", desktopOnly: "Pair a phone from the Loom desktop app.",
     computers: "Computers", thisComputer: "This computer", online: "Online", lastSeen: "Last seen", forget: "Clear",
     history: "Removed phones", removedAt: "Removed", noComputers: "No computers yet.",
+    awake: "Keep this computer awake", awakeHint: "A sleeping computer cannot be reached from the phone. The screen may still turn off; closing a laptop lid still sleeps.", turnOn: "Turn on", turnOff: "Turn off",
     getApp: "Get the Android app", getHint: "Scan with your phone's camera to download Loom, then open the file to install it.", getQr: "Download code for the Android app", showQr: "Show download code", hideQr: "Hide",
     noNotifications: "Notifications are off on this phone", restricted: "Battery optimization may stop it in the background",
   },
@@ -34,6 +35,7 @@ const COPY = {
     revoke: "移除", confirmRevoke: "确认移除", keep: "保留", lastUsed: "最近使用", paired: "配对于", desktopOnly: "请在 Loom 桌面端配对手机。",
     computers: "这个账号的电脑", thisComputer: "这台电脑", online: "在线", lastSeen: "最近在线", forget: "清除",
     history: "历史设备", removedAt: "移除于", noComputers: "还没有电脑。",
+    awake: "让这台电脑保持唤醒", awakeHint: "电脑休眠后手机就连不上。屏幕仍可以熄灭；合上笔记本盖子仍会休眠。", turnOn: "开启", turnOff: "关闭",
     getApp: "下载手机版（安卓）", getHint: "用手机相机扫码下载 Loom，下载完打开安装包即可安装。", getQr: "手机版下载二维码", showQr: "显示下载二维码", hideQr: "收起",
     noNotifications: "手机上关闭了通知", restricted: "电池优化可能让它在后台被结束",
   },
@@ -69,6 +71,7 @@ export function MobilePairingPanel() {
   const [now, setNow] = useState(() => Date.now());
   const [release, setRelease] = useState<{ versionName: string; size: number; url: string } | null>(null);
   const [showRelease, setShowRelease] = useState(false);
+  const [awake, setAwake] = useState<boolean | null>(null);
   const decided = useRef(false);
 
   const fail = (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause));
@@ -85,6 +88,8 @@ export function MobilePairingPanel() {
   useEffect(() => { void loadPhones(); }, [loadPhones]);
   // Nothing published, or no way to ask: the page simply offers no download.
   useEffect(() => { void bridge?.mobileAppRelease?.().then(setRelease, () => {}); }, [bridge]);
+
+  useEffect(() => { void bridge?.keepAwake?.().then(setAwake, () => {}); }, [bridge]);
 
   const start = async () => {
     setBusy(true); setError(""); setNotice(""); reset();
@@ -176,6 +181,16 @@ export function MobilePairingPanel() {
           <button type="button" className="dvc-button is-primary" disabled={busy} onClick={() => void start()}>{busy ? copy.adding : pairing ? copy.retry : copy.add}</button>
         </section>
       )}
+
+      {awake !== null ? (
+        <section className="dvc-panel is-idle">
+          <div className="dvc-copy">
+            <h2>{copy.awake}</h2>
+            <p>{copy.awakeHint}</p>
+          </div>
+          <button type="button" className={`dvc-button${awake ? " is-primary" : ""}`} aria-pressed={awake} onClick={() => void bridge.setKeepAwake!(!awake).then(setAwake, fail)}>{awake ? copy.turnOff : copy.turnOn}</button>
+        </section>
+      ) : null}
 
       {release ? (
         <section className="dvc-panel is-idle is-get">
