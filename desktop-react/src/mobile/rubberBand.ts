@@ -30,6 +30,9 @@ const ARRIVE_MAX = 1800;
 const TRAIL_MS = 120;
 /** Let go this soon after it came to the end, it still runs over. */
 const ARRIVED_MS = 50;
+/** Reports of a finger further apart than this are seen as steps; and no glide lags further behind than that. */
+const SPARSE_MS = 20;
+const GLIDE_MAX_MS = 100;
 /** Between two scroll events of one run. Longer, and the next one is somebody else's. */
 const RUN_GAP_MS = 150;
 
@@ -71,6 +74,19 @@ function pageAt(target: EventTarget | null): HTMLElement | null {
 export function installRubberBand(): void {
   let grip: Grip | null = null;
   const homing = new Map<HTMLElement, Animation>();
+  let glide: Animation | null = null;
+  let toldAt = 0;
+  /** Where the finger has it. A phone may report a finger less often than it draws: then the way from one report to the
+   *  next is given to the compositor, over the time a report takes, and the page glides where it would step. */
+  const follow = (el: HTMLElement, y: number) => {
+    const now = performance.now(), took = now - toldAt;
+    toldAt = now;
+    const from = took > SPARSE_MS && took < RUN_GAP_MS * 2 ? placeNow(el) : y;
+    glide?.cancel();
+    glide = null;
+    place(el, y);
+    if (Math.abs(from - y) > 0.5) glide = el.animate([styleOf(from), styleOf(y)], { duration: Math.min(took, GLIDE_MAX_MS) });
+  };
   /** The page that runs on after the finger. */
   let run: HTMLElement | null = null;
   /** Where the page was in its last moments, for how fast it comes to an end. */
@@ -154,7 +170,7 @@ export function installRubberBand(): void {
     else if (on < 0 && (!scrolls(el) || (grip.past && atEnd(el, way === 1 ? -1 : 1)))) grip.past = Math.max(0, grip.past + on);
     else return;
     grip.way = way;
-    place(el, -way * giveOf(grip.past, el));
+    follow(el, -way * giveOf(grip.past, el));
   };
 
   function end(): void {
@@ -164,7 +180,10 @@ export function installRubberBand(): void {
     const { el, past, way } = had;
     trail = trail.filter((step) => performance.now() - step.at < TRAIL_MS);
     const on = performance.now() - (trail[trail.length - 1]?.at ?? 0) > ARRIVED_MS ? 0 : over(el);
-    if (past || on) settle(el, past ? -way * giveOf(past, el) : 0, on);
+    const y = past ? (glide ? placeNow(el) : -way * giveOf(past, el)) : 0;
+    glide?.cancel();
+    glide = null;
+    if (past || on) settle(el, y, on);
     else { run = el; mark(el); }
   }
   const lift = (event: TouchEvent) => { if (grip && !Array.from(event.touches).some((touch) => touch.identifier === grip!.id)) end(); };
@@ -179,7 +198,7 @@ export function installRubberBand(): void {
       const back = (before ? before.top - el.scrollTop : 0) * grip.way;
       if (!grip.past || back <= 0) return;
       grip.past = Math.max(0, grip.past - back);
-      place(el, -grip.way * giveOf(grip.past, el));
+      follow(el, -grip.way * giveOf(grip.past, el));
       return;
     }
     const on = over(el);

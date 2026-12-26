@@ -21,6 +21,7 @@ import { searchThreads, threadOutcome } from "./mobileProjectState";
 import { Drafts, placeToStart, readLastPlace, writeLastPlace, type Place } from "./drafts";
 import { SteadyPage, useAtRest } from "./steadyList";
 import { whenStill } from "./still";
+import { lastSwipe } from "./swipeLog";
 import {
   Activity,
   Archive,
@@ -866,6 +867,7 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
   const [log, setLog] = useState(false);
   const [error, setError] = useState("");
   const about = useMemo(() => (active ? readAboutPhone() : null), [active]);
+  const swipe = useMemo(() => (active ? lastSwipe() : null), [active]);
 
   useEffect(() => {
     if (!active) return;
@@ -904,6 +906,12 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
           <div className="m-row is-static">
             <span className="m-tile" aria-hidden="true"><MonitorSmartphone {...ICON} /></span>
             <span className="m-row-text"><strong>手机版 Loom</strong><small>{[`v${about.version}`, about.hz ? `${about.hz} Hz` : "", about.webview ? `网页内核 ${about.webview.split(".")[0]}` : ""].filter(Boolean).join(" · ")}</small></span>
+          </div>
+        ) : null}
+        {swipe ? (
+          <div className="m-row is-static">
+            <span className="m-tile" aria-hidden="true"><Activity {...ICON} /></span>
+            <span className="m-row-text"><strong>上次滑动 · {swipe.page}{swipe.scrolled ? "" : "（回弹）"}</strong><small>{`每秒 ${swipe.frames} 帧 · 最长停顿 ${swipe.longest} 毫秒 · 触点每秒 ${swipe.touches} 次`}</small></span>
           </div>
         ) : null}
       </Group>

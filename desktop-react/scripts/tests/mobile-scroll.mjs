@@ -178,6 +178,20 @@ const checks = {
     await page.context().close();
    }
   },
+  async "a finger that is heard of only now and then moves the page smoothly, and 更多 says how it went"() {
+    const { page, touch } = await open("", { height: 800 });
+    await page.waitForTimeout(1500);
+    await page.locator('.m-body[data-side="0"]').evaluate((element) => { window.__give = []; const look = () => { window.__give.push(parseFloat((getComputedStyle(element).translate ?? "").split(" ")[1] ?? "0") || 0); requestAnimationFrame(look); }; look(); });
+    await touch("touchStart", 300);
+    for (let step = 1; step <= 8; step += 1) { await touch("touchMove", 300 + step * 24); await page.waitForTimeout(85); }
+    const places = await page.evaluate(() => new Set(window.__give.map((give) => give.toFixed(1))).size);
+    await touch("touchEnd"); await page.waitForTimeout(1000);
+    assert.ok(places > 20, `8 reports were drawn as ${places} places`);
+    await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "更多" }).click();
+    await page.getByText(/^上次滑动 · 现在（回弹）$/).waitFor();
+    await page.getByText(/^每秒 \d+ 帧 · 最长停顿 \d+ 毫秒 · 触点每秒 \d+ 次$/).waitFor();
+    return page;
+  },
   async "a sheet that was pulled down a little can be scrolled on by the same finger"() {
     const { page, touch, move } = await open("", { height: 520 });
     await page.locator('.m-body[data-side="0"]').getByRole("button", { name: /修复 Host git/ }).first().click();
