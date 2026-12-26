@@ -39,6 +39,7 @@ import { OPEN_TERMINAL_EVENT, type TerminalRequest } from "./terminal";
 import { TaskProgressPanel } from "./components/TaskProgressPanel";
 import { ThreadHandoffPanel } from "./components/ThreadHandoffPanel";
 import { useHandoffNavigation } from "./state/useHandoffNavigation";
+import { useDockPanels } from "./state/useDockPanels";
 import { ConversationRunsPanel } from "./components/ConversationRunsPanel";
 import { SPLIT_DEFAULT, SPLIT_MAX, SPLIT_MIN, SplitConversationPane, SplitDropTarget } from "./components/SplitConversationPane";
 import { startConversationActivity, useConversationAttention, watchConversations } from "./state/conversationActivity";
@@ -467,7 +468,11 @@ export default function App() {
   const [sidebarSearchOpen, setSidebarSearchOpen] = useState(false);
   const sidebarControlsRef = useRef<SidebarControlsHandle>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [browserOpen, setBrowserOpen] = useState(false);
+  const {
+    reviewOpen, agentsOpen, browserOpen, artifactPreview, selectedProjectId, backgroundTasksOpen, taskPlanOpen, runsOpen,
+    setReviewOpen, setAgentsOpen, setBrowserOpen, setArtifactPreview, setSelectedProjectId, closeSurface,
+    setBackgroundTasksOpen, setTaskPlanOpen, setRunsOpen,
+  } = useDockPanels();
   const [browserActivityTarget, setBrowserActivityTarget] = useState<BrowserActivityTarget | null>(null);
   const browserAvailable = typeof window.loom?.embeddedBrowser === "function";
   const settingsPresence = useMotionPresence(settingsOpen, RETAIN.base);
@@ -503,20 +508,13 @@ export default function App() {
     window.addEventListener("loom:open-profile", openProfile);
     return () => window.removeEventListener("loom:open-profile", openProfile);
   }, []);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const [backgroundTasksOpen, setBackgroundTasksOpen] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [terminalMounted, setTerminalMounted] = useState(false);
   const [terminalRequest, setTerminalRequest] = useState<TerminalRequest | null>(null);
   const [backgroundRunningCount, setBackgroundRunningCount] = useState(0);
-  const [taskPlanOpen, setTaskPlanOpen] = useState(false);
-  const [runsOpen, setRunsOpen] = useState(false);
   const [splitThreadId, setSplitThreadId] = useState("");
   const [splitRatio, setSplitRatio] = useState(readSplitRatio);
-  const [agentsOpen, setAgentsOpen] = useState(false);
-  const [artifactPreview, setArtifactPreview] = useState<{ path: string; workspace: string } | null>(null);
   const autoOpenedAgentsForThreadRef = useRef("");
-  const [selectedProjectId, setSelectedProjectId] = useState("");
   const [branchError, setBranchError] = useState("");
   const [handoffPresence, setHandoffPresence] = useState({ id: "", visible: false });
   const reportHandoffPresence = useCallback((id: string, visible: boolean) => setHandoffPresence({ id, visible }), []);
@@ -840,10 +838,8 @@ export default function App() {
   if (browserOpen || artifactPreviewOpen) browserDockRef.current = browserOpen;
   const browserDock = browserDockRef.current;
   useEffect(() => {
-    if (browserOpen && (reviewOpen || agentsOpen || projectDetailsOpen || artifactPreviewOpen || filesProjectId || backgroundTasksOpen)) {
-      setBrowserOpen(false);
-    }
-  }, [browserOpen, reviewOpen, agentsOpen, projectDetailsOpen, artifactPreviewOpen, filesProjectId, backgroundTasksOpen]);
+    if (browserOpen && (filesProjectId || backgroundTasksOpen)) setBrowserOpen(false);
+  }, [browserOpen, filesProjectId, backgroundTasksOpen, setBrowserOpen]);
   const inspectorVisible = inspectorOpen && !browserOpen && !reviewOpen && !projectDetailsOpen && !agentsOpen && !artifactPreviewOpen;
 
   const sidebarLayoutOpen = sidebarOpen;
@@ -956,34 +952,26 @@ export default function App() {
     if (!nextWorkspace) return;
 
     runLayoutTransition(() => {
-      setBrowserOpen(false);
       setBackgroundTasksOpen(false);
       setTaskPlanOpen(false);
-      setReviewOpen(false);
-      setAgentsOpen(false);
-      setSelectedProjectId("");
       setInspectorOpen(false);
       setArtifactPreview({ path: nextPath, workspace: nextWorkspace });
     }, artifactPreviewOpen ? "neutral" : rightOpenIntent);
-  }, [artifactPreviewOpen, rightOpenIntent, runLayoutTransition, workspace]);
+  }, [artifactPreviewOpen, rightOpenIntent, runLayoutTransition, workspace, setArtifactPreview, setBackgroundTasksOpen, setTaskPlanOpen]);
 
   const closeArtifactPreview = useCallback(() => {
     runLayoutTransition(() => setArtifactPreview(null), "right-close");
-  }, [runLayoutTransition]);
+  }, [runLayoutTransition, setArtifactPreview]);
 
   const closeBrowser = useCallback(() => {
     runLayoutTransition(() => setBrowserOpen(false), "right-close");
-  }, [runLayoutTransition]);
+  }, [runLayoutTransition, setBrowserOpen]);
 
   function focusReviewFile(path?: string): void {
     const normalized = normalizeReviewPath(path);
     runLayoutTransition(() => {
-      setBrowserOpen(false);
       setBackgroundTasksOpen(false);
       setTaskPlanOpen(false);
-      setAgentsOpen(false);
-      setArtifactPreview(null);
-      setSelectedProjectId("");
       setInspectorOpen(false);
       setReviewOpen(true);
     }, reviewOpen ? "neutral" : rightOpenIntent);
@@ -1002,12 +990,8 @@ export default function App() {
 
   function openProjectDetails(projectId: string): void {
     runLayoutTransition(() => {
-      setBrowserOpen(false);
       setBackgroundTasksOpen(false);
       setTaskPlanOpen(false);
-      setReviewOpen(false);
-      setAgentsOpen(false);
-      setArtifactPreview(null);
       setInspectorOpen(false);
       setSelectedProjectId(projectId);
     }, projectDetailsOpen ? "neutral" : rightOpenIntent);
@@ -1019,16 +1003,12 @@ export default function App() {
 
   const openAgents = useCallback(() => {
     runLayoutTransition(() => {
-      setBrowserOpen(false);
       setBackgroundTasksOpen(false);
       setTaskPlanOpen(false);
-      setReviewOpen(false);
-      setArtifactPreview(null);
       setInspectorOpen(false);
-      setSelectedProjectId("");
       setAgentsOpen(true);
     }, agentsOpen ? "neutral" : rightOpenIntent);
-  }, [agentsOpen, rightOpenIntent, runLayoutTransition]);
+  }, [agentsOpen, rightOpenIntent, runLayoutTransition, setAgentsOpen, setBackgroundTasksOpen, setTaskPlanOpen]);
 
   function toggleAgents(): void {
     if (agentsOpen) {
@@ -1056,25 +1036,17 @@ export default function App() {
 
   function toggleInspector(): void {
     runLayoutTransition(() => {
-      setBrowserOpen(false);
+      closeSurface();
       setBackgroundTasksOpen(false);
       setTaskPlanOpen(false);
-      setReviewOpen(false);
-      setAgentsOpen(false);
-      setArtifactPreview(null);
-      setSelectedProjectId("");
       setInspectorOpen(!inspectorVisible);
     }, inspectorVisible ? "right-close" : rightOpenIntent);
   }
 
-  function closeSidePanelsForPalette(): void {
-    setBrowserOpen(false);
-    setReviewOpen(false);
-    setAgentsOpen(false);
-    setArtifactPreview(null);
-    setSelectedProjectId("");
+  const closeSidePanelsForPalette = useCallback((): void => {
+    closeSurface();
     setInspectorOpen(false);
-  }
+  }, [closeSurface]);
 
   function toggleBackgroundTasks(): void {
     if (backgroundTasksOpen) {
@@ -1083,7 +1055,6 @@ export default function App() {
     }
     runLayoutTransition(() => {
       closeSidePanelsForPalette();
-      setTaskPlanOpen(false);
       setBackgroundTasksOpen(true);
     }, rightSurfaceOpen ? "right-close" : "neutral");
   }
@@ -1108,7 +1079,7 @@ export default function App() {
     };
     window.addEventListener(OPEN_TERMINAL_EVENT, receive);
     return () => window.removeEventListener(OPEN_TERMINAL_EVENT, receive);
-  }, [selectedThread?.workspace, workspace, rightSurfaceOpen, runLayoutTransition]);
+  }, [closeSidePanelsForPalette, selectedThread?.workspace, workspace, rightSurfaceOpen, runLayoutTransition, setBackgroundTasksOpen, setTaskPlanOpen]);
 
   useEffect(() => {
     if (rightSurfaceOpen || backgroundTasksOpen || taskPlanOpen || runsOpen || settingsOpen || profileOpen || accountOpen || filesProjectId) setTerminalOpen(false);
@@ -1121,8 +1092,6 @@ export default function App() {
     }
     runLayoutTransition(() => {
       closeSidePanelsForPalette();
-      setBackgroundTasksOpen(false);
-      setRunsOpen(false);
       setTaskPlanOpen(true);
     }, rightSurfaceOpen ? "right-close" : "neutral");
   }
@@ -1131,16 +1100,14 @@ export default function App() {
   // (it is read while working), and it stays open across conversations so it can be used to hop between them.
   function toggleRuns(): void {
     if (runsOpen) { setRunsOpen(false); return; }
-    setBackgroundTasksOpen(false);
-    setTaskPlanOpen(false);
     setTerminalOpen(false);
     setRunsOpen(true);
   }
 
   useEffect(() => {
     if (!runsOpen) return;
-    if (backgroundTasksOpen || taskPlanOpen || settingsOpen || profileOpen || accountOpen || filesProjectId) setRunsOpen(false);
-  }, [accountOpen, backgroundTasksOpen, filesProjectId, profileOpen, runsOpen, settingsOpen, taskPlanOpen]);
+    if (settingsOpen || profileOpen || accountOpen || filesProjectId) setRunsOpen(false);
+  }, [accountOpen, filesProjectId, profileOpen, runsOpen, settingsOpen, setRunsOpen]);
 
   useEffect(() => {
     setDismissedApprovalIds(new Set());
@@ -1151,34 +1118,30 @@ export default function App() {
     setArtifactPreview(null);
     setTerminalOpen(false);
     autoOpenedAgentsForThreadRef.current = "";
-  }, [thread?.id]);
+  }, [thread?.id, setAgentsOpen, setArtifactPreview, setBackgroundTasksOpen, setReviewOpen, setTaskPlanOpen]);
 
   // Progress remains available in the dock; opening a thread or receiving plan
   // updates must not open a palette over the conversation.
 
-  // Two palettes share the same edge, and a modal takes the whole window: the plan yields to both.
+  // A modal takes the whole window: the plan yields to it.
   useEffect(() => {
     if (!taskPlanOpen) return;
-    if (backgroundTasksOpen || settingsOpen || profileOpen || accountOpen || filesProjectId) setTaskPlanOpen(false);
-  }, [accountOpen, backgroundTasksOpen, filesProjectId, profileOpen, settingsOpen, taskPlanOpen]);
+    if (settingsOpen || profileOpen || accountOpen || filesProjectId) setTaskPlanOpen(false);
+  }, [accountOpen, filesProjectId, profileOpen, settingsOpen, taskPlanOpen, setTaskPlanOpen]);
 
   useEffect(() => {
     if (settingsOpen || profileOpen || accountOpen || filesProjectId) setBackgroundTasksOpen(false);
-  }, [accountOpen, filesProjectId, profileOpen, settingsOpen]);
+  }, [accountOpen, filesProjectId, profileOpen, settingsOpen, setBackgroundTasksOpen]);
 
   useEffect(() => {
     if (!taskMilestones.length) setTaskPlanOpen(false);
-  }, [taskMilestones.length]);
+  }, [taskMilestones.length, setTaskPlanOpen]);
 
   useEffect(() => {
     const openBrowserActivity = (event: Event) => {
       const target = (event as CustomEvent<BrowserActivityTarget>).detail;
       if (!browserAvailable || !target || !browserPageUrl(target.url)) return;
       runLayoutTransition(() => {
-        setReviewOpen(false);
-        setAgentsOpen(false);
-        setArtifactPreview(null);
-        setSelectedProjectId("");
         setFilesProjectId("");
         setBackgroundTasksOpen(false);
         setTaskPlanOpen(false);
@@ -1192,10 +1155,6 @@ export default function App() {
     const disposeReveal = window.loom?.onEmbeddedBrowserReveal?.(() => {
       if (!browserAvailable) return;
       runLayoutTransition(() => {
-        setReviewOpen(false);
-        setAgentsOpen(false);
-        setArtifactPreview(null);
-        setSelectedProjectId("");
         setFilesProjectId("");
         setBackgroundTasksOpen(false);
         setTaskPlanOpen(false);
@@ -1208,7 +1167,7 @@ export default function App() {
       window.removeEventListener("loom:browser-activity-open", openBrowserActivity);
       disposeReveal?.();
     };
-  }, [browserAvailable, runLayoutTransition, rightOpenIntent]);
+  }, [browserAvailable, runLayoutTransition, rightOpenIntent, setBackgroundTasksOpen, setBrowserOpen, setTaskPlanOpen]);
 
   useEffect(() => {
     const handleArtifactPreview = (event: Event) => {
@@ -1239,7 +1198,7 @@ export default function App() {
   useEffect(() => {
     if (!selectedProjectId) return;
     if (!loom.projects.some((project) => project.id === selectedProjectId)) setSelectedProjectId("");
-  }, [loom.projects, selectedProjectId]);
+  }, [loom.projects, selectedProjectId, setSelectedProjectId]);
 
   useEffect(() => {
     const syncShortcuts = () => setShortcuts(readShortcutSettings());
@@ -1712,10 +1671,6 @@ export default function App() {
           }
           setBrowserActivityTarget(null);
           runLayoutTransition(() => {
-            setReviewOpen(false);
-            setAgentsOpen(false);
-            setArtifactPreview(null);
-            setSelectedProjectId("");
             setFilesProjectId("");
             setBackgroundTasksOpen(false);
             setTaskPlanOpen(false);
