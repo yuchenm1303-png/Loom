@@ -577,7 +577,7 @@ html[data-loom-surface="mobile"] .m-segments.is-capsule button:focus-visible { o
 .m-card .m-note { padding-inline: 0; }
 .m-path { font-family: var(--m-mono); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; color: var(--loom-workspace-muted); }
 .m-prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
-.m-code { margin: 0; padding: 10px 12px; border-radius: var(--m-radius-control); background: rgba(0, 0, 0, .25); font-family: var(--m-mono); font-size: 13px; line-height: 1.55; color: var(--loom-workspace-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.m-code { margin: 0; padding: 10px 12px; border-radius: var(--m-radius-control); background: var(--m-code-page); font-family: var(--m-mono); font-size: 13px; line-height: 1.55; color: var(--loom-workspace-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .m-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--loom-workspace-muted); }
 html[data-loom-surface="mobile"] .m-field input, html[data-loom-surface="mobile"] .m-field textarea {
   box-sizing: border-box; width: 100%; min-width: 0; min-height: 46px; border: 0; border-radius: var(--m-radius-control);

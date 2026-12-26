@@ -555,6 +555,10 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   "thread/delete": (args) => { const at = threads.findIndex((item) => item.id === args.threadId); if (at >= 0) threads.splice(at, 1); return { deleted: true }; },
   "approvalRules/list": () => ({ available: true, projects: [{ root: "D:/work/loom", rules: [{ prefix: ["npm", "run", "test"], sandbox: "policy", createdAt: 0 }] }] }),
   "approvalRules/remove": () => ({ removed: true }),
+  "project/files": (args) => args.action === "read" ? { path: args.path, text: "export const loom = 1;\n", sha: "0", size: 23 } : { entries: args.path ? [{ path: `${args.path}/app.ts`, name: "app.ts", type: "file" }] : [{ path: "src", name: "src", type: "directory" }, { path: "README.md", name: "README.md", type: "file" }], path: args.path, nextOffset: null },
+  "project/git_diff": () => ({ git: { isRepo: true, branch: "main" }, diff: "diff --git a/src/app.ts b/src/app.ts\n-old\n+new", changedFiles: [{ path: "src/app.ts", status: "M" }], truncated: false, error: "" }),
+  "project/git_stage": () => ({}),
+  "project/git_commit": () => ({}),
   "thread/read": (args) => {
     const child = args.threadId === "checker-1" || args.threadId === "line-1";
     if (child && shell.agentReadMode === "error") throw new Error("模拟子代理读取失败");

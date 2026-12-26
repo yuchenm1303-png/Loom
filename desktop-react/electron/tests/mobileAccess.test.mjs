@@ -39,3 +39,12 @@ test("call is filtered by method, not waved through", () => {
 test("the lists hold no wildcard or empty entry", () => {
   for (const entry of [...MOBILE_OPERATIONS, ...MOBILE_RPC_METHODS]) assert.match(entry, /^[a-zA-Z_/]+$/);
 });
+
+test("a phone reads a project's files, never writes them, and never its keys", () => {
+  const files = (action, path) => mobileInvokeAllowed("call", ["project/files", { projectId: "p", action, path }]);
+  assert.equal(files("list", ""), true);
+  assert.equal(files("read", "src/app.ts"), true);
+  assert.equal(files("read", "docs/environment.md"), true);
+  for (const action of ["write", "delete", "mkdir", "rename", undefined]) assert.equal(files(action, "a.ts"), false, String(action));
+  for (const path of [".env", "a/.ENV.local", ".env.", ".env::$DATA", "keys\\server.pem", "id_ed25519", "release.keystore", "credentials.json"]) assert.equal(files("read", path), false, path);
+});

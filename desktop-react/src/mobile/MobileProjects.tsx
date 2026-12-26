@@ -17,6 +17,7 @@ import type { ProjectRecord, ThreadRecord } from "../types/loom";
 import { inProject, searchThreads, threadOutcome } from "./mobileProjectState";
 import { withProjectReadTimeout } from "../state/projectRead";
 import { Disclosure } from "./Disclosure";
+import { ProjectCode } from "./ProjectCode";
 
 /** What the lists read of the computer: it stays the same object until one of these changes. */
 export type Library = Pick<ReturnType<typeof useLoom>, "createProject" | "projects" | "projectsError" | "projectsLoading" | "refreshProjects" | "refreshThreads" | "renameProject" | "setProjectInstructions" | "setThreadView" | "threadView">;
@@ -245,6 +246,7 @@ export const MobileProjects = memo(function MobileProjects({
               新建造
             </button>
           </div>
+          <ProjectCode project={project} online={online} />
           <div className="m-disclosures">
             {project.instructions ? (
               <Disclosure title="项目说明">

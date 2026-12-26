@@ -48,6 +48,11 @@ export const MOBILE_RPC_METHODS: ReadonlySet<string> = new Set([
   "project/create",
   "project/rename",
   "project/set_instructions",
+  // Reading a project's folder and committing what changed; see PROJECT_FILE_ACTIONS.
+  "project/files",
+  "project/git_diff",
+  "project/git_stage",
+  "project/git_commit",
   "projectRun/list",
   "projectRun/get",
   "projectRun/overview",
@@ -71,5 +76,22 @@ export const MOBILE_RPC_METHODS: ReadonlySet<string> = new Set([
 
 export function mobileInvokeAllowed(operation: string, args: readonly unknown[]): boolean {
   if (!MOBILE_OPERATIONS.has(operation)) return false;
-  return operation !== "call" || MOBILE_RPC_METHODS.has(String(args[0] ?? ""));
+  if (operation !== "call") return true;
+  const method = String(args[0] ?? "");
+  if (!MOBILE_RPC_METHODS.has(method)) return false;
+  return method !== "project/files" || mayReadProjectFile(args[1]);
+}
+
+/** The same method also writes and deletes; a phone only looks. */
+const PROJECT_FILE_ACTIONS = new Set(["list", "search", "read"]);
+/** Files that are mostly keys stay on the computer: the relay carries what a phone reads. */
+const SECRET_FILE = /^(\.env(\..*)?|id_(rsa|dsa|ecdsa|ed25519)|credentials(\.json)?|.*\.(pem|key|p12|pfx|jks|keystore))$/i;
+
+function mayReadProjectFile(params: unknown): boolean {
+  const { action, path } = (params ?? {}) as { action?: unknown; path?: unknown };
+  if (!PROJECT_FILE_ACTIONS.has(String(action ?? ""))) return false;
+  if (action !== "read") return true;
+  // Windows opens ".env." and ".env::$DATA" as ".env".
+  const name = String(path ?? "").split(/[\\/]/).pop()!.replace(/[. ]+$/, "");
+  return !name.includes(":") && !SECRET_FILE.test(name);
 }
