@@ -46,8 +46,8 @@ def test_a_surface_that_slides_starts_from_its_data_from_state() -> None:
     css = motion()
     for selector in (r"\.m-screen\[data-from\]", r"\.m-sheet-host\[data-from\] > \.m-sheet", r"\.m-motion-row\[data-from\]"):
         assert re.search(selector + r"[^{]*\{[^}]*transition: none", css), selector
-    source = (MOBILE / "MobileApp.tsx").read_text(encoding="utf-8")
-    assert "playEntrance(host.current)" in source and "playEntrance(screenElement.current)" in source
+    assert "playEntrance(host.current)" in (MOBILE / "Sheet.tsx").read_text(encoding="utf-8")
+    assert "playEntrance(screenElement.current)" in (MOBILE / "MobileApp.tsx").read_text(encoding="utf-8")
 
 
 def test_list_and_screen_are_one_mover_both_ways() -> None:

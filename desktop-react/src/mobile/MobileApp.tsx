@@ -1128,11 +1128,13 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
 
   // What the app was opened for. A tapped notification names a conversation, which may not be in the list yet.
   const [wanted, setWanted] = useState("");
+  const openTarget = useRef({ openThread, openRelated });
+  openTarget.current = { openThread, openRelated };
   useEffect(() => {
     if (!wanted) return;
     const thread = loom.threads.find((entry) => entry.id === wanted) ?? threads.find((entry) => entry.id === wanted);
-    if (thread) { setWanted(""); openThread(thread); }
-    else if (ready) { setWanted(""); void openRelated(wanted, "chat", null, "无法打开对话"); }
+    if (thread) { setWanted(""); openTarget.current.openThread(thread); }
+    else if (ready) { setWanted(""); void openTarget.current.openRelated(wanted, "chat", null, "无法打开对话"); }
   }, [wanted, ready, threads, loom.threads]);
   const composer = useRef(startNew);
   composer.current = startNew;
