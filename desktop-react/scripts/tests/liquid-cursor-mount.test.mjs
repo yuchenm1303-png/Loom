@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { mountOwner } from "../../src/components/portalLiquidMount.ts";
+import { mountOwner, rimReach } from "../../src/components/portalLiquidMount.ts";
 
 /*
  * The lens frames one box. A field is built from several: the title that names
@@ -46,6 +46,11 @@ test("a label whose control is a button still frames the field's input", () => {
   assert.equal(mountOwner(element("LABEL", { control: reset, controls: [input] })), input);
 });
 
+test("the label of a checkbox frames itself, it is larger than the box", () => {
+  const label = element("LABEL", { control: { tagName: "INPUT", type: "checkbox" } });
+  assert.equal(mountOwner(label), label);
+});
+
 test("a control with no field inside frames itself", () => {
   const button = element("BUTTON");
   assert.equal(mountOwner(button), button);
@@ -58,7 +63,7 @@ test("a reading stop frames the words it is made of", () => {
 
 test("the lens frames the control, and the click belongs to it", () => {
   assert.ok(cursor.includes("const ownerOf = (element: HTMLElement): HTMLElement =>"), "the lens resolves what a mount point stands for");
-  assert.ok(cursor.includes("const frame = paddedMount(ownerOf(target), rect);"), "the lens is sized on the control, not on the element under the pointer");
+  assert.ok(cursor.includes("const owner = ownerOf(target);") && cursor.includes("const frame = paddedMount(owner, rect, words);"), "the lens is sized on the control, not on the element under the pointer");
   assert.ok(cursor.includes("const rect = owner.getBoundingClientRect();"), "the capture follows the framed control");
   assert.ok(cursor.includes("const action = owner.matches(actionSelector)"), "a click on a field's title belongs to the field");
 });
@@ -77,4 +82,23 @@ test("the Google mark is drawn, so the lens can draw it too", () => {
   const rule = dialogCss.slice(start, dialogCss.indexOf("}", start));
   assert.ok(!/background-clip:\s*text/.test(rule), "a canvas cannot clip a gradient to glyphs, so the mark is not painted that way");
   assert.ok(!/color:\s*transparent/.test(rule), "the mark is not painted as transparent text");
+});
+
+const box = (left, top, width, height, more = {}) => ({ left, top, width, height, ...more });
+const around = (width, height, inner, text) => rimReach(box(0, 0, width, height), { ...inner, left: (width - inner.width) / 2, top: (height - inner.height) / 2 }, 25.3, text);
+
+test("over one line of text the rim reaches as in the reference, but not past the middle", () => {
+  assert.equal(around(213, 67, { width: 152, height: 18 }), 25.3, "a button");
+  assert.equal(around(430, 65, { width: 380, height: 19 }), 25.3, "a field");
+  const link = around(104, 52, { width: 70, height: 16 });
+  assert.ok(link > 17 && link < 24, `a low lens would show the words twice: ${link}`);
+  assert.ok(around(104, 52, { width: 70, height: 16 }, "下载") < link, "Chinese characters come closer to the rim");
+});
+
+test("an icon keeps the full depth, a logo and a switch stay recognisable", () => {
+  assert.equal(around(56, 56, { width: 36, height: 36 }), 25.3, "an icon");
+  assert.ok(around(48, 48, { width: 16, height: 16 }) > 20, "a small icon");
+  assert.ok(around(124, 54, { width: 104, height: 34 }) < 12, "a logo that fills the lens");
+  assert.ok(around(60, 40, { width: 40, height: 20, line: false }) < 8, "a switch shows its state");
+  assert.ok(around(289, 60, { width: 266, height: 39 }) < 12, "two lines of text");
 });

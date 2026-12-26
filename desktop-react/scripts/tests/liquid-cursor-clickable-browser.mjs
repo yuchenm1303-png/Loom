@@ -43,7 +43,8 @@ try {
       return { width: size[0], height: size[1], strength: settings[1] };
     });
     assert.ok(Math.abs(state.width - (index < 13 ? 240 : 80)) < 1, `${selector}: width ${state.width}`);
-    assert.ok(Math.abs(state.strength - .95) < .0001);
+    // A checkbox shows its state; the rim stays off it.
+    assert.ok(state.strength * 40 > (index === 3 ? 5.9 : 15) && state.strength * 40 < (index === 3 ? 12 : 25.4), `${selector}: the rim reaches ${state.strength * 40}px`);
   }
   await page.locator("#control-6").click();
   assert.equal(await page.locator("details").getAttribute("open"), "");

@@ -4,12 +4,12 @@ import { LensFeel } from "../../src/components/portalLiquidFeel.ts";
 
 /** Moves a pointer to the right at `pace` pixels a second, then lets it stop. */
 function glide(fps, pace = 2000, moving = 0.4) {
-  const feel = new LensFeel(0, 0, 80, 54), seen = { behind: 0, longest: 0, shortest: 99, rested: 0 };
+  const feel = new LensFeel(0, 0, 80, 54, 25), seen = { behind: 0, longest: 0, shortest: 99, rested: 0 };
   let pointer = 0;
   for (let time = 0; time < 2.5; time += 1 / fps) {
     if (time < moving) pointer += pace / fps;
     feel.sense(pointer, 0, 1000 / fps);
-    feel.step(1 / fps, { x: pointer, y: 0, width: 80, height: 54, shape: null, held: false, visible: true });
+    feel.step(1 / fps, { x: pointer, y: 0, width: 80, height: 54, reach: 25, shape: null, held: false, visible: true });
     const { width } = feel.drawn;
     // The pointer moves in steps, one a frame; the lens sees each step half a frame early.
     seen.behind = Math.max(seen.behind, pointer - feel.x.value + pace / fps / 2);
@@ -37,17 +37,17 @@ test("it moves the same at 60 and 165 frames a second", () => {
 });
 
 test("a control catches a slow pointer, not one that passes by", () => {
-  const feel = new LensFeel(0, 0, 80, 54);
+  const feel = new LensFeel(0, 0, 80, 54, 25);
   feel.enter(0, 0);
   for (let i = 1; i <= 20; i++) feel.sense(i * 40, 0, 16);
-  assert.ok(feel.passes(120, false) && feel.passes(120, true));
+  assert.ok(feel.passes(false) && feel.passes(true));
   for (let i = 0; i < 15; i++) feel.sense(800, 0, 16);
-  assert.ok(!feel.passes(120, false) && !feel.passes(600, false));
+  assert.ok(!feel.passes(false));
 });
 
 test("it grows into a control with a small overshoot and arrives exactly", () => {
-  const feel = new LensFeel(0, 0, 80, 54);
-  const free = { x: 0, y: 0, width: 80, height: 54, shape: null, held: false, visible: true };
+  const feel = new LensFeel(0, 0, 80, 54, 25);
+  const free = { x: 0, y: 0, width: 80, height: 54, reach: 25, shape: null, held: false, visible: true };
   for (let i = 0; i < 120; i++) feel.step(1 / 60, free);
   let most = 0;
   for (let i = 0; i < 150; i++) {
@@ -56,4 +56,18 @@ test("it grows into a control with a small overshoot and arrives exactly", () =>
   }
   assert.ok(most > 303 && most < 314, `most ${most}`);
   assert.ok(Math.abs(feel.x.value - 100) < 0.1 && Math.abs(feel.width.value - 300) < 0.1);
+});
+
+test("the rim reaches as far into the page as the control allows, and back again", () => {
+  const feel = new LensFeel(0, 0, 80, 54, 25);
+  const goal = { x: 0, y: 0, width: 80, height: 54, reach: 25, shape: null, held: false, visible: true };
+  feel.step(1 / 60, goal);
+  let least = 99;
+  for (let i = 0; i < 60; i++) {
+    feel.step(1 / 60, { ...goal, reach: 6, shape: "logo", held: true });
+    least = Math.min(least, feel.reach.value);
+  }
+  assert.ok(Math.abs(feel.reach.value - 6) < 0.1 && least > 5.9, `it does not swing: ${least}`);
+  for (let i = 0; i < 60; i++) feel.step(1 / 60, goal);
+  assert.ok(Math.abs(feel.reach.value - 25) < 0.1);
 });

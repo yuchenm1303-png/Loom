@@ -20,14 +20,36 @@ and checks that the standalone homepage contains exactly the same string.
 reference's `renderLoopCallback`: lens positions are bottom-up ROI-local UVs;
 lens sizes and `u_resolution` use screen DPR, independent of capture resolution;
 `u_globalBounds` and `u_roiBounds` are both `(0,0,1,1)` for the single ROI.
-It passes the reference Mouse lens settings (pinch 7.7, aberration .12, white
-tint .05, blur 4, no zoom or wobble) and the actual homepage LiquidGlass instance
+It passes the reference Mouse lens settings (white tint .05, blur 4, no zoom or
+wobble; strength, pinch and aberration as described below) and the actual homepage LiquidGlass instance
 settings (merge enabled, smoothness .24, backdrop blur and reflections
 disabled). Component defaults alone are not the published site's configuration.
 
-The reference strength is passed directly as 0.95, without host-side scaling.
-This restores the optical configuration from commit `06c5562c`. Independent
-capture sizing, reflow tracking and upload-timing fixes remain in place.
+The shader counts in pixels of the screen and spreads the colours in parts of the
+captured region, so the same settings look different on another screen and in a
+wider region. The adapter therefore keeps the look of the reference (strength
+0.95, pinch 7.7, aberration .12) at 150 % in its 260px region everywhere:
+
+- `reach` says how far the rim reaches into the page, in CSS pixels. The free lens
+  has 25.3, which is 0.95 at 150 %. `strength = reach * screenDpr / 40`.
+- `pinch` and `aberration` are divided by the screen DPR and the region's size.
+
+## What the lens frames
+
+`portalLiquidMount.ts` decides on the box and on the reach:
+
+- A control is framed as a whole, 10px larger on each side; a field with the
+  `.loom-input-shell` that draws its box.
+- A link or button that is nothing but words (no room beside them, background,
+  border or picture) is framed around the line of words under the pointer, with
+  17px beside and 14px above and below them, however wide its box is.
+- A title that does not fit into the lens keeps the free lens.
+- The coloured glints on the rim are the outermost pixels of what the lens frames.
+  Over an icon or one line of text `rimReach` lets the rim reach as far as in the
+  reference, but not past the middle of a low lens: there the words would show
+  twice. Of a logo or several lines it takes only the outermost pixels, and it
+  stays off a switch or checkbox.
+- What a click would press comes first, also when a neighbour still holds the lens.
 
 ## Loom integration
 
@@ -37,17 +59,16 @@ horizontally / 4px vertically of that text. Lines wider than 360px keep the
 free lens instead of forming a ribbon. Short reading mounts reserve 24px
 horizontal / 16px vertical whitespace and a 64px minimum height so the rim
 does not pass through the glyphs. Layout-column whitespace never triggers a
-reading mount. Native controls retain their box geometry; explicit
+reading mount. Explicit
 `data-liquid-snap="false"` is honoured for non-actionable reading targets.
 Every native button/link/input/select/textarea, summary, associated label,
 actionable ARIA role, inline click handler and focusable custom control mounts
 without extra markers. Disabled, inert and hidden controls are excluded.
-Optical parameters remain unchanged.
 
 - `portalLiquidCapture.ts` reconstructs visible DOM content into a texture.
 - `portalLiquidFeel.ts` moves the lens: one position spring, stretch along the
-  movement, overshoot, press, and the speed above which a control is passed by.
-  PowerBid has the same file; the numbers are those of wg.smirel.com.
+  movement, overshoot, press, the reach of the rim, and the speed above which a
+  control is passed by. The numbers are those of wg.smirel.com.
 - `portalLiquidMotion.ts` handles the springs of the magnetic controls.
 - The lens canvas is drawn at twice the screen density and scaled down, which
   smooths the rim; it falls back to 1x when frames stay slow.

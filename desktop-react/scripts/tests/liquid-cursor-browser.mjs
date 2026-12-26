@@ -146,7 +146,7 @@ try {
     assert.equal(state.uniforms.u_wobble[0], 0);
     assert.equal(state.uniforms.u_zoom[0], 1);
     assert.ok(Math.abs(state.uniforms.u_tint[0] - 0.05) < 0.0001);
-    assert.ok(Math.abs(state.uniforms.u_strength[0] - 0.95) < 0.0001, "restore the original reference strength");
+    assert.ok(Math.abs(state.uniforms.u_strength[0] * 40 / deviceScaleFactor - 25.3) < 0.1, "the rim of the free lens reaches as far as in the reference at 150 %");
     let box = await lensBox();
     assert.ok(Math.abs(box.x - 720) < 0.2 && Math.abs(box.y - 268) < 0.2);
     assert.ok(Math.abs(box.width - 80) < 0.2 && Math.abs(box.height - 54) < 0.2);

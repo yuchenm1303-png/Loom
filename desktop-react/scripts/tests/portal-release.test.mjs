@@ -159,7 +159,11 @@ test("the glass cursor keeps the control it is mounted on readable", () => {
   const optics = readFileSync(new URL("../../src/components/portalLiquidOptics.ts", import.meta.url), "utf8");
 
   assert.ok(!optics.includes("lensBendStrength"), "do not override the restored reference strength");
-  assert.ok(optics.includes("settings.set([0, LIQUID_OPTICS.strength, LIQUID_OPTICS.pinch"));
+  // The reference counts in pixels of the screen. The lens keeps the look it has
+  // there at 150 %: strength 0.95, pinch 7.7, aberration 0.12 of 260px.
+  assert.ok(optics.includes("settings.set([0, reach * screenDpr / PIXELS_PER_STRENGTH, LIQUID_OPTICS.pinch / screenDpr"));
+  assert.ok(Math.abs(optics.match(/reach: ([\d.]+),/)[1] * 1.5 / 40 - 0.95) < 0.002, "the free lens has the reference strength");
+  assert.ok(optics.includes("pinch: 7.7 * 1.5, aberration: 0.12 * 260,"));
 
   // Every surface is resized together: the texture is made of the capture
   // canvas, and a capture left at another size smears the control it shows.
