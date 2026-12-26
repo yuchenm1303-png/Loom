@@ -213,6 +213,23 @@ const checks = {
     }
     return page;
   },
+  async "news is heard once the finger is off the list, in its order, and before an answer that knows of it"() {
+    const { page, touch, move } = await open();
+    await page.evaluate(() => { window.__heard = []; window.loom.onNotification((message) => window.__heard.push(message.params?.step)); });
+    const heard = () => page.evaluate(() => window.__heard.filter((step) => step !== undefined).join(""));
+    const tell = (step) => page.evaluate((step) => window.__loomShellEvent(JSON.stringify({ type: "notification", payload: { method: "test/news", params: { step } } })), step);
+    await page.waitForTimeout(700); await tell(1);
+    assert.equal(await heard(), "1", "at rest it is heard at once");
+    await touch("touchStart", 600); await move(600, 560, 3); await tell(2); await move(560, 480, 6); await tell(3); await tell(4);
+    assert.equal(await heard(), "1", "not under the finger");
+    await touch("touchEnd"); await page.waitForFunction(() => window.__heard.length >= 4);
+    assert.equal(await heard(), "1234");
+    await page.waitForTimeout(700); await touch("touchStart", 600); await move(600, 560, 3); await tell(5);
+    await page.evaluate(() => window.__loomShellEvent(JSON.stringify({ type: "invoke_result", id: -1 })));
+    assert.equal(await heard(), "12345", "an answer lets it through");
+    await touch("touchEnd");
+    return page;
+  },
   async "a connection that blinks leaves the page its size"() {
     const { page } = await open("?heavy=1");
     const its = box(page, '.m-body[data-side="0"]');

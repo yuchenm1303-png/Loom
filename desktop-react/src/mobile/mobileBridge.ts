@@ -6,6 +6,7 @@
 import type { AccountDevices } from "../types/loom";
 import { MAX_ATTACHMENT_BYTES } from "./attachmentQueue";
 import { followKeyboard, type KeyboardMove } from "./keyboard";
+import { restsIn, whenAtRest } from "./still";
 
 export type ConnectionEvent = { at: number; event: string; detail: string };
 
@@ -124,10 +125,32 @@ function failAllPending(message: string): void {
   for (const id of [...pending.keys()]) settle(id, undefined, { code: "HOST_OFFLINE", message });
 }
 
+/** News that came while a finger was on a list. A task that runs has some many times a second, and each one works the lists
+ *  out again: a tenth of a second on a phone, in which the page does not follow the finger. The lists would not show it
+ *  before they are at rest anyway (steadyList.ts), so it is heard then, all in one go. */
+let unheard: unknown[] = [];
+
+function hear(payload: unknown): void {
+  for (const listener of notificationListeners) {
+    try { listener(payload as never); } catch (cause) { console.error(cause); }
+  }
+}
+function hearAll(): void {
+  const news = unheard;
+  unheard = [];
+  news.forEach(hear);
+}
+
 function receive(json: string): void {
   const event = JSON.parse(json) as ShellEvent;
+  if (event.type === "notification") {
+    if (!unheard.length && !restsIn()) hear(event.payload);
+    else if (unheard.push(event.payload) === 1) whenAtRest(hearAll);
+    return;
+  }
+  // An answer and a change of the connection know of what came before them: it is heard first.
+  if (event.type === "invoke_result" || event.type === "state") hearAll();
   if (event.type === "invoke_result") settle(event.id, event.result, event.error);
-  else if (event.type === "notification") for (const listener of notificationListeners) listener(event.payload as never);
   else if (event.type === "pairing") for (const listener of pairingListeners) listener(event.progress);
   else if (event.type === "biometric") {
     biometrics.get(event.id)?.(event.ok);
