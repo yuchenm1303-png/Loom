@@ -96,7 +96,7 @@ html[data-loom-surface="mobile"] .m-branch-ports button, html[data-loom-surface=
 .m-goal-phases li, .m-goal-mark { transition: background-color var(--loom-dur-base) var(--loom-ease-out), color var(--loom-dur-base) var(--loom-ease-out); }
 .m-goal-state { transition: color var(--loom-dur-base) var(--loom-ease-out); }
 
-/* What a finger scrolls, pulls past its end or drags away is a layer of its own from the start (rubberBand.ts, motion.ts). */
+/* What a finger scrolls or drags away is a layer of its own from the start (motion.ts). */
 .m-body[data-side="0"], .m-build-stage, .m-stage .transcript-scroll, .m-sheet { will-change: transform; }
 
 /* The companion never slides from one place to another: she goes out and comes in. */
@@ -132,6 +132,8 @@ html[data-loom-surface="mobile"] .m-field input, html[data-loom-surface="mobile"
 .m-rows > .m-motion-row + .m-motion-row .m-row { border-top: 1px solid var(--loom-workspace-line); }
 .m-attachment-list:has(> .m-motion-row) { gap: 0; }
 .m-attachment-list > .m-motion-row .m-motion-row-content { padding-block: 3px; }
+/* A list that is scrolled away from its beginning changes at once, where it is (steadyList.ts). */
+.m-body[data-quiet] :is(.m-motion-row, .loom-fold, .loom-fold-content) { transition: none !important; }
 /* The words go first, quickly, then the room closes; opening, the room leads and the words follow. */
 .m-disclosure-body { transition: grid-template-rows var(--loom-dur-flow-out) var(--loom-ease-exit) var(--loom-dur-fast-out), visibility 0s linear calc(var(--loom-dur-flow-out) + var(--loom-dur-fast-out)); }
 .m-disclosure-inner { transition: opacity var(--loom-dur-fast-out) var(--loom-ease-exit); }

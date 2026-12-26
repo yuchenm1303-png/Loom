@@ -186,7 +186,8 @@ const SHEET_RESIST_PX = 28;
 
 /**
  * Drag a sheet down to close it: by its head at any time, by its body once it is scrolled to the top. The sheet follows
- * the finger and the scrim thins with it; on release it either falls from where it is or springs back.
+ * the finger and the scrim thins with it; on release it either falls from where it is or springs back. A finger that turns
+ * round and goes above where it began scrolls the sheet: the browser no longer does that for a touch it was kept out of.
  */
 export function useSheetDrag(panel: RefObject<HTMLElement | null>, host: RefObject<HTMLElement | null>, enabled: boolean, close: () => void): void {
   useEffect(() => {
@@ -228,7 +229,8 @@ export function useSheetDrag(panel: RefObject<HTMLElement | null>, host: RefObje
       if (elapsed > 0) gesture.speed = (touch.clientY - gesture.lastY) / elapsed;
       gesture.lastY = touch.clientY;
       gesture.lastAt = event.timeStamp;
-      gesture.offset = dy >= 0 ? dy : -SHEET_RESIST_PX * (1 - Math.exp(dy / SHEET_RESIST_PX));
+      if (!gesture.head) sheet.scrollTop = Math.max(0, -dy);
+      gesture.offset = dy >= 0 ? dy : !gesture.head && sheet.scrollHeight > sheet.clientHeight + 1 ? 0 : -SHEET_RESIST_PX * (1 - Math.exp(dy / SHEET_RESIST_PX));
       sheet.style.transform = `translateY(${gesture.offset.toFixed(1)}px)`;
       layer.style.setProperty("--m-sheet-pull", String(Math.max(0, Math.min(1, gesture.offset / gesture.height))));
     };

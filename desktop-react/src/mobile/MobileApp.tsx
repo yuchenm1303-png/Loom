@@ -19,6 +19,7 @@ import { MobileBuildPanel } from "./MobileBuildPanel";
 import { DockCompanion, PhoneCompanion, showCompanion, useCompanionShown } from "./companion";
 import { searchThreads, threadOutcome } from "./mobileProjectState";
 import { Drafts, placeToStart, readLastPlace, writeLastPlace, type Place } from "./drafts";
+import { SteadyPage, useAtRest } from "./steadyList";
 import { whenStill } from "./still";
 import {
   Activity,
@@ -84,7 +85,7 @@ import {
 type Loom = ReturnType<typeof useLoom>;
 type Tab = "now" | "chat" | "build" | "projects" | "more";
 type Space = "chat" | "build";
-type CachedThread = Pick<ThreadRecord, "id" | "title" | "status" | "updatedAt" | "workspace" | "weave" | "projectId">;
+type CachedThread = Pick<ThreadRecord, "id" | "title" | "status" | "createdAt" | "updatedAt" | "workspace" | "weave" | "projectId">;
 
 const WEB_URL = "https://loom.smirel.com";
 const THREAD_CACHE_KEY = "loom.mobile.threads";
@@ -170,7 +171,7 @@ function readCachedThreads(): CachedThread[] {
 }
 
 function writeCachedThreads(threads: ThreadRecord[]): void {
-  const kept = threads.slice(0, THREAD_CACHE_LIMIT).map(({ id, title, status, updatedAt, workspace, weave, projectId }) => ({ id, title, status, updatedAt, workspace, weave, projectId }));
+  const kept = threads.slice(0, THREAD_CACHE_LIMIT).map(({ id, title, status, createdAt, updatedAt, workspace, weave, projectId }) => ({ id, title, status, createdAt, updatedAt, workspace, weave, projectId }));
   try { window.localStorage.setItem(THREAD_CACHE_KEY, JSON.stringify(kept)); } catch {}
 }
 
@@ -315,7 +316,8 @@ function Empty({ icon, title, hint }: { icon: ReactNode; title: string; hint?: s
 // something it shows has changed, never because the conversation over it has, or the tab bar under it.
 const Now = memo(function Now({ threads, drafted, onOpen }: { threads: ThreadRecord[]; drafted: ReadonlySet<string>; onOpen: OpenThread }) {
   const waiting = threads.filter((thread) => thread.status === "waiting_approval");
-  const running = threads.filter((thread) => thread.status === "running");
+  // By age: everything a task does makes it the latest one, and two that work side by side would change places all the time.
+  const running = threads.filter((thread) => thread.status === "running").sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")));
   const recent = threads.filter((thread) => !threadBusy(thread)).slice(0, 8);
   if (!threads.length) return <Empty icon={<MessagesSquare size={24} strokeWidth={1.5} />} title="还没有对话" hint="发一个任务，电脑就会开始工作。" />;
   // A thread changes group as it works: it folds out of one and into the other, and an emptied group folds with it.
@@ -1190,8 +1192,11 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
   const tabIndex = TABS.findIndex((entry) => entry.key === tab);
   const companion = useCompanionShown();
   const loading = loom.connection === "connecting" && !threads.length && !offlineNotice;
-  // The lists come after what the finger is doing: a new one is drawn when nothing more urgent is.
-  const listed = useDeferredValue(threads);
+  // The lists come after what the finger is doing. On the screen a new one is drawn in one go, so that no finger can land
+  // between the look whether they are at rest and the change; under a conversation it is drawn when nothing more urgent is.
+  const rested = useAtRest(threads);
+  const behind = useDeferredValue(rested);
+  const listed = open ? behind : rested;
   const lists = useMemo(() => ({ chat: listed.filter((thread) => modeOf(thread) === "chat"), build: listed.filter((thread) => modeOf(thread) === "build") }), [listed, spaces]);
   const draftedIds = listed.filter((thread) => drafts.has(thread.id)).map((thread) => thread.id).join("\n");
   const drafted = useMemo(() => new Set(draftedIds.split("\n")), [draftedIds]);
@@ -1231,21 +1236,22 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
                 ref={(node) => { if (node) pages.current.set(key, node); else pages.current.delete(key); }}
               >
                 {visited.has(key) ? (
-                  <>
+                  <SteadyPage list={key === "chat" || key === "build" ? lists[key] : listed} page={() => pages.current.get(key)}>
                     {showOffline ? <Offline shell={shell} cached={cached} /> : null}
                     {loading && key !== "more" && key !== "projects" ? <Skeleton rows={5} /> : null}
                     {!showOffline && !loading && key === "now" ? <Now threads={listed} drafted={drafted} onOpen={onOpen} /> : null}
                     {!showOffline && !loading && (key === "chat" || key === "build") ? <ThreadList library={library} kind={key} online={online} threads={lists[key]} drafted={drafted} onOpen={onOpen} onError={setNavigationError} /> : null}
                     {key === "projects" ? <MobileProjects library={library} active={tab === "projects" && !open} online={online} threads={listed} onOpen={onOpen} onBegin={onBegin} /> : null}
                     {key === "more" ? <More shell={shell} active={tab === "more"} /> : null}
-                  </>
+                  </SteadyPage>
                 ) : null}
               </section>
             );
           })}
         </main>
-        <PhoneCompanion holds={!open} away={tab === "more" || tab === "projects" || !online} />
-        <Fold open={tab !== "more" && tab !== "projects" && online}>
+        {/* A connection that only blinks takes nothing off the screen: the page would grow and shrink under the finger. */}
+        <PhoneCompanion holds={!open} away={tab === "more" || tab === "projects" || offlineNotice} />
+        <Fold open={tab !== "more" && tab !== "projects" && !offlineNotice}>
           <div className="m-new">
             <button type="button" onClick={() => startNew(tab === "build" ? "build" : "chat")}>
               <span><Swap id={`${tab === "build" ? "build" : "task"}${unsent ? ":draft" : ""}`}>{unsent ? `草稿 · ${unsent}` : tab === "build" ? "开始一个建造" : `给${shell.deviceName || "电脑"}一个新任务`}</Swap></span>

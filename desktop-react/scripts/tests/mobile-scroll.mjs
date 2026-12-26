@@ -1,5 +1,6 @@
-// What may happen while a page moves under a finger: nothing that is not the page. The companion stands still, a pull past
-// an end moves a finished layer, and the older turns that are built on the way leave the rest of the conversation alone.
+// What may happen while a page moves under a finger: nothing that is not the page, and the page goes where the finger goes.
+// The companion stands still, a finger that turns round at an end is followed at once, the lists wait with what is new, and
+// the older turns that are built on the way leave the rest of the conversation alone.
 // Counted, not timed, so that a slow machine reads the same.
 import assert from "node:assert/strict";
 const { chromium } = await import(process.env.LOOM_PLAYWRIGHT_MODULE || "playwright-core");
@@ -42,8 +43,16 @@ async function read(page, name) {
   await page.waitForTimeout(700);
 }
 const drawn = (page) => page.evaluate(() => window.__drawn);
-const pulled = (page) => page.locator(".m-screen .transcript-scroll").evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).m42);
-const own = (page) => page.locator(".m-screen .transcript-scroll").evaluate((element) => element.style.overflowY);
+/** The box a finger moves here, how far it can go, and where its last piece is: what is put in above it does not count. */
+const box = (page, selector) => ({
+  to: (place) => page.locator(selector).last().evaluate((element, place) => { element.scrollTop = place === "end" ? element.scrollHeight : place; }, place),
+  at: () => page.locator(selector).last().evaluate((element) => ({ top: Math.round(element.scrollTop), last: Math.round([...element.querySelectorAll("[data-thread], .turn-block")].at(-1)?.getBoundingClientRect().top ?? 0), end: element.scrollHeight - element.clientHeight, height: element.clientHeight, free: getComputedStyle(element).overflowY !== "hidden" && !element.style.transform })),
+});
+/** What the computer says about a conversation while the page is open. */
+const hear = (page, id, title, status) => page.evaluate(([id, title, status]) => {
+  const now = new Date().toISOString();
+  window.__loomShellEvent(JSON.stringify({ type: "notification", payload: { method: "thread/updated", params: { threadId: id, thread: { id, title, status, workspace: "D:/work/Loom", projectId: "p1", permissionMode: "approval", createdAt: now, updatedAt: now, currentTurnId: status === "running" ? "turn-x" : null, active: true, weave: false } } } }));
+}, [id, title, status]);
 
 const checks = {
   async "the other tabs are made ready once the finger is off the page, not under it"() {
@@ -87,42 +96,85 @@ const checks = {
     assert.equal(await page.locator(".m-shell .pinwheel > button").getAttribute("aria-pressed"), "true");
     return page;
   },
-  async "a pull past the end draws nothing again, springs home, and can be caught on the way"() {
-    const { page, touch, move, during } = await open();
+  async "a finger that turns round at an end is followed at once"() {
+    const { page, touch, move } = await open("?heavy=1", { height: 640 });
+    const tried = async (where, selector) => {
+      const its = box(page, selector);
+      for (const end of ["end", 0]) {
+        const way = end === "end" ? 1 : -1, sign = (y) => 320 + way * y;
+        await its.to(end); await page.waitForTimeout(250);
+        const from = await its.at();
+        assert.ok(from.end >= 200, `${where} scrolls: ${from.end}`);
+        // One finger: 140 px past the end, then 200 px back.
+        await touch("touchStart", sign(100)); await move(sign(100), sign(-40)); await move(sign(-40), sign(160));
+        await page.waitForTimeout(80); // measured with the finger down: let go, the page would run on
+        const back = await its.at(), one = Math.abs(back.last - from.last);
+        await touch("touchEnd");
+        assert.ok(back.free, `${where}: it stays a page that scrolls`);
+        assert.ok(one >= 190, `${where}: 200 px back moved the page ${one} px`);
+        // Two fingers' turns: past the end, off, and at once the other way. The browser keeps the first 15 px to itself.
+        await its.to(end); await page.waitForTimeout(250);
+        const again = await its.at();
+        await touch("touchStart", sign(100)); await move(sign(100), sign(-40), 6); await touch("touchEnd");
+        await touch("touchStart", sign(-40)); await move(sign(-40), sign(160)); await page.waitForTimeout(80);
+        const two = Math.abs((await its.at()).last - again.last);
+        await touch("touchEnd");
+        assert.ok(two >= 160, `${where}: the next finger moved the page ${two} px of 200`);
+      }
+    };
+    await tried("the start page", '.m-body[data-side="0"]');
+    await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "对话" }).click(); await page.waitForTimeout(400);
+    await tried("a list", '.m-body[data-side="0"]');
+    // One that is all there: where older turns are still to come, the top is not the end.
     await read(page, /升级 Electron 44/);
-    let furthest = 0;
-    const raster = await during("RasterTask", async () => {
-      await touch("touchStart", 600); await move(600, 330, 24); furthest = await pulled(page);
-      await touch("touchEnd"); await page.waitForFunction(() => getComputedStyle(document.querySelector(".m-screen .transcript-scroll")).transform === "matrix(1, 0, 0, 1, 0, 0)" || getComputedStyle(document.querySelector(".m-screen .transcript-scroll")).transform === "none");
-    });
-    assert.ok(furthest < -40, `the page gives: ${furthest}`);
-    assert.ok(raster.length < 170, `${raster.length} tiles were drawn again; a layer of its own needs a few when it starts and ends`);
-    assert.equal(await own(page), "", "and scrolls by itself again");
-    // Caught halfway: it stays under the finger instead of jumping home.
-    await touch("touchStart", 600); await move(600, 330); await touch("touchEnd");
-    await page.evaluate(() => new Promise((done) => { const element = document.querySelector(".m-screen .transcript-scroll"); const look = () => { const [way] = element.getAnimations(); if (!way) return requestAnimationFrame(look); way.pause(); way.currentTime = 80; done(); }; look(); }));
-    const halfway = await pulled(page);
-    await touch("touchStart", 500);
-    const caught = await pulled(page);
-    assert.ok(halfway < -10 && Math.abs(caught - halfway) < 1, `caught at ${caught}, was at ${halfway}`);
-    await touch("touchEnd");
-    await page.waitForFunction(() => !document.querySelector(".m-screen .transcript-scroll").getAnimations().length);
-    assert.equal(Math.round(await pulled(page)), 0); assert.equal(await own(page), "");
+    await tried("a conversation", ".m-screen .transcript-scroll");
     return page;
   },
-  async "the page gives at the beginning of a conversation, not where its older turns are still to come"() {
+  async "a sheet that was pulled down a little can be scrolled on by the same finger"() {
+    const { page, touch, move } = await open("", { height: 520 });
+    await page.locator('.m-body[data-side="0"]').getByRole("button", { name: /修复 Host git/ }).first().click();
+    await page.locator(".m-chip").click(); await page.locator(".m-sheet").waitFor(); await page.waitForTimeout(700);
+    const its = box(page, ".m-sheet");
+    assert.ok((await its.at()).end > 140, "it scrolls");
+    await touch("touchStart", 300); await move(300, 330, 4); await move(330, 170);
+    const { top } = await its.at();
+    await touch("touchEnd"); await page.waitForTimeout(500);
+    assert.ok(top >= 125, `130 px above where it began, the sheet had gone ${top} px`);
+    assert.equal(await page.locator(".m-sheet").count(), 1, "and it stays open");
+    return page;
+  },
+  async "what is new waits until the list is at rest, and then leaves what is read where it is"() {
     const { page, touch, move } = await open("?heavy=1");
-    await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "对话" }).click();
-    await read(page, /第 1 件事/);
-    const pull = async (more) => {
-      await page.locator(".m-screen .transcript-scroll").evaluate((element, more) => { if (more) element.dataset.moreAbove = ""; else delete element.dataset.moreAbove; element.scrollTop = 0; }, more);
-      await touch("touchStart", 300); await move(300, 500, 6); const far = await pulled(page); await touch("touchEnd"); return far;
-    };
-    assert.equal(await page.locator(".m-screen .transcript-scroll").getAttribute("data-more-above"), "", "it says that there is more");
-    assert.equal(await pull(true), 0);
-    for (const far = Date.now() + 20000; await page.locator(".m-screen .turn-block").count() < 20 && Date.now() < far;) { await page.locator(".m-screen .transcript-scroll").evaluate((element) => { element.scrollTop = 0; }); await page.waitForTimeout(120); }
-    await page.waitForFunction(() => document.querySelector(".m-screen .transcript-scroll").dataset.moreAbove === undefined);
-    assert.ok(await pull(false) > 40, "at the beginning it gives");
+    const rows = () => page.evaluate(() => [...document.querySelectorAll('.m-body[data-side="0"] .m-motion-row[data-open="true"] [data-thread]')].map((row) => [row.dataset.thread, Math.round(row.getBoundingClientRect().top)]));
+    const order = async () => (await rows()).map(([id]) => id).join();
+    const news = [["thread-run", "长对话滚动性能", "completed"], ["thread-heavy-5", "第 5 件事", "running"], ["thread-heavy-4", "第 4 件事", "completed"]];
+    for (const news1 of news) {
+      const before = await order();
+      await box(page, '.m-body[data-side="0"]').to(260); await page.waitForTimeout(700);
+      await touch("touchStart", 420); await move(420, 380, 6);
+      await hear(page, ...news1);
+      await move(380, 440, 12); await page.waitForTimeout(300);
+      assert.equal(await order(), before, "under the finger the list is the one that was there");
+      const were = new Map((await rows()).filter(([, top]) => top > 80 && top < 640));
+      await touch("touchEnd");
+      await page.waitForFunction((before) => [...document.querySelectorAll('.m-body[data-side="0"] .m-motion-row[data-open="true"] [data-thread]')].map((row) => row.dataset.thread).join() !== before, before);
+      const moved = (await rows()).filter(([id]) => were.has(id)).map(([id, top]) => Math.abs(top - were.get(id)));
+      await page.waitForTimeout(450);
+      const later = (await rows()).filter(([id]) => were.has(id)).map(([id, top]) => Math.abs(top - were.get(id)));
+      for (const [when, far] of [["at once", moved], ["and later", later]]) assert.ok(far.filter((px) => px <= 2).length > far.length / 2, `${news1[0]}, ${when}: the rows on the screen moved ${far}`);
+    }
+    return page;
+  },
+  async "a connection that blinks leaves the page its size"() {
+    const { page } = await open("?heavy=1");
+    const its = box(page, '.m-body[data-side="0"]');
+    await its.to("end"); await page.waitForTimeout(300);
+    const { top, height } = await its.at();
+    await page.evaluate(() => window.__shell.state({ socket: "connecting", online: false })); await page.waitForTimeout(900);
+    const during = await its.at();
+    await page.evaluate(() => window.__shell.state({ socket: "open", online: true })); await page.waitForTimeout(500);
+    const after = await its.at();
+    assert.deepEqual([during.top, during.height, after.top, after.height], [top, height, top, height]);
     return page;
   },
   async "an older turn that is built on the way restyles itself, not the conversation"() {

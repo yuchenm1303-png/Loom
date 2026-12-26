@@ -84,7 +84,7 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         followKeyboard(frame)
         frame.setBackgroundColor(ContextCompat.getColor(this, R.color.canvas))
         web.setBackgroundColor(ContextCompat.getColor(this, R.color.canvas))
-        // The page gives at its ends by itself (rubberBand.ts).
+        // The page itself never scrolls, only the boxes in it do.
         web.overScrollMode = View.OVER_SCROLL_NEVER
         web.isVerticalScrollBarEnabled = false
         web.isHorizontalScrollBarEnabled = false

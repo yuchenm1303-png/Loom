@@ -51,7 +51,8 @@ export function MotionRows<T>({ items, itemKey, children, as = "div" }: {
     if (added.length && !reduce) playEntrance(...added.map(id => nodes.current.get(id)));
     const tops = new Map<string, number>();
     for (const id of ids) { const node = nodes.current.get(id); if (node) tops.set(id, node.offsetTop); }
-    if (before && !reduce) {
+    // On a page that keeps what is read in place they are simply where they belong (steadyList.ts).
+    if (before && !reduce && !nodes.current.get(ids[0])?.closest("[data-quiet]")) {
       // Rows only glide when the order of the ones that stayed changed; an insertion is the fold's to absorb.
       const stayed = ids.filter(id => before.tops.has(id));
       const was = before.order.filter(id => current.has(id));

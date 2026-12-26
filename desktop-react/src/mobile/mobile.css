@@ -339,7 +339,7 @@ html[data-loom-surface="mobile"] .m-stage .wv-sheet {
   margin-left: 0; border-radius: var(--m-radius-control); position: relative; z-index: 1;
   background: color-mix(in srgb, var(--wv-ink) 3.2%, var(--loom-canvas));
 }
-html[data-loom-surface="mobile"] .m-stage .wv-sheet-output { max-height: min(280px, 40dvh); overscroll-behavior: contain; }
+html[data-loom-surface="mobile"] .m-stage .wv-sheet-output { max-height: min(280px, 40dvh); }
 html[data-loom-surface="mobile"] .m-stage .transcript { width: 100%; max-width: none; margin-inline: 0; padding: 18px 0 var(--m-read-end); gap: 24px; box-sizing: border-box; }
 html[data-loom-surface="mobile"] .m-thread[data-companion] .transcript { padding-bottom: var(--m-perch); }
 /* Over a build she is smaller, and stands a line lower. */

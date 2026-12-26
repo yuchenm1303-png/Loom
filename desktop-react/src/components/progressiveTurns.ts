@@ -151,8 +151,8 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
     anchor.current = keepView && scroller && scroller.dataset.following === "true" ? { height: scroller.scrollHeight } : null;
     // Not at the very top, though: there the browser keeps the offset (0) instead of what is read, and a flick that
     // ran ahead of the building landed on the oldest turn. Nor for certain on a phone: the browser makes up for a block in
-    // the frame after it, and does not when a flick has moved the page in between, or the page springs back from a pull:
-    // what was read was a whole turn away. There it is done on the spot, below.
+    // the frame after it, and does not when a flick has moved the page in between: what was read
+    // was a whole turn away. There it is done on the spot, below.
     const first = keepView && !anchor.current && scroller ? scroller.querySelector(".turn-block") : null;
     topmost.current = first && scroller ? { block: first, at: placeOf(first, scroller) } : null;
     progress.current.startKey = steppedStart(all, from, step);
@@ -230,10 +230,7 @@ export function useProgressiveTurns(keys: readonly string[], threadId: string | 
       });
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
-    // Its top is not where the conversation begins: a phone does not spring back from it (mobile/rubberBand.ts).
-    scroller.dataset.moreAbove = "";
     return () => {
-      delete scroller.dataset.moreAbove;
       scroller.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
     };

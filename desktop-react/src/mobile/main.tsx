@@ -11,7 +11,6 @@ import { installHaptics } from "./haptics";
 import { installKeyboard } from "./keyboard";
 import { installMobileBridge } from "./mobileBridge";
 import { installTouchPress } from "./motion";
-import { installRubberBand } from "./rubberBand";
 import { installStillness, stillIn, whenStill } from "./still";
 
 installMobileBridge();
@@ -22,7 +21,6 @@ installStillness();
 buildOnlyAhead(6, stillIn);
 // The code highlighter learns its languages once; better now, while nothing moves, than inside the first conversation.
 whenStill(rehypeHighlightOnce, 1500);
-installRubberBand();
 // The shared transcript takes its language from here; the phone's own screens are Chinese.
 try { if (!window.localStorage.getItem("loom.settings.language")) window.localStorage.setItem("loom.settings.language", "zh-CN"); } catch {}
 bootstrapDocumentLanguage();
