@@ -150,17 +150,26 @@ const checks = {
       assert.ok(some > 8 && more > some + 8 && more < 130, `it goes on under the finger, ever harder: ${some}, ${more}`);
       await touch("touchEnd"); await page.waitForTimeout(900);
       assert.equal((await its.at()).give, 0, "and is home again");
-      // Thrown at the end from 140 px away.
+      // It runs on after the finger and comes to the end at speed. Moved here frame by frame: on a busy machine a finger
+      // made of messages lifts too late to throw anything.
       const { end: length } = await its.at();
-      await page.locator('.m-body[data-side="0"]').evaluate((element) => { window.__give = []; const look = () => { const style = getComputedStyle(element); window.__give.push(new DOMMatrixReadOnly(style.transform).m42 + (parseFloat(style.translate.split(" ")[1] ?? "0") || 0)); requestAnimationFrame(look); }; look(); });
-      // On a busy machine the finger may lift so late that it is no throw: then once more.
-      for (let tries = 0, there = false; !there && tries < 4; tries += 1) {
-        await its.to(end === "end" ? length - 140 : 140); await page.waitForTimeout(700);
-        await touch("touchStart", sign(80)); await move(sign(80), sign(-60), 6); await touch("touchEnd");
-        await page.waitForTimeout(1600);
-        const { top } = await its.at();
-        there = end === "end" ? top >= length - 1 : top === 0;
-      }
+      await its.to(end === "end" ? length - 200 : 200); await page.waitForTimeout(700);
+      await page.locator('.m-body[data-side="0"]').evaluate((element, way) => new Promise((done) => {
+        const finger = new Touch({ identifier: 7, target: element, clientX: 180, clientY: 300 });
+        const say = (type, touches) => element.dispatchEvent(new TouchEvent(type, { bubbles: true, touches, changedTouches: [finger] }));
+        window.__give = [];
+        let frame = 0;
+        const step = () => {
+          const style = getComputedStyle(element);
+          window.__give.push(new DOMMatrixReadOnly(style.transform).m42 + (parseFloat((style.translate ?? "").split(" ")[1] ?? "0") || 0));
+          if (frame === 0) say("touchstart", [finger]);
+          if (frame === 2) say("touchend", []);
+          if (frame < 8) element.scrollTop += way * 40;
+          frame += 1;
+          if (frame < 120) requestAnimationFrame(step); else done();
+        };
+        requestAnimationFrame(step);
+      }), way);
       const most = await page.evaluate((way) => Math.max(...window.__give.map((give) => -way * give)), way);
       assert.ok(most > 4 && most < 70, `it runs over by a little: ${most} px`);
       assert.equal((await its.at()).give, 0, "and is home again");
