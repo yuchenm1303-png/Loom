@@ -9,6 +9,9 @@
  *   ?latency=600   each Host call answers after this many ms (a phone on a real network; default 10)
  *   ?heavy=1       a used computer: ninety more conversations, each twenty turns of a dozen steps
  *
+ *   ?update=available  a newer version of the app is published
+ *   ?share=1 or ?notified=<thread>   the app was opened by a share or a notification
+ *
  * window.__shell.calls records every invoke, window.__shell.state(patch) changes the
  * connection, window.__shell.biometric sets the fingerprint answer.
  */
@@ -615,6 +618,17 @@ const shell = {
   loseNextControlReply: false,
   biometricReasons: [] as string[],
   state(patch: Partial<typeof state>) { Object.assign(state, patch); emit({ type: "state", state }); },
+  // The app's own version and this phone; ?update=available shows a newer one.
+  update: { phase: params.get("update") || "idle", progress: 0, message: "", checkedAt: 0, current: { versionName: "0.1.232", versionCode: 3346000 },
+    latest: params.get("update") ? { versionCode: 3347000, versionName: "0.1.234", size: 11_800_000, notes: "通知可以直接批准或拒绝。\n可以从别的应用分享进来。" } : null },
+  updating(patch: object) { Object.assign(shell.update, patch); emit({ type: "update", update: shell.update }); },
+  phone: { manufacturer: "HUAWEI", brand: "HUAWEI", model: "CET-AL00", android: "12", harmony: "4.2.0", sdk: 31, rom: "CET-AL00 4.2.0.168", abi: "arm64-v8a",
+    app_version: "0.1.232", app_build: 3346000, build_source: "", webview: "138.0.0.0", screen: "1224x2700", refresh_hz: 90, locale: "zh-CN",
+    notifications: true, battery_unrestricted: false, stay_connected: false },
+  errors: [] as string[],
+  waiting: params.has("share") ? JSON.stringify({ share: { text: "看看这张图哪里不对", files: [{ url: "/loom-icon.png", name: "截图.png", type: "image/png" }], skipped: 0 } })
+    : params.has("notified") ? JSON.stringify({ threadId: params.get("notified") }) : "",
+  incoming(value: object) { shell.waiting = JSON.stringify(value); emit({ type: "incoming" }); },
   pairing(progress: unknown) { emit({ type: "pairing", progress }); },
 };
 Reflect.set(window, "__shell", shell);
@@ -664,14 +678,25 @@ window.LoomShell = {
     emit({ type: "devices", id, devices: {
       computers: [{ id: "tablet", name: "旧工作站", platform: "win32", version: "0.1.150", last_seen_at: hours(72), online: false }],
       phones: [
-        { id: "s1", name: "HUAWEI Mate 50", created_at: hours(30), last_used_at: hours(0), online: true, current: true },
+        { id: "s1", name: "HUAWEI Mate 50", created_at: hours(30), last_used_at: hours(0), online: true, current: true, info: { model: "CET-AL00", harmony: "4.2.0", android: "12", app_version: "0.1.232" } },
         { id: "s2", name: "备用手机", created_at: hours(400), last_used_at: hours(50), online: false, current: false },
       ],
       history: [{ id: "s0", name: "HUAWEI P40", created_at: hours(2000), removed_at: hours(300) }],
     } });
   },
   haptic: (kind) => { shell.haptics.push(kind); },
-  about: () => JSON.stringify({ version: "0.1.0", webview: "138.0.0.0", hz: 90 }),
+  updateState: () => JSON.stringify(shell.update),
+  checkUpdate: () => shell.updating({ phase: "latest", checkedAt: Date.now(), latest: null }),
+  downloadUpdate: () => shell.updating({ phase: "ready", progress: 100 }),
+  installUpdate: () => { shell.calls.push({ operation: "installUpdate", args: [] }); },
+  deviceInfo: () => JSON.stringify(shell.phone),
+  diagnostics: () => JSON.stringify({ crash: null, page: [] }),
+  recordError: (message) => { shell.errors.push(message); },
+  setStayConnected: (on) => { shell.phone.stay_connected = on; },
+  openNotificationSettings: () => { shell.calls.push({ operation: "openNotificationSettings", args: [] }); },
+  requestBatteryExemption: () => { shell.phone.battery_unrestricted = true; emit({ type: "settings" }); },
+  openAutostartSettings: () => { shell.calls.push({ operation: "openAutostartSettings", args: [] }); },
+  takeIncoming: () => { const waiting = shell.waiting; shell.waiting = ""; return waiting; },
   connectionLog: () => JSON.stringify([
     { at: Date.now() - 600_000, event: "connected", detail: "" },
     { at: Date.now() - 300_000, event: "closed", detail: "1012 service restart" },

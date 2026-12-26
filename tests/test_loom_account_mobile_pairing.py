@@ -302,3 +302,56 @@ def test_a_phone_that_pairs_again_replaces_itself(app) -> None:
     _paired(app, host)
     devices = app.account_devices(host)
     assert len(devices["phones"]) == 1 and len(devices["history"]) == 1
+
+
+def test_a_phone_says_what_it_is_and_the_computer_reads_it(app) -> None:
+    host = _host(app)
+    session = _paired(app, host)
+    bearer = f"Bearer {session['access_token']}"
+    app.assert_session_may_reach(bearer, "/v1/auth/devices/report")
+
+    app.report_device(bearer, {"info": {
+        "model": "CET-AL00", "manufacturer": "HUAWEI", "android": "12", "harmony": "4.2.0", "sdk": 31,
+        "app_version": "0.1.233", "app_build": 3300001, "notifications": True, "battery_unrestricted": False,
+    }})
+    info = app.account_devices(host)["phones"][0]["info"]
+    assert info["model"] == "CET-AL00" and info["sdk"] == 31 and info["battery_unrestricted"] is False
+    assert info["app_version"] == "0.1.233" and info["reported_at"] > 0
+
+    # It follows the phone into the history once it is removed.
+    app.revoke_mobile_device(host, {"session_id": app.account_devices(host)["phones"][0]["id"]})
+    assert app.account_devices(host)["history"][0]["info"]["model"] == "CET-AL00"
+
+
+def test_only_named_fields_of_the_right_kind_are_kept(app) -> None:
+    host = _host(app)
+    bearer = f"Bearer {_paired(app, host)['access_token']}"
+
+    app.report_device(bearer, {"info": {
+        "model": "x" * 500, "imei": "123456789012345", "serial": "ABC", "sdk": "31", "app_build": -4,
+        "notifications": "yes", "rom": "line\nbreak\x00", "refresh_hz": True,
+    }})
+    info = app.account_devices(host)["phones"][0]["info"]
+    assert set(info) == {"model", "rom", "reported_at"}
+    assert len(info["model"]) == 120 and info["rom"] == "linebreak"
+
+
+def test_a_report_with_nothing_in_it_or_from_a_computer_is_refused(app) -> None:
+    host = _host(app)
+    session = _paired(app, host)
+    with pytest.raises(AccountError) as empty:
+        app.report_device(f"Bearer {session['access_token']}", {"info": {"serial": "ABC"}})
+    assert empty.value.code == "INVALID_DEVICE_INFO"
+    with pytest.raises(AccountError) as computer:
+        app.report_device(host, {"info": {"model": "PC"}})
+    assert computer.value.code == "NOT_A_PHONE"
+    assert app.account_devices(host)["phones"][0]["info"] == {}
+
+
+def test_an_account_database_from_before_device_info_gains_the_column(tmp_path) -> None:
+    store = AccountStore(AccountConfig(db_path=tmp_path / "old.db"))
+    with store._connect() as db:
+        db.execute("ALTER TABLE sessions DROP COLUMN client_info")
+    upgraded = AccountStore(AccountConfig(db_path=tmp_path / "old.db"))
+    with upgraded._connect() as db:
+        assert "client_info" in {row[1] for row in db.execute("PRAGMA table_info(sessions)")}

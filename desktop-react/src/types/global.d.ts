@@ -41,6 +41,8 @@ export interface LoomBridge {
   mobileDevices?(): Promise<{ devices: Array<{ id: string; name: string; created_at: number; last_used_at: number }> }>;
   mobileDeviceRevoke?(sessionId: string): Promise<unknown>;
   accountDevices?(): Promise<import("./loom").AccountDevices>;
+  /** The published phone app; null when there is none yet. */
+  mobileAppRelease?(): Promise<{ versionName: string; size: number; url: string } | null>;
   accountDeviceForget?(kind: "phone" | "computer", id: string): Promise<unknown>;
   accountCapabilities(): Promise<LoomAuthCapabilitiesResult>;
   accountLogin(email: string, password: string, turnstileToken?: string): Promise<LoomAccountResult>;

@@ -173,7 +173,7 @@ cd desktop-react && npm run build:mobile
 cd android && ./gradlew assembleDebug
 ```
 
-APK 在 `android/app/build/outputs/apk/debug/`，目前用调试签名。在非 ASCII 路径的机器上构建时，把 `GRADLE_USER_HOME` 设到 ASCII 路径。
+APK 在 `android/app/build/outputs/apk/debug/`，目前用调试签名（发布的 `release` 版也用同一把密钥，才能覆盖安装）。在非 ASCII 路径的机器上构建时，把 `GRADLE_USER_HOME` 设到 ASCII 路径。
 
 调试页面：`scripts/fixtures/mobile.html` 用假的原生壳运行手机界面，可在浏览器里测试。
 
@@ -199,3 +199,13 @@ APK 在 `android/app/build/outputs/apk/debug/`，目前用调试签名。在非 
 - 同一部手机重新配对会替换旧记录。
 
 `android/qa/` 用真实账号服务和网关验证这条链路。
+
+## 14. 更新、设备信息与后台（2026-12-26）
+
+**自动更新。** 发布是一个 GitHub Release：tag `android-v<versionCode>`，附件是 APK 和 `android-update.json`，标记为预发布且不设为 latest（电脑版的更新只看 latest）。网关的 `/api/mobile/update` 读最新一个，并把 APK 缓存到服务器后转给手机。手机每 6 小时查一次，非按流量计费的网络下自动下载，校验 SHA-256、包名、版本号和签名后交给系统安装器；安装一定要人点。
+
+**发布。** `scripts/publish-android.mjs` 本地和 CI 都能用。CI 成功且改动碰到手机版时，`android-release.yml` 自动发布；仓库没有 `LOOM_ANDROID_KEYSTORE_BASE64` 时什么都不发。开启方法是在签名过已装应用的那台电脑上运行一次 `scripts/setup-android-signing.ps1`。versionCode 是提交时间的分钟数，所以本地调试包总能盖过已发布的版本。
+
+**设备信息。** 手机把型号、系统、应用版本、屏幕、网页内核、通知与电池设置上报到账户（`POST /v1/auth/devices/report`，只收列出的字段），不含序列号、IMEI 或广告标识。崩溃和页面错误只存在手机上，用户点「复制诊断信息」时才离开手机。
+
+**后台与分享。** 点通知打开对应对话；批准通知可以直接允许或拒绝；「常驻连接」开启后没有任务也保持连接；其他应用分享的文字和文件进入一个新任务的草稿，不会自动发送。

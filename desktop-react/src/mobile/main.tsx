@@ -14,6 +14,10 @@ import { installTouchPress } from "./motion";
 import { installStillness, stillIn, whenStill } from "./still";
 
 installMobileBridge();
+// What goes wrong in the page is kept on the phone, so that "复制诊断信息" can tell it.
+const note = (message: string) => { if (!/ResizeObserver loop/.test(message)) window.LoomShell?.recordError?.(message.slice(0, 500)); };
+window.addEventListener("error", (event) => note(`${event.message} @ ${event.filename.split("/").pop()}:${event.lineno}`));
+window.addEventListener("unhandledrejection", (event) => { if (!/^HOST_/.test(String(event.reason?.code))) note(String(event.reason?.stack || event.reason)); });
 installTouchPress();
 installHaptics();
 installKeyboard();

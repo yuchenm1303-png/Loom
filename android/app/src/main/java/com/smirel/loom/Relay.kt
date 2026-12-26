@@ -1,6 +1,8 @@
 package com.smirel.loom
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import okhttp3.Request
@@ -56,6 +58,43 @@ object Relay {
         store = SessionStore(appContext)
         session = store.load()
         history = runCatching { JSONArray(preferences().getString(LOG_KEY, "[]")) }.getOrDefault(JSONArray())
+        runCatching {
+            appContext.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        main.post { onNetwork(network) }
+                    }
+                },
+            )
+        }
+    }
+
+    /**
+     * The network is back, or is another one (Wi-Fi to mobile data). Waiting out the backoff would leave the phone
+     * offline for half a minute, and a socket on the old network is dead without knowing it until a ping goes unanswered.
+     */
+    private var network: Network? = null
+
+    private fun onNetwork(next: Network) {
+        val previous = network
+        network = next
+        if (!wanted || session == null) return
+        if (socket == null) {
+            retryMs = RETRY_MIN_MS
+            open()
+        } else if (previous != null && previous != next) {
+            record("network")
+            close()
+            open()
+        }
+    }
+
+    /** Tells the account about this phone, if anything about it changed since it was last told. */
+    fun reportDevice() {
+        worker.execute {
+            if (session == null) return@execute
+            runCatching { DeviceInfo.report(appContext, freshSession().accessToken) }
+        }
     }
 
     private fun preferences() = appContext.getSharedPreferences("loom_connection", Context.MODE_PRIVATE)
@@ -125,6 +164,7 @@ object Relay {
     }
 
     fun adopt(next: Session) {
+        DeviceInfo.forgetReport(appContext, next.refreshToken.hashCode().toString())
         synchronized(sessionLock) {
             store.save(next)
             session = next
@@ -266,6 +306,7 @@ object Relay {
                     socketState = "open"
                     record("connected")
                     publishState()
+                    reportDevice()
                 }
             }
 

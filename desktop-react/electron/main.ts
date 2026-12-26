@@ -1890,6 +1890,15 @@ handleHostChannel("loom:account-devices", async () => {
   ]);
   return { ...devices, thisComputer: identity.deviceId };
 });
+// The phone app that is published, for the device page's download code. Null until there is one: no code to nowhere.
+handleHostChannel("loom:mobile-app-release", async () => {
+  const origin = String(process.env.LOOM_WEB_ORIGIN || "https://loom.smirel.com").replace(/\/+$/, "");
+  const response = await net.fetch(`${origin}/api/mobile/update`, { signal: AbortSignal.timeout(8_000) });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const release = await response.json() as { versionName?: unknown; size?: unknown };
+  return { versionName: String(release.versionName || ""), size: Number(release.size) || 0, url: `${origin}/api/mobile/apk` };
+});
 handleHostChannel("loom:account-device-forget", (_event, kind: string, id: string) =>
   accountClient.mobileAccount("/auth/devices/forget", { kind, id }));
 handleHostChannel("loom:mobile-device-revoke", (_event, sessionId: string) =>

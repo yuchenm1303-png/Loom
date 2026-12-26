@@ -7,7 +7,10 @@ import { AnimatedFold } from "../motion/AnimatedFold";
 import { MorphText, MotionRows, MotionValue, Swap } from "./MotionRows";
 import { TickText } from "../components/TickText";
 import { agentRoleName } from "../components/agentPeek";
-import { PRESS_EVENT, playEntrance, useSheetDrag } from "./motion";
+import { PRESS_EVENT, playEntrance } from "./motion";
+import { ago } from "./ago";
+import { PhoneRows, UpdateNotice, phoneLine } from "./PhoneSettings";
+import { Sheet, useLatchedWhile } from "./Sheet";
 import { recordSendOrigin } from "../sendFlight";
 import { memo, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useChoice } from "./useChoice";
@@ -43,7 +46,6 @@ import {
   LogOut,
   MessagesSquare,
   Monitor,
-  MonitorSmartphone,
   Pause,
   Play,
   Plus,
@@ -66,18 +68,20 @@ import {
   cancelPairing,
   confirmBiometric,
   fetchAccountDevices,
+  onIncoming,
   onPairing,
   onShellState,
   pickMobileFiles,
   uploadMobileFile,
-  readAboutPhone,
   readConnectionLog,
   readShellState,
   reportBusyThreads,
   selectDevice,
   startPairing,
+  takeIncoming,
   unpair,
   type ConnectionEvent,
+  type Incoming,
   type PairingProgress,
   type ShellDevice,
   type ShellState,
@@ -114,16 +118,6 @@ const TABS: ReadonlyArray<{ key: Tab; label: string; icon: typeof Activity }> = 
   { key: "more", label: "更多", icon: Ellipsis },
 ];
 
-function ago(value: unknown): string {
-  const time = typeof value === "number" ? value * (value < 1e12 ? 1000 : 1) : Date.parse(String(value ?? ""));
-  if (!Number.isFinite(time)) return "";
-  const minutes = Math.floor(Math.max(0, Date.now() - time) / 60_000);
-  if (minutes < 1) return "刚刚";
-  if (minutes < 60) return `${minutes} 分钟前`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)} 小时前`;
-  return `${Math.floor(minutes / 1440)} 天前`;
-}
-
 /** The last folder of a computer path: what a person calls the project. */
 function placeOf(path: unknown): string {
   return String(path ?? "").replace(/[\\/]+$/, "").split(/[\\/]/).pop() || "";
@@ -149,6 +143,7 @@ function connectionEventText(entry: ConnectionEvent): string {
   if (entry.event === "connected") return "已连接";
   if (entry.event === "computer-online") return "电脑上线";
   if (entry.event === "computer-offline") return "电脑离线";
+  if (entry.event === "network") return "网络切换，重新连接";
   if (entry.event === "rest") return "切到后台较久，已暂停连接";
   if (entry.event === "refused") return "服务器拒绝了这次登录刷新";
   if (entry.event === "failed") return entry.detail === "401" || entry.detail === "403" ? "登录需要刷新" : "连不上服务器";
@@ -174,57 +169,6 @@ function readCachedThreads(): CachedThread[] {
 function writeCachedThreads(threads: ThreadRecord[]): void {
   const kept = threads.slice(0, THREAD_CACHE_LIMIT).map(({ id, title, status, createdAt, updatedAt, workspace, weave, projectId }) => ({ id, title, status, createdAt, updatedAt, workspace, weave, projectId }));
   try { window.localStorage.setItem(THREAD_CACHE_KEY, JSON.stringify(kept)); } catch {}
-}
-
-/** What it showed last, so a surface that is closing keeps its content for its exit. */
-function useLatchedWhile<T>(open: boolean, value: T): T {
-  const latched = useRef(value);
-  if (open) latched.current = value;
-  return latched.current;
-}
-
-function Sheet({ open, label, title, close = "完成", onClose, children }: { open: boolean; label: string; title?: string; close?: string; onClose(): void; children: ReactNode }) {
-  const { mounted, phase } = useMotionPresence(open, RETAIN.flow);
-  const content = useLatchedWhile(open, children);
-  const panel = useRef<HTMLElement>(null);
-  const host = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { if (mounted) playEntrance(host.current); }, [mounted]);
-  useSheetDrag(panel, host, open && mounted, onClose);
-  useLayoutEffect(() => {
-    if (!open || !mounted) return;
-    const previous = document.activeElement as HTMLElement | null;
-    panel.current?.focus({ preventScroll: true });
-    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
-  }, [open, mounted]);
-  useLayoutEffect(() => {
-    if (!open) return;
-    const back = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); onClose(); };
-    window.addEventListener("loom:mobile-back", back, true);
-    return () => window.removeEventListener("loom:mobile-back", back, true);
-  }, [open, onClose]);
-  if (!mounted) return null;
-  return (
-    <div ref={host} className="m-sheet-host" data-phase={phase} inert={!open}>
-      <button type="button" className="m-scrim" data-press="none" aria-label="关闭" onClick={onClose} />
-      <section ref={panel} tabIndex={-1} className="m-sheet" role="dialog" aria-modal="true" aria-label={label} onKeyDown={(event) => {
-        if (event.key === "Escape") { event.preventDefault(); onClose(); }
-        if (event.key === "Tab") {
-          const nodes = Array.from(panel.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), summary') ?? []).filter((node) => node.getClientRects().length);
-          const first = nodes[0], last = nodes[nodes.length - 1];
-          if (!first) { event.preventDefault(); return; }
-          if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { event.preventDefault(); last.focus(); }
-          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-        }
-      }}>
-        <header className="m-sheet-head">
-          <span className="m-grip" aria-hidden="true" />
-          <h2>{title ?? label}</h2>
-          <button type="button" className="m-sheet-close" onClick={onClose} aria-label={`关闭${label}`}>{close}</button>
-        </header>
-        {content}
-      </section>
-    </div>
-  );
 }
 
 /** Makes its own room in the flow, and gives it back the same way. */
@@ -866,7 +810,6 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
   const [devices, setDevices] = useState<AccountDevices | null>(null);
   const [log, setLog] = useState(false);
   const [error, setError] = useState("");
-  const about = useMemo(() => (active ? readAboutPhone() : null), [active]);
 
   useEffect(() => {
     if (!active) return;
@@ -901,19 +844,13 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
           <span className="m-tile" aria-hidden="true"><Monitor {...ICON} /></span>
           <span className="m-row-text"><strong>电脑版 Loom</strong><small>{desktopVersion ? `v${desktopVersion.replace(/^v/, "")}` : "未连接"}</small></span>
         </div>
-        {about ? (
-          <div className="m-row is-static">
-            <span className="m-tile" aria-hidden="true"><MonitorSmartphone {...ICON} /></span>
-            <span className="m-row-text"><strong>手机版 Loom</strong><small>{[`v${about.version}`, about.hz ? `${about.hz} Hz` : "", about.webview ? `网页内核 ${about.webview.split(".")[0]}` : ""].filter(Boolean).join(" · ")}</small></span>
-          </div>
-        ) : null}
       </Group>
       {devices?.phones.length ? (
         <Group title="受信任的手机">
           {devices.phones.map((phone) => (
             <div className="m-row is-static" key={phone.id}>
               <span className={`m-dot is-${phone.current || phone.online ? "on" : "idle"}`} aria-hidden="true" />
-              <span className="m-row-text"><strong><Roll text={phone.name || "手机"} /></strong><small><Roll text={phone.online || phone.current ? "在线" : `最近使用 ${ago(phone.last_used_at)}`} /></small></span>
+              <span className="m-row-text"><strong><Roll text={phone.name || "手机"} /></strong><small><Roll text={[phone.online || phone.current ? "在线" : `最近使用 ${ago(phone.last_used_at)}`, phoneLine(phone.info)].filter(Boolean).join(" · ")} /></small></span>
               {phone.current ? <span className="m-badge is-run">这部手机</span> : null}
             </div>
           ))}
@@ -943,6 +880,7 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
         </button>
       </Group>
       <Group title="这部手机">
+        <PhoneRows active={active} />
         <button type="button" role="switch" aria-checked={companion} className="m-row" onClick={() => showCompanion(!companion)}>
           <span className="m-row-icon" aria-hidden="true"><Sparkles {...ICON} /></span>
           <span className="m-row-text"><strong>风车挂件</strong><small>站在输入框上，只是装饰</small></span>
@@ -1188,6 +1126,49 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
     return () => window.removeEventListener("loom:mobile-back", back);
   }, [open, tab, agentOrigin, loom.active?.thread, loom.openingThreadId, loom.openThread]);
 
+  // What the app was opened for. A tapped notification names a conversation, which may not be in the list yet.
+  const [wanted, setWanted] = useState("");
+  useEffect(() => {
+    if (!wanted) return;
+    const thread = loom.threads.find((entry) => entry.id === wanted) ?? threads.find((entry) => entry.id === wanted);
+    if (thread) { setWanted(""); openThread(thread); }
+    else if (ready) { setWanted(""); void openRelated(wanted, "chat", null, "无法打开对话"); }
+  }, [wanted, ready, threads, loom.threads]);
+  const composer = useRef(startNew);
+  composer.current = startNew;
+  // What another app shared becomes the draft of a new task; sending it stays the person's own tap.
+  const receiveShare = async (share: NonNullable<Incoming["share"]>) => {
+    const key = "new:chat";
+    const files: File[] = [];
+    let missed = share.skipped;
+    for (const item of share.files) {
+      try {
+        const response = await fetch(item.url);
+        if (!response.ok) throw new Error(String(response.status));
+        files.push(new File([await response.blob()], item.name, { type: item.type }));
+      } catch { missed += 1; }
+    }
+    if (share.text) {
+      const before = drafts.text(key);
+      drafts.write(key, before.trim() ? `${before}\n${share.text}` : share.text);
+    }
+    const refused = files.length ? drafts.queue(key).add(files) : [];
+    const trouble = [...refused, ...(missed ? [`有 ${missed} 个文件没能带进来`] : [])];
+    // Which project it starts in is only known once the computer's list is in: the app may just have been opened for this.
+    setAsked({ run: () => {
+      composer.current("chat");
+      if (trouble.length) setNavigationError(trouble.join("；"));
+    } });
+  };
+  const arrive = useRef(() => {});
+  arrive.current = () => {
+    const incoming = takeIncoming();
+    if (incoming?.threadId) setWanted(incoming.threadId);
+    else if (incoming?.share) void receiveShare(incoming.share);
+  };
+  // Once on the way in, for what opened the app, and again whenever something arrives while it is open.
+  useEffect(() => { arrive.current(); return onIncoming(() => arrive.current()); }, []);
+
   const unsent = drafts.text(`new:${tab === "build" ? "build" : "chat"}`).trim();
   const waitingCount = threads.filter((thread) => thread.status === "waiting_approval").length;
   const tabIndex = TABS.findIndex((entry) => entry.key === tab);
@@ -1240,6 +1221,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
                   <SteadyPage list={key === "chat" || key === "build" ? lists[key] : listed} page={() => pages.current.get(key)}>
                     {showOffline ? <Offline shell={shell} cached={cached} /> : null}
                     {loading && key !== "more" && key !== "projects" ? <Skeleton rows={5} /> : null}
+                    {key === "now" ? <UpdateNotice /> : null}
                     {!showOffline && !loading && key === "now" ? <Now threads={listed} drafted={drafted} onOpen={onOpen} /> : null}
                     {!showOffline && !loading && (key === "chat" || key === "build") ? <ThreadList library={library} kind={key} online={online} threads={lists[key]} drafted={drafted} onOpen={onOpen} onError={setNavigationError} /> : null}
                     {key === "projects" ? <MobileProjects library={library} active={tab === "projects" && !open} online={online} threads={listed} onOpen={onOpen} onBegin={onBegin} /> : null}

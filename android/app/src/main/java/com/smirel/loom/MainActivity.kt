@@ -76,7 +76,10 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Relay.init(this)
+        Updater.init(this)
         Notifier.ensureChannels(this)
+        // Only on a fresh start: a recreated activity is handed the intent it already dealt with.
+        if (savedInstanceState == null) Incoming.accept(this, intent)
         web = WebView(this)
         // A WebView ignores its own padding, so the system bars and keyboard inset a frame around it.
         val frame = FrameLayout(this)
@@ -103,6 +106,11 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         val assets = WebViewAssetLoader.Builder()
             .setDomain(PAGE_HOST)
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            // What another app shared, copied into its own folder for the page to read (Incoming.kt).
+            .addPathHandler(
+                "/${Incoming.FOLDER}/",
+                WebViewAssetLoader.InternalStoragePathHandler(this, File(cacheDir, Incoming.FOLDER).apply { mkdirs() }),
+            )
             .build()
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -194,7 +202,22 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         if (Relay.paired()) {
             Relay.connect()
             RelayService.keepAlive(this)
+            Relay.reportDevice()
         }
+        Updater.check(this, false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back from a page of the system's settings: what is allowed may have changed, and an install may go on.
+        Updater.resume(this)
+        Relay.emit(JSONObject().put("type", "settings"))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Incoming.accept(this, intent)
     }
 
     override fun onStop() {
@@ -463,6 +486,59 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         @JavascriptInterface
         fun fetchDevices(id: Int) = Relay.fetchDevices(id)
 
+        // Updates (Updater.kt); progress comes back as events.
+
+        @JavascriptInterface
+        fun updateState(): String = Updater.stateJson().toString()
+
+        @JavascriptInterface
+        fun checkUpdate() = Updater.check(this@MainActivity, true)
+
+        @JavascriptInterface
+        fun downloadUpdate() = Updater.download(this@MainActivity)
+
+        @JavascriptInterface
+        fun installUpdate() = Updater.install(this@MainActivity)
+
+        // This phone (Phone.kt).
+
+        @JavascriptInterface
+        fun deviceInfo(): String = DeviceInfo.collect(this@MainActivity).toString()
+
+        @JavascriptInterface
+        fun diagnostics(): String = Diagnostics.json(this@MainActivity).toString()
+
+        @JavascriptInterface
+        fun recordError(message: String) = Diagnostics.pageError(this@MainActivity, message)
+
+        @JavascriptInterface
+        fun setStayConnected(on: Boolean) {
+            main.post {
+                Choices.setStayConnected(this@MainActivity, on)
+                // Posted again so the ongoing notification says which it is.
+                if (Relay.paired()) RelayService.keepAlive(this@MainActivity)
+                Relay.reportDevice()
+            }
+        }
+
+        @JavascriptInterface
+        fun openNotificationSettings() {
+            main.post { DeviceInfo.openNotificationSettings(this@MainActivity) }
+        }
+
+        @JavascriptInterface
+        fun requestBatteryExemption() {
+            main.post { DeviceInfo.requestBatteryExemption(this@MainActivity) }
+        }
+
+        @JavascriptInterface
+        fun openAutostartSettings() {
+            main.post { DeviceInfo.openAutostartSettings(this@MainActivity) }
+        }
+
+        @JavascriptInterface
+        fun takeIncoming(): String = Incoming.take()
+
         @JavascriptInterface
         fun connectionLog(): String = Relay.connectionLog()
 
@@ -479,14 +555,6 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         fun haptic(kind: String) {
             main.post { this@MainActivity.haptic(kind) }
         }
-
-        /** What the page runs on, so that "it feels slow" can be told apart from phone to phone. */
-        @JavascriptInterface
-        fun about(): String = JSONObject()
-            .put("version", BuildConfig.VERSION_NAME)
-            .put("webview", WebView.getCurrentWebViewPackage()?.versionName.orEmpty())
-            .put("hz", Math.round(ContextCompat.getDisplayOrDefault(this@MainActivity).refreshRate))
-            .toString()
 
         @JavascriptInterface
         fun startPairing() {

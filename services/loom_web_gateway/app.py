@@ -16,6 +16,11 @@ from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from starlette.middleware.gzip import GZipMiddleware
 
+try:  # A package in the checkout; a plain module beside gateway.py in the image.
+    from .mobile_release import MobileReleaseError, MobileReleases
+except ImportError:
+    from mobile_release import MobileReleaseError, MobileReleases
+
 ACCOUNT_BASE_URL = os.environ.get("LOOM_ACCOUNT_API_BASE_URL", "https://account.smirel.com/v1").rstrip("/")
 STATIC_DIR = Path(os.environ.get("LOOM_WEB_STATIC_DIR", "/app/static")).resolve()
 WEB_ORIGIN = os.environ.get("LOOM_WEB_ORIGIN", "https://loom.smirel.com").rstrip("/")
@@ -410,6 +415,62 @@ async def _browser_identity(request: Request) -> tuple[dict[str, Any] | None, di
 @app.get("/api/healthz")
 async def healthz() -> dict[str, Any]:
     return {"ok": True, "buildSha": _current_build()}
+
+
+mobile_releases = MobileReleases()
+
+
+async def _mobile_release() -> tuple[dict[str, Any] | None, Response | None]:
+    try:
+        release = await mobile_releases.latest()
+    except MobileReleaseError as error:
+        return None, JSONResponse({"error": str(error)}, status_code=502)
+    if release is None:
+        return None, JSONResponse({"error": "还没有发布过手机版。"}, status_code=404)
+    return release, None
+
+
+@app.get("/api/mobile/update")
+async def mobile_update() -> Response:
+    release, failure = await _mobile_release()
+    if release is None:
+        return failure
+    return JSONResponse(
+        {
+            **{key: value for key, value in release.items() if key != "sourceUrl"},
+            "url": f"{WEB_ORIGIN}/api/mobile/apk/{release['versionCode']}",
+            "fallbackUrl": release["sourceUrl"],
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/api/mobile/apk")
+async def mobile_apk_newest() -> Response:
+    """The address a first install is scanned from (the computer's device page)."""
+    release, failure = await _mobile_release()
+    if release is None:
+        return failure
+    return RedirectResponse(f"/api/mobile/apk/{release['versionCode']}", status_code=302, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/mobile/apk/{version_code}")
+async def mobile_apk(version_code: int) -> Response:
+    release, failure = await _mobile_release()
+    if release is None:
+        return failure
+    if version_code != release["versionCode"]:
+        return JSONResponse({"error": "这个版本已经不再提供，请重新检查更新。"}, status_code=404)
+    try:
+        path = await mobile_releases.apk(release)
+    except MobileReleaseError as error:
+        return JSONResponse({"error": str(error)}, status_code=502)
+    return FileResponse(
+        path,
+        media_type="application/vnd.android.package-archive",
+        filename=f"Loom-{release['versionName']}-{release['versionCode']}.apk",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
 
 
 @app.get("/setup")

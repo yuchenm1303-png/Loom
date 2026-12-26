@@ -9,13 +9,13 @@ val desktopVersion = desktopPackage.readText().let { text ->
     Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
 } ?: "0.1.196"
 
-fun desktopVersionCode(version: String): Int {
-    val parts = version.split(".")
-    val major = parts.getOrElse(0) { "0" }.toIntOrNull() ?: 0
-    val minor = parts.getOrElse(1) { "0" }.toIntOrNull() ?: 0
-    val patch = parts.getOrElse(2) { "0" }.toIntOrNull() ?: 0
-    return major * 100000 + minor * 1000 + patch
-}
+// Every build is newer than the last, with or without a version bump: the desktop's version does not move when only the
+// phone changes, and Android installs an update only over a lower number. Minutes since September 2020.
+val buildCode = System.getenv("LOOM_ANDROID_VERSION_CODE")?.toIntOrNull()
+    ?: ((System.currentTimeMillis() / 1000 - 1_600_000_000L) / 60).toInt()
+val buildSource = System.getenv("LOOM_ANDROID_SOURCE_SHA")?.take(12) ?: "local"
+// The key every installed phone was signed with. Elsewhere than on the machine that owns it (CI), it comes from here.
+val sharedKeystore = System.getenv("LOOM_ANDROID_KEYSTORE")?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "com.smirel.loom"
@@ -25,8 +25,19 @@ android {
         applicationId = "com.smirel.loom"
         minSdk = 29
         targetSdk = 36
-        versionCode = desktopVersionCode(desktopVersion)
+        versionCode = buildCode
         versionName = desktopVersion
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            if (sharedKeystore != null) {
+                storeFile = file(sharedKeystore)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildFeatures { buildConfig = true }
@@ -36,7 +47,11 @@ android {
             buildConfigField("String", "ACCOUNT_URL", "\"https://account.smirel.com/v1\"")
             buildConfigField("String", "RELAY_URL", "\"wss://loom.smirel.com/api/ws/client\"")
             buildConfigField("boolean", "QA", "false")
+            buildConfigField("String", "UPDATE_URL", "\"https://loom.smirel.com/api/mobile/update\"")
+            buildConfigField("String", "SOURCE_SHA", "\"$buildSource\"")
         }
+        // What phones are sent: not debuggable, and signed like the builds already installed so it goes over them.
+        getByName("release") { signingConfig = signingConfigs.getByName("debug") }
         // Runs the real app against android/qa/stack.py on the host; see android/qa/README.md.
         create("qa") {
             initWith(getByName("debug"))
@@ -44,6 +59,7 @@ android {
             buildConfigField("String", "ACCOUNT_URL", "\"http://10.0.2.2:18787/v1\"")
             buildConfigField("String", "RELAY_URL", "\"ws://10.0.2.2:18790/api/ws/client\"")
             buildConfigField("boolean", "QA", "true")
+            buildConfigField("String", "UPDATE_URL", "\"http://10.0.2.2:18790/api/mobile/update\"")
         }
     }
 

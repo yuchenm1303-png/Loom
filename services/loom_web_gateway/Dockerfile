@@ -24,6 +24,7 @@ WORKDIR /srv/loom-web
 COPY services/loom_web_gateway/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 COPY services/loom_web_gateway/app.py ./gateway.py
+COPY services/loom_web_gateway/mobile_release.py ./mobile_release.py
 
 RUN useradd --system --uid 10001 --home /nonexistent --shell /usr/sbin/nologin loomweb \
     && chown -R loomweb:loomweb /srv/loom-web

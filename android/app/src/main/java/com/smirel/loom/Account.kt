@@ -119,6 +119,17 @@ object AccountApi {
             .build(),
     )
 
+    fun reportDevice(accessToken: String, info: JSONObject) {
+        execute(
+            Request.Builder()
+                .url("$ACCOUNT_URL/auth/devices/report")
+                .post(JSONObject().put("info", info).toString().toRequestBody(JSON_TYPE))
+                .header("Accept", "application/json")
+                .header("Authorization", "Bearer $accessToken")
+                .build(),
+        )
+    }
+
     private fun execute(request: Request): JSONObject {
         http.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()

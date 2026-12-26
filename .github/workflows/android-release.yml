@@ -1,0 +1,78 @@
+name: Android Release
+
+# After a green push to main that changes the phone app, build it and publish it as the release the phones update
+# from (scripts/publish-android.mjs). Without the signing key in the repository's secrets it publishes nothing:
+# scripts/setup-android-signing.ps1 puts it there.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: What changed, as the phone will show it
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop-react/package-lock.json
+
+      - name: Decide whether there is something to publish
+        id: decide
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LOOM_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::notice::No signing key (LOOM_ANDROID_KEYSTORE_BASE64), so nothing is published. See scripts/setup-android-signing.ps1."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node scripts/publish-android.mjs --check
+
+      - uses: actions/setup-java@v4
+        if: steps.decide.outputs.publish == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Install desktop dependencies
+        if: steps.decide.outputs.publish == 'true'
+        working-directory: desktop-react
+        run: npm ci --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+      - name: Build and publish
+        if: steps.decide.outputs.publish == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LOOM_ANDROID_KEYSTORE_BASE64 }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/loom.keystore"
+          export LOOM_ANDROID_KEYSTORE="$RUNNER_TEMP/loom.keystore"
+          if [ -n "$NOTES" ]; then node scripts/publish-android.mjs --notes "$NOTES"; else node scripts/publish-android.mjs; fi
+          rm -f "$RUNNER_TEMP/loom.keystore"

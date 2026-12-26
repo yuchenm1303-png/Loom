@@ -10,7 +10,8 @@ applyThemePreference("dark", { animate: false, syncNative: false });
 
 const pair = { state: "waiting", decisions: [] as boolean[], claim() { this.state = "claimed"; } };
 Reflect.set(window, "__pair", pair);
-let phones = [{ id: "s1", name: "HUAWEI Mate 50", created_at: 1_794_000_000, last_used_at: 1_794_010_000, online: true, current: false }];
+let phones = [{ id: "s1", name: "HUAWEI Mate 50", created_at: 1_794_000_000, last_used_at: 1_794_010_000, online: true, current: false,
+  info: { model: "CET-AL00", harmony: "4.2.0", android: "12", app_version: "0.1.232", notifications: true, battery_unrestricted: false } }];
 let history = [{ id: "s0", name: "HUAWEI P40", created_at: 1_790_000_000, removed_at: 1_792_000_000 }];
 let computers = [
   { id: "desk-1", name: "书房台式机", platform: "win32", version: "0.1.182", last_seen_at: 1_794_010_000, online: true },
@@ -21,6 +22,7 @@ Reflect.set(window, "loom", {
   mobilePairStatus: async () => ({ state: pair.state, phoneName: "HUAWEI Mate 50", confirmCode: "482913" }),
   mobilePairDecide: async (_id: string, approve: boolean) => { pair.decisions.push(approve); pair.state = "waiting"; },
   accountDevices: async () => ({ phones, history, computers, thisComputer: "desk-1" }),
+  mobileAppRelease: async () => ({ versionName: "0.1.234", size: 11_800_000, url: "https://loom.smirel.com/api/mobile/apk" }),
   mobileDeviceRevoke: async (id: string) => {
     const phone = phones.find((entry) => entry.id === id)!;
     phones = phones.filter((entry) => entry.id !== id);

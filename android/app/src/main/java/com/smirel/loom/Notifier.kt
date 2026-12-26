@@ -25,6 +25,7 @@ object Notifier {
     const val CHANNEL_NEEDS_YOU = "loom_needs_you"
     const val CHANNEL_DONE = "loom_done"
     private const val ONGOING_ID = 1
+    private const val UPDATED_ID = 2
     /** The accents of the page: the mark is Loom's, and an approval waits in amber. */
     private const val ACCENT = 0xFFB5A7F5.toInt()
     private const val WAITING = 0xFFE8B45A.toInt()
@@ -40,18 +41,24 @@ object Notifier {
         )
     }
 
-    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
-        context,
-        0,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
+    /** Opens the app, on the conversation the notification is about when it is about one. */
+    private fun openApp(context: Context, threadId: String = ""): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (threadId.isNotBlank()) intent.putExtra(Incoming.THREAD, threadId)
+        return PendingIntent.getActivity(
+            context,
+            // One request code per conversation, or the notifications would share one set of extras.
+            threadId.hashCode(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
 
     fun ongoing(context: Context): Notification = Notification.Builder(context, CHANNEL_WORK)
         .setSmallIcon(R.drawable.ic_notification)
         .setColor(ACCENT)
         .setContentTitle("Loom 已连接电脑")
-        .setContentText("任务运行时保持连接")
+        .setContentText(if (Choices.stayConnected(context)) "常驻连接中，需要你时会提醒" else "任务运行时保持连接")
         .setContentIntent(openApp(context))
         .setOngoing(true)
         .build()
@@ -91,21 +98,24 @@ object Notifier {
         val approval = params.optJSONObject("approval") ?: return
         val threadId = params.optString("threadId")
         val id = threadId.hashCode()
-        val allow = Intent(context, ApprovalReceiver::class.java)
-            .putExtra("notificationId", id)
-            .putExtra("threadId", threadId)
-            .putExtra("turnId", params.optString("turnId"))
-            .putExtra("requestId", approval.optString("requestId"))
-            .putExtra("callId", approval.optString("callId"))
-        val pending = PendingIntent.getBroadcast(
+        // The two answers differ by their action, which is what keeps their pending intents apart.
+        fun answer(decision: String): PendingIntent = PendingIntent.getBroadcast(
             context,
             id,
-            allow,
+            Intent(context, ApprovalReceiver::class.java)
+                .setAction(decision)
+                .putExtra("notificationId", id)
+                .putExtra("threadId", threadId)
+                .putExtra("turnId", params.optString("turnId"))
+                .putExtra("requestId", approval.optString("requestId"))
+                .putExtra("callId", approval.optString("callId")),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val action = Notification.Action.Builder(null, "允许一次", pending).apply {
+        val allow = Notification.Action.Builder(null, "允许一次", answer("accept")).apply {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAuthenticationRequired(true)
         }.build()
+        // Refusing lets nothing happen on the computer, so it needs no unlock.
+        val deny = Notification.Action.Builder(null, "拒绝", answer("decline")).build()
         val command = commandOf(approval)
         val notification = Notification.Builder(context, CHANNEL_NEEDS_YOU)
             .setSmallIcon(R.drawable.ic_notification)
@@ -113,10 +123,11 @@ object Notifier {
             .setContentTitle("${deviceName.ifBlank { "电脑" }}需要你批准")
             .setContentText(command)
             .setStyle(Notification.BigTextStyle().bigText(command))
-            .setContentIntent(openApp(context))
+            .setContentIntent(openApp(context, threadId))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
-            .addAction(action)
+            .addAction(allow)
+            .addAction(deny)
             .build()
         runCatching { context.getSystemService(NotificationManager::class.java).notify(id, notification) }
     }
@@ -128,10 +139,36 @@ object Notifier {
             .setColor(ACCENT)
             .setContentTitle(if (failed) "任务没有完成" else "任务已完成")
             .setContentText(deviceName.ifBlank { "电脑" })
-            .setContentIntent(openApp(context))
+            .setContentIntent(openApp(context, threadId))
             .setAutoCancel(true)
             .build()
         runCatching { context.getSystemService(NotificationManager::class.java).notify(threadId.hashCode(), notification) }
+    }
+
+    /** An answer tapped on a notification that could not be sent: it must not look answered. */
+    fun unsent(context: Context, id: Int, threadId: String) {
+        val notification = Notification.Builder(context, CHANNEL_NEEDS_YOU)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(WAITING)
+            .setContentTitle("没有发出去")
+            .setContentText("连接已经断开，打开 Loom 再回应")
+            .setContentIntent(openApp(context, threadId))
+            .setAutoCancel(true)
+            .build()
+        runCatching { context.getSystemService(NotificationManager::class.java).notify(id, notification) }
+    }
+
+    fun updated(context: Context) {
+        ensureChannels(context)
+        val notification = Notification.Builder(context, CHANNEL_DONE)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(ACCENT)
+            .setContentTitle("Loom 已更新到 v${BuildConfig.VERSION_NAME}")
+            .setContentText("点按打开")
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+            .build()
+        runCatching { context.getSystemService(NotificationManager::class.java).notify(UPDATED_ID, notification) }
     }
 
     fun cancel(context: Context, id: Int) {
@@ -161,7 +198,13 @@ class RelayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Relay.init(this)
         Relay.connect()
-        return START_NOT_STICKY
+        return if (Choices.stayConnected(this)) START_STICKY else START_NOT_STICKY
+    }
+
+    /** Android 15 lets this kind of service run six hours a day; staying past that ends the app with an error. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
+        Relay.rest()
     }
 
     companion object {
@@ -180,12 +223,12 @@ class RelayService : Service() {
          * reconnect on return, so the connection is only given up after a while.
          */
         fun settle(context: Context) {
-            if (Relay.visible || Relay.busyThreads.isNotEmpty()) return
+            if (Relay.visible || Relay.busyThreads.isNotEmpty() || Choices.stayConnected(context)) return
             resting?.let(main::removeCallbacks)
             val app = context.applicationContext
             resting = Runnable {
                 resting = null
-                if (Relay.visible || Relay.busyThreads.isNotEmpty()) return@Runnable
+                if (Relay.visible || Relay.busyThreads.isNotEmpty() || Choices.stayConnected(app)) return@Runnable
                 app.stopService(Intent(app, RelayService::class.java))
                 Relay.rest()
             }.also { main.postDelayed(it, BACKGROUND_GRACE_MS) }
@@ -193,17 +236,35 @@ class RelayService : Service() {
     }
 }
 
+/** After an update, and after the phone starts: say so, and take the connection up again if it is to be kept. */
+class StartReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED && intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Notifier.updated(context)
+        Relay.init(context)
+        // Android 15 does not let this kind of service start with the phone; the next opening of the app does.
+        val booting = intent.action == Intent.ACTION_BOOT_COMPLETED && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        if (!booting && Relay.paired() && Choices.stayConnected(context)) RelayService.keepAlive(context)
+    }
+}
+
 class ApprovalReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val threadId = intent.getStringExtra("threadId").orEmpty()
+        val notificationId = intent.getIntExtra("notificationId", 0)
         val params = JSONObject()
-            .put("threadId", intent.getStringExtra("threadId"))
+            .put("threadId", threadId)
             .put("turnId", intent.getStringExtra("turnId"))
             .put("requestId", intent.getStringExtra("requestId"))
             .put("callId", intent.getStringExtra("callId"))
-            .put("decision", "accept")
+            // Anything but an explicit yes refuses.
+            .put("decision", if (intent.action == "accept") "accept" else "decline")
         // Out of the page's id range; the Host's answer has nobody to go to.
-        Relay.invoke(NOTIFICATION_CALL_ID, "call", JSONArray().put("approval/respond").put(params))
-        Notifier.cancel(context, intent.getIntExtra("notificationId", 0))
+        val sent = Relay.send(
+            JSONObject().put("type", "invoke").put("id", NOTIFICATION_CALL_ID).put("operation", "call")
+                .put("args", JSONArray().put("approval/respond").put(params)),
+        )
+        if (sent) Notifier.cancel(context, notificationId) else Notifier.unsent(context, notificationId, threadId)
     }
 
     private companion object {

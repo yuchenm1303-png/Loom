@@ -86,6 +86,7 @@ export {
 
 export {
   AlertCircle,
+  Bell,
   ArrowDown,
   Minimize2,
   AlertTriangle,

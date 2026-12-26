@@ -21,6 +21,8 @@ const COPY = {
     revoke: "Remove", confirmRevoke: "Confirm removal", keep: "Keep", lastUsed: "Last used", paired: "Paired", desktopOnly: "Pair a phone from the Loom desktop app.",
     computers: "Computers", thisComputer: "This computer", online: "Online", lastSeen: "Last seen", forget: "Clear",
     history: "Removed phones", removedAt: "Removed", noComputers: "No computers yet.",
+    getApp: "Get the Android app", getHint: "Scan with your phone's camera to download Loom, then open the file to install it.", getQr: "Download code for the Android app", showQr: "Show download code", hideQr: "Hide",
+    noNotifications: "Notifications are off on this phone", restricted: "Battery optimization may stop it in the background",
   },
   zh: {
     title: "设备", intro: "在手机上发消息、批准操作，工作仍在这台电脑上运行。",
@@ -32,8 +34,15 @@ const COPY = {
     revoke: "移除", confirmRevoke: "确认移除", keep: "保留", lastUsed: "最近使用", paired: "配对于", desktopOnly: "请在 Loom 桌面端配对手机。",
     computers: "这个账号的电脑", thisComputer: "这台电脑", online: "在线", lastSeen: "最近在线", forget: "清除",
     history: "历史设备", removedAt: "移除于", noComputers: "还没有电脑。",
+    getApp: "下载手机版（安卓）", getHint: "用手机相机扫码下载 Loom，下载完打开安装包即可安装。", getQr: "手机版下载二维码", showQr: "显示下载二维码", hideQr: "收起",
+    noNotifications: "手机上关闭了通知", restricted: "电池优化可能让它在后台被结束",
   },
 } as const;
+
+/** What the phone said about itself, in one line. */
+function phoneLine(info: NonNullable<Phone["info"]>): string {
+  return [info.model, info.harmony ? `HarmonyOS ${info.harmony}` : info.android ? `Android ${info.android}` : "", info.app_version ? `Loom ${info.app_version}` : ""].filter(Boolean).join(" · ");
+}
 
 function QrCode({ value, label }: { value: string; label: string }) {
   const svg = useMemo(() => {
@@ -58,6 +67,8 @@ export function MobilePairingPanel() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [now, setNow] = useState(() => Date.now());
+  const [release, setRelease] = useState<{ versionName: string; size: number; url: string } | null>(null);
+  const [showRelease, setShowRelease] = useState(false);
   const decided = useRef(false);
 
   const fail = (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause));
@@ -72,6 +83,8 @@ export function MobilePairingPanel() {
   }, [available, bridge]);
 
   useEffect(() => { void loadPhones(); }, [loadPhones]);
+  // Nothing published, or no way to ask: the page simply offers no download.
+  useEffect(() => { void bridge?.mobileAppRelease?.().then(setRelease, () => {}); }, [bridge]);
 
   const start = async () => {
     setBusy(true); setError(""); setNotice(""); reset();
@@ -164,6 +177,18 @@ export function MobilePairingPanel() {
         </section>
       )}
 
+      {release ? (
+        <section className="dvc-panel is-idle is-get">
+          <div className="dvc-copy">
+            <h2>{copy.getApp}</h2>
+            <p>{copy.getHint}</p>
+            <small>{[release.versionName ? `v${release.versionName}` : "", release.size ? `${(release.size / 1048576).toFixed(1)} MB` : ""].filter(Boolean).join(" · ")}</small>
+          </div>
+          {showRelease ? <QrCode value={release.url} label={copy.getQr} /> : null}
+          <button type="button" className="dvc-button" aria-expanded={showRelease} onClick={() => setShowRelease(!showRelease)}>{showRelease ? copy.hideQr : copy.showQr}</button>
+        </section>
+      ) : null}
+
       {notice ? <p className="dvc-note" role="status">{notice}</p> : null}
       {error ? <p className="dvc-note is-error" role="alert">{error}</p> : null}
 
@@ -177,6 +202,9 @@ export function MobilePairingPanel() {
                 <div>
                   <strong>{phone.name}</strong>
                   <small>{phone.online ? copy.online : `${copy.lastUsed} · ${when(phone.last_used_at)}`} · {copy.paired} {new Date(phone.created_at * 1000).toLocaleDateString()}</small>
+                  {phone.info && phoneLine(phone.info) ? <small>{phoneLine(phone.info)}</small> : null}
+                  {phone.info?.notifications === false ? <small className="dvc-warn">{copy.noNotifications}</small> : null}
+                  {phone.info?.battery_unrestricted === false ? <small className="dvc-warn">{copy.restricted}</small> : null}
                 </div>
                 {revoking === phone.id ? (
                   <span className="dvc-row-actions">

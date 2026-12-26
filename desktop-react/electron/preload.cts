@@ -60,6 +60,7 @@ const api = {
   mobilePairDecide: (pairId: string, approve: boolean) => ipcRenderer.invoke("loom:mobile-pair-decide", pairId, approve),
   mobileDevices: () => ipcRenderer.invoke("loom:mobile-devices"),
   accountDevices: () => ipcRenderer.invoke("loom:account-devices"),
+  mobileAppRelease: () => ipcRenderer.invoke("loom:mobile-app-release"),
   accountDeviceForget: (kind: string, id: string) => ipcRenderer.invoke("loom:account-device-forget", kind, id),
   mobileDeviceRevoke: (sessionId: string) => ipcRenderer.invoke("loom:mobile-device-revoke", sessionId),
   accountCapabilities: () => ipcRenderer.invoke("loom:account-capabilities"),

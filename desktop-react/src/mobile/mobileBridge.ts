@@ -3,7 +3,7 @@
 // tokens and the keystore live in the native shell, so the page never holds a
 // credential and a turn keeps its connection while the page is in the background.
 
-import type { AccountDevices } from "../types/loom";
+import type { AccountDevices, PhoneInfo } from "../types/loom";
 import { MAX_ATTACHMENT_BYTES } from "./attachmentQueue";
 import { followKeyboard, type KeyboardMove } from "./keyboard";
 import { dragsIn, restsIn, whenAtRest, whenDragged } from "./still";
@@ -30,7 +30,32 @@ export type PairingProgress =
   | { state: "cancelled" }
   | { state: "failed"; message: string };
 
+export type UpdateState = {
+  phase: "idle" | "checking" | "latest" | "available" | "downloading" | "ready" | "failed";
+  progress: number;
+  message: string;
+  /** Milliseconds; 0 when it has never checked. */
+  checkedAt: number;
+  current: { versionName: string; versionCode: number };
+  latest: { versionCode: number; versionName: string; size: number; notes: string } | null;
+};
+
+/** What the app was opened for: a tapped notification, or something another app shared. */
+export type Incoming = {
+  threadId?: string;
+  share?: { text: string; files: Array<{ url: string; name: string; type: string }>; skipped: number };
+};
+
+/** What went wrong on this phone; it leaves the phone only when the person copies it. */
+export type Diagnostics = {
+  crash: { at: number; version: string; trace: string } | null;
+  page: Array<{ at: number; message: string }>;
+};
+
 type ShellEvent =
+  | { type: "update"; update: UpdateState }
+  | { type: "incoming" }
+  | { type: "settings" }
   | { type: "invoke_result"; id: number; result?: unknown; error?: { code?: string; message?: string } }
   | { type: "notification"; payload: unknown }
   | { type: "state"; state: ShellState }
@@ -52,10 +77,21 @@ export type LoomShell = {
   setBusyThreads(idsJson: string): void;
   fetchDevices(id: number): void;
   connectionLog(): string;
-  /** What the finger feels; the app of an older version has none of these. */
+  /** What the finger feels; the app of an older version has none of these, nor any of what follows. */
   haptic?(kind: string): void;
-  about?(): string;
   ends?(toFirst: number, toLast: number, landed: boolean): void;
+  updateState?(): string;
+  checkUpdate?(): void;
+  downloadUpdate?(): void;
+  installUpdate?(): void;
+  deviceInfo?(): string;
+  diagnostics?(): string;
+  recordError?(message: string): void;
+  setStayConnected?(on: boolean): void;
+  openNotificationSettings?(): void;
+  requestBatteryExemption?(): void;
+  openAutostartSettings?(): void;
+  takeIncoming?(): string;
 };
 
 declare global {
@@ -76,6 +112,9 @@ const deviceReads = new Map<number, { resolve(devices: AccountDevices): void; re
 const notificationListeners = new Set<(message: never) => void>();
 const stateListeners = new Set<(state: ShellState) => void>();
 const pairingListeners = new Set<(progress: PairingProgress) => void>();
+const updateListeners = new Set<(update: UpdateState) => void>();
+const incomingListeners = new Set<() => void>();
+const settingsListeners = new Set<() => void>();
 let nextId = 1;
 let wasOpen = false;
 
@@ -158,6 +197,9 @@ function receive(json: string): void {
   // An answer and a change of the connection know of what came before them: it is heard first.
   if (event.type === "invoke_result" || event.type === "state") hearAll();
   if (event.type === "invoke_result") settle(event.id, event.result, event.error);
+  else if (event.type === "update") for (const listener of updateListeners) listener(event.update);
+  else if (event.type === "incoming") for (const listener of incomingListeners) listener();
+  else if (event.type === "settings") for (const listener of settingsListeners) listener();
   else if (event.type === "pairing") for (const listener of pairingListeners) listener(event.progress);
   else if (event.type === "biometric") {
     biometrics.get(event.id)?.(event.ok);
@@ -308,8 +350,32 @@ export function fetchAccountDevices(): Promise<AccountDevices> {
   });
 }
 export const readConnectionLog = (): ConnectionEvent[] => (JSON.parse(shell().connectionLog()) as ConnectionEvent[]).reverse();
-export type AboutPhone = { version: string; webview: string; hz: number };
-export function readAboutPhone(): AboutPhone | null {
-  try { return JSON.parse(shell().about?.() || "null") as AboutPhone | null; } catch { return null; }
-}
 export const reportBusyThreads = (ids: string[]) => shell().setBusyThreads(JSON.stringify(ids));
+
+function answer<T>(text: (() => string | undefined)): T | null {
+  try { return JSON.parse(text() || "null") as T | null; } catch { return null; }
+}
+function listen<T>(set: Set<T>, listener: T): () => void {
+  set.add(listener);
+  return () => { set.delete(listener); };
+}
+
+/** Null in an app from before it could update itself. */
+export const readUpdate = () => answer<UpdateState>(() => shell().updateState?.());
+export const onUpdate = (listener: (update: UpdateState) => void) => listen(updateListeners, listener);
+export const checkUpdate = () => shell().checkUpdate?.();
+export const downloadUpdate = () => shell().downloadUpdate?.();
+export const installUpdate = () => shell().installUpdate?.();
+
+export const readDeviceInfo = () => answer<PhoneInfo>(() => shell().deviceInfo?.());
+export const readDiagnostics = () => answer<Diagnostics>(() => shell().diagnostics?.());
+/** Back in the app, possibly from a settings page where a permission was changed. */
+export const onPhoneSettings = (listener: () => void) => listen(settingsListeners, listener);
+export const setStayConnected = (on: boolean) => shell().setStayConnected?.(on);
+export const openNotificationSettings = () => shell().openNotificationSettings?.();
+export const requestBatteryExemption = () => shell().requestBatteryExemption?.();
+export const openAutostartSettings = () => shell().openAutostartSettings?.();
+
+export const onIncoming = (listener: () => void) => listen(incomingListeners, listener);
+/** Handed over once: whoever takes it, has it. */
+export const takeIncoming = () => answer<Incoming>(() => shell().takeIncoming?.());

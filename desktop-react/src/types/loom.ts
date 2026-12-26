@@ -486,11 +486,39 @@ export interface InitializeResult {
   };
 }
 
+/**
+ * What a phone last reported about itself: what it is and what it lets Loom do. Nothing in it tells one handset from
+ * another of the same model. A phone that has not said yet, or an older app, has none of it.
+ */
+export interface PhoneInfo {
+  manufacturer?: string;
+  brand?: string;
+  model?: string;
+  android?: string;
+  /** Set on HarmonyOS only, which calls itself Android. */
+  harmony?: string;
+  sdk?: number;
+  rom?: string;
+  abi?: string;
+  app_version?: string;
+  app_build?: number;
+  build_source?: string;
+  webview?: string;
+  screen?: string;
+  refresh_hz?: number;
+  locale?: string;
+  notifications?: boolean;
+  battery_unrestricted?: boolean;
+  stay_connected?: boolean;
+  /** Seconds, set by the account. */
+  reported_at?: number;
+}
+
 /** Everything this account has connected with, for the device pages. */
 export interface AccountDevices {
   computers: Array<{ id: string; name: string; platform: string; version: string; last_seen_at: number; online: boolean }>;
-  phones: Array<{ id: string; name: string; created_at: number; last_used_at: number; online: boolean; current: boolean }>;
-  history: Array<{ id: string; name: string; created_at: number; removed_at: number }>;
+  phones: Array<{ id: string; name: string; created_at: number; last_used_at: number; online: boolean; current: boolean; info?: PhoneInfo }>;
+  history: Array<{ id: string; name: string; created_at: number; removed_at: number; info?: PhoneInfo }>;
   /** Set by the computer's own Host. */
   thisComputer?: string;
 }

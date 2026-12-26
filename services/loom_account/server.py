@@ -45,12 +45,18 @@ SESSION_KIND_MOBILE = "mobile"
 # A phone session is a relay client and nothing else: it can never mint model
 # credentials, pair a Host, change the profile or reach the admin API, whatever
 # later endpoints appear. Deny by default, in one place (_dispatch).
-_MOBILE_SESSION_PATHS = frozenset({"/v1/auth/me", "/v1/auth/relay-credential", "/v1/auth/logout", "/v1/auth/devices"})
+_MOBILE_SESSION_PATHS = frozenset({"/v1/auth/me", "/v1/auth/relay-credential", "/v1/auth/logout", "/v1/auth/devices", "/v1/auth/devices/report"})
 # Pairing is meant to last until someone removes the phone: it renews with every use.
 _MOBILE_REFRESH_TTL_SECONDS = 365 * 24 * 60 * 60
 _DEVICE_ONLINE_SECONDS = 90
 _DEVICE_HISTORY_DAYS = 90
 _DEVICE_HISTORY_LIMIT = 30
+# What a phone says about itself. Named one by one: nothing that identifies the hardware (IMEI, serial,
+# advertising id) is asked for, and anything else it sends is dropped.
+_DEVICE_INFO_TEXT = ("manufacturer", "brand", "model", "android", "harmony", "rom", "abi", "app_version", "build_source", "webview", "screen", "locale")
+_DEVICE_INFO_NUMBERS = ("sdk", "app_build", "refresh_hz")
+_DEVICE_INFO_FLAGS = ("notifications", "battery_unrestricted", "stay_connected")
+_DEVICE_INFO_TEXT_LIMIT = 120
 _EMAIL_CHALLENGE_TTL_SECONDS = 10 * 60
 _EMAIL_RESEND_SECONDS = 60
 _OAUTH_STATE_TTL_SECONDS = 10 * 60
@@ -104,6 +110,33 @@ class AccountError(RuntimeError):
         self.status = int(status)
         self.code = str(code)
         self.message = str(message)
+
+
+def _clean_device_info(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        return {}
+    cleaned: dict[str, Any] = {}
+    for key in _DEVICE_INFO_TEXT:
+        text = value.get(key)
+        if isinstance(text, str):
+            text = "".join(char for char in text if char.isprintable()).strip()[:_DEVICE_INFO_TEXT_LIMIT]
+            if text:
+                cleaned[key] = text
+    for key in _DEVICE_INFO_NUMBERS:
+        number = value.get(key)
+        if isinstance(number, int) and not isinstance(number, bool) and 0 < number < 2**31:
+            cleaned[key] = number
+    for key in _DEVICE_INFO_FLAGS:
+        if isinstance(value.get(key), bool):
+            cleaned[key] = value[key]
+    return cleaned
+
+
+def _stored_device_info(value: Any) -> dict[str, Any]:
+    try:
+        return json.loads(value) if value else {}
+    except (TypeError, ValueError):
+        return {}
 
 
 def _now() -> int:
@@ -400,6 +433,8 @@ class AccountStore:
                 db.execute("ALTER TABLE sessions ADD COLUMN client_name TEXT NOT NULL DEFAULT ''")
             if "previous_refresh_hash" not in session_columns:
                 db.execute("ALTER TABLE sessions ADD COLUMN previous_refresh_hash TEXT")
+            if "client_info" not in session_columns:
+                db.execute("ALTER TABLE sessions ADD COLUMN client_info TEXT NOT NULL DEFAULT ''")
             columns = {str(row[1]) for row in db.execute("PRAGMA table_info(users)")}
             if "role" not in columns:
                 db.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
@@ -865,13 +900,23 @@ class AccountStore:
             row = db.execute("SELECT id FROM sessions WHERE access_hash = ?", (_token_hash(str(token or "")),)).fetchone()
         return str(row["id"]) if row is not None else ""
 
+    def record_device_info(self, session_id: str, info: dict[str, Any]) -> bool:
+        """What a phone session last said about itself. Only ever a phone's own row."""
+        stored = json.dumps({**info, "reported_at": _now()}, ensure_ascii=False, separators=(",", ":"))
+        with self._guard, self._connect() as db:
+            updated = db.execute(
+                "UPDATE sessions SET client_info = ?, last_used_at = ? WHERE id = ? AND client_kind = ? AND revoked_at IS NULL",
+                (stored, _now(), str(session_id), SESSION_KIND_MOBILE),
+            )
+        return updated.rowcount == 1
+
     def account_devices(self, user_id: int, current_session_id: str = "") -> dict[str, Any]:
         """Every computer and phone this account has used, for the device pages."""
         now = _now()
         with self._connect() as db:
             phones = db.execute(
                 """
-                SELECT sessions.id, sessions.client_name, sessions.created_at,
+                SELECT sessions.id, sessions.client_name, sessions.client_info, sessions.created_at,
                        MAX(sessions.last_used_at, COALESCE((
                            SELECT MAX(relay_credentials.last_used_at) FROM relay_credentials
                            WHERE relay_credentials.session_id = sessions.id), 0)) AS last_used_at
@@ -884,7 +929,7 @@ class AccountStore:
             ).fetchall()
             removed = db.execute(
                 """
-                SELECT id, client_name, created_at, revoked_at FROM sessions
+                SELECT id, client_name, client_info, created_at, revoked_at FROM sessions
                 WHERE user_id = ? AND client_kind = ? AND revoked_at IS NOT NULL AND revoked_at > ?
                 ORDER BY revoked_at DESC LIMIT ?
                 """,
@@ -919,6 +964,7 @@ class AccountStore:
                     "last_used_at": int(row["last_used_at"]),
                     "online": int(row["last_used_at"]) >= now - _DEVICE_ONLINE_SECONDS,
                     "current": str(row["id"]) == current_session_id,
+                    "info": _stored_device_info(row["client_info"]),
                 }
                 for row in phones
             ],
@@ -928,6 +974,7 @@ class AccountStore:
                     "name": str(row["client_name"]),
                     "created_at": int(row["created_at"]),
                     "removed_at": int(row["revoked_at"]),
+                    "info": _stored_device_info(row["client_info"]),
                 }
                 for row in removed
             ],
@@ -2114,6 +2161,18 @@ class AccountApplication:
         user_id = int(self.me(authorization)["user"]["id"])
         return self.store.account_devices(user_id, self.store.session_id_for_access_token(self._bearer_token(authorization)))
 
+    def report_device(self, authorization: str, body: dict[str, Any]) -> dict[str, Any]:
+        token = self._bearer_token(authorization)
+        self.me(authorization)
+        session_id = self.store.session_id_for_access_token(token)
+        self.limiter.check(f"device-report:{session_id}", 30, 60)
+        info = _clean_device_info(body.get("info"))
+        if not info:
+            raise AccountError(HTTPStatus.BAD_REQUEST, "INVALID_DEVICE_INFO", "No device information was sent.")
+        if not self.store.record_device_info(session_id, info):
+            raise AccountError(HTTPStatus.FORBIDDEN, "NOT_A_PHONE", "Only a paired phone reports device information.")
+        return {"ok": True}
+
     def forget_device(self, authorization: str, body: dict[str, Any]) -> dict[str, Any]:
         user_id = int(self.me(authorization)["user"]["id"])
         if not self.store.forget_device(user_id, str(body.get("kind") or ""), str(body.get("id") or "")):
@@ -2383,6 +2442,7 @@ class AccountRequestHandler(BaseHTTPRequestHandler):
         if path == "/v1/auth/mobile-pair/decide": return self.application.decide_mobile_pair(authorization, body)
         if path == "/v1/auth/mobile-pair/poll": return self.application.poll_mobile_pair(body, self._client_key())
         if path == "/v1/auth/mobile-devices/revoke": return self.application.revoke_mobile_device(authorization, body)
+        if path == "/v1/auth/devices/report": return self.application.report_device(authorization, body)
         if path == "/v1/auth/devices/forget": return self.application.forget_device(authorization, body)
         if path == "/v1/admin/users/status": return self.application.admin_set_user_status(body, authorization)
         if path == "/v1/admin/users/role": return self.application.admin_set_user_role(body, authorization)
