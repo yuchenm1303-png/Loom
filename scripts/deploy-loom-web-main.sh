@@ -68,11 +68,26 @@ if [[ -n "$deployed" && -f "$COMPOSE_STATIC" ]] && git cat-file -e "$deployed^{c
 fi
 
 candidate="loom-web:autosync-${remote:0:12}"
+# Never build the renderer here: it needs more memory than this host has and took every site on
+# it down. The workflow "Web bundle" builds it; until that is done there is nothing to deploy.
+bundle_ref=refs/remotes/origin/loom-web-bundle
 if [[ "$relay_changed" == 1 || "$bundle_changed" == 1 ]]; then
+  git fetch -q origin "+refs/heads/loom-web-bundle:$bundle_ref" 2>/dev/null || true
+  bundled="$(git show "$bundle_ref:source-sha" 2>/dev/null || true)"
+  if [[ "$bundled" != "$remote" ]]; then
+    echo "$LOG_PREFIX waiting for the web bundle of main=${remote:0:12} (latest: ${bundled:0:12})"
+    exit 0
+  fi
+  if ! git cat-file -e "$bundle_ref:bundle/index.html" || ! git cat-file -e "$bundle_ref:bundle/assets"; then
+    echo "$LOG_PREFIX incomplete web bundle of main=${remote:0:12}" >&2
+    exit 15
+  fi
+fi
+
+if [[ "$relay_changed" == 1 ]]; then
   echo "$LOG_PREFIX building main=${remote:0:12} relay=$relay_changed bundle=$bundle_changed"
-  docker build -q \
+  docker build -q --target gateway \
     --build-arg "LOOM_BUILD_SHA=$remote" \
-    --build-arg "LOOM_BUILD_SOURCE_TIME=$(git show -s --format=%ct "$remote")" \
     -f services/loom_web_gateway/Dockerfile \
     -t "$candidate" . >/dev/null
 fi
@@ -95,7 +110,7 @@ if [[ "$account_running" != "$account_source" ]]; then
   docker tag "$(docker inspect loom-account --format '{{.Image}}')" loom-account:autosync-rollback
 fi
 
-if [[ "$relay_changed" == 1 || "$bundle_changed" == 1 ]]; then
+if [[ "$relay_changed" == 1 ]]; then
   old_id="$(docker image inspect loom-web:independent --format '{{.Id}}' 2>/dev/null || true)"
   if [[ -n "$old_id" ]]; then
     docker tag "$old_id" loom-web:autosync-rollback
@@ -119,13 +134,11 @@ COMPOSE
 
 # Old hashed assets stay for the pages still open on them; the entry files flip last.
 publish_static() {
-  local staged container
+  local staged
   mkdir -p "$STATIC_DIR"
   chmod 755 "$STATIC_DIR"
   staged="$(mktemp -d "$STATIC_DIR.staged.XXXXXX")"
-  container="$(docker create "$candidate")"
-  docker cp "$container:/srv/loom-web/static/." "$staged/" >/dev/null
-  docker rm -f "$container" >/dev/null
+  git archive "$bundle_ref" bundle | tar -C "$staged" --strip-components=1 -xf -
   printf '%s\n' "$remote" >"$staged/build-sha.txt"
   find "$staged" -type f -exec touch {} +
   chmod -R a+rX "$staged"
@@ -151,12 +164,10 @@ restore_static() {
 
 rollback() {
   echo "$LOG_PREFIX candidate failed verification; rolling back" >&2
-  if docker image inspect loom-web:autosync-rollback >/dev/null 2>&1; then
+  restore_static
+  if [[ "$relay_changed" == 1 ]] && docker image inspect loom-web:autosync-rollback >/dev/null 2>&1; then
     docker tag loom-web:autosync-rollback loom-web:independent
-    restore_static
-    if [[ "$relay_changed" == 1 ]]; then
-      (cd "$DEPLOY" && "${web_compose[@]}" up -d --force-recreate >/dev/null)
-    fi
+    (cd "$DEPLOY" && "${web_compose[@]}" up -d --force-recreate >/dev/null)
   fi
   if [[ "$account_changed" == 1 ]]; then
     docker tag loom-account:autosync-rollback loom-account:local
@@ -214,7 +225,7 @@ mv "$tmp" "$MARKER"
 
 # Keep the stable production tag plus one rollback image; discard the per-build
 # alias so repeated UI deploys do not accumulate tags forever.
-if [[ "$relay_changed" == 1 || "$bundle_changed" == 1 ]]; then docker image rm "$candidate" >/dev/null 2>&1 || true; fi
+if [[ "$relay_changed" == 1 ]]; then docker image rm "$candidate" >/dev/null 2>&1 || true; fi
 if [[ -n "$static_backup" ]]; then rm -rf "$static_backup"; fi
 if [[ "$account_changed" == 1 ]]; then docker image rm "$account_candidate" >/dev/null 2>&1 || true; fi
 echo "$LOG_PREFIX deployed main=${remote:0:12} relay=$relay_changed bundle=$bundle_changed"

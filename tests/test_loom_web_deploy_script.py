@@ -30,9 +30,6 @@ case "$1 $2" in
   "inspect loom-account") cat "$STUB_ACCOUNT_SOURCE" ;;
   "inspect -f") echo healthy ;;
   "image inspect") echo old-image ;;
-  "create "*) echo cid ;;
-  "cp cid:/srv/loom-web/static/.")
-    mkdir -p "$3/assets"; echo "<html>$STUB_SHA</html>" >"$3/index.html"; echo css >"$3/assets/new-$STUB_SHA.css" ;;
   "exec loom-web")
     if [[ "$*" == *healthz* ]]; then
       [[ -n "${STUB_SERVED:-}" ]] && echo "$STUB_SERVED" || cat "$STUB_STATIC/build-sha.txt"
@@ -88,6 +85,18 @@ class Stage:
         _git(self.origin, "commit", "-q", "-m", "change")
         return _git(self.origin, "rev-parse", "HEAD")
 
+    def bundle(self, sha: str, index: bool = True) -> None:
+        """What the workflow "Web bundle" leaves: one commit without a parent on its own branch."""
+        _git(self.origin, "checkout", "-q", "--orphan", "next-bundle")
+        _git(self.origin, "rm", "-rfq", ".")
+        self.write("source-sha", sha + "\n")
+        self.write(f"bundle/assets/new-{sha}.css", "css\n")
+        if index:
+            self.write("bundle/index.html", f"<html>{sha}</html>\n")
+        self.commit()
+        _git(self.origin, "branch", "-M", "loom-web-bundle")
+        _git(self.origin, "checkout", "-q", "main")
+
     def change(self, name: str) -> str:
         self.write(name, f"{name} changed {_git(self.origin, 'rev-parse', 'HEAD')}\n")
         return self.commit()
@@ -130,6 +139,7 @@ class Stage:
 def stage(tmp_path) -> Stage:
     stage = Stage(tmp_path)
     first = _git(stage.origin, "rev-parse", "HEAD")
+    stage.bundle(first)
     outcome = stage.run(first)
     assert outcome.returncode == 0, outcome.stderr
     return stage
@@ -165,10 +175,11 @@ def test_a_ui_change_replaces_the_bundle_without_a_restart(stage) -> None:
     before = (stage.static / "index.html").read_text(encoding="utf-8")
     old_assets = sorted(path.name for path in (stage.static / "assets").iterdir())
     sha = stage.change("desktop-react/src/App.tsx")
+    stage.bundle(sha)
     outcome = stage.run(sha)
     assert outcome.returncode == 0, outcome.stderr
     assert not recreates(stage)
-    assert "build" in stage.commands
+    assert not any(line.startswith("build ") for line in stage.commands.splitlines())
     assert (stage.static / "index.html").read_text(encoding="utf-8") != before
     assert (stage.static / "build-sha.txt").read_text(encoding="utf-8").strip() == sha
     # Pages still open keep the hashed files they were built against.
@@ -178,9 +189,12 @@ def test_a_ui_change_replaces_the_bundle_without_a_restart(stage) -> None:
 
 def test_a_gateway_change_restarts_it(stage) -> None:
     sha = stage.change("services/loom_web_gateway/app.py")
+    stage.bundle(sha)
     outcome = stage.run(sha)
     assert outcome.returncode == 0, outcome.stderr
     assert recreates(stage)
+    builds = [line for line in stage.commands.splitlines() if line.startswith("build ")]
+    assert builds and all("--target gateway" in line for line in builds)
     assert stage.marker == sha
 
 
@@ -188,6 +202,7 @@ def test_a_bundle_the_gateway_does_not_serve_rolls_back(stage) -> None:
     deployed = stage.marker
     before = (stage.static / "index.html").read_text(encoding="utf-8")
     sha = stage.change("desktop-react/src/App.tsx")
+    stage.bundle(sha)
     outcome = stage.run(sha, served="something-else")
     assert outcome.returncode == 13
     assert (stage.static / "index.html").read_text(encoding="utf-8") == before
@@ -198,6 +213,32 @@ def test_a_bundle_the_gateway_does_not_serve_rolls_back(stage) -> None:
 def test_an_unknown_previous_commit_takes_the_full_path(stage) -> None:
     (stage.deploy / "deployed-main").write_text("0" * 40 + "\n", encoding="utf-8")
     sha = stage.change("docs/a.md")
+    stage.bundle(sha)
     outcome = stage.run(sha)
     assert outcome.returncode == 0, outcome.stderr
     assert recreates(stage)
+
+
+@pytest.mark.parametrize("name", ["desktop-react/src/App.tsx", "services/loom_web_gateway/app.py"])
+def test_it_waits_for_the_bundle_of_this_commit(stage, name) -> None:
+    deployed = stage.marker
+    sha = stage.change(name)
+    outcome = stage.run(sha)
+    assert outcome.returncode == 0, outcome.stderr
+    assert "waiting for the web bundle" in outcome.stdout
+    assert "build" not in stage.commands and not recreates(stage)
+    assert (stage.static / "build-sha.txt").read_text(encoding="utf-8").strip() == deployed
+    assert stage.marker == deployed
+    stage.bundle(sha)
+    assert stage.run(sha).returncode == 0
+    assert stage.marker == sha
+
+
+def test_an_incomplete_bundle_is_not_published(stage) -> None:
+    deployed = stage.marker
+    before = (stage.static / "index.html").read_text(encoding="utf-8")
+    sha = stage.change("desktop-react/src/App.tsx")
+    stage.bundle(sha, index=False)
+    assert stage.run(sha).returncode == 15
+    assert (stage.static / "index.html").read_text(encoding="utf-8") == before
+    assert stage.marker == deployed

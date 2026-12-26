@@ -163,8 +163,9 @@ test("the glass cursor keeps the control it is mounted on readable", () => {
 
   // Every surface is resized together: the texture is made of the capture
   // canvas, and a capture left at another size smears the control it shows.
-  for (const surface of ["canvas", "capture", "scratch"]) {
-    assert.ok(cursor.includes(`${surface}.width === nextWidth && ${surface}.height === nextHeight`),
+  // The lens itself is drawn finer than its capture, so it has a size of its own.
+  for (const [surface, size] of [["canvas", "next"], ["capture", "capture"], ["scratch", "capture"]]) {
+    assert.ok(cursor.includes(`${surface}.width === ${size}Width && ${surface}.height === ${size}Height`),
       `the ${surface} surface is measured before it is skipped`);
   }
   assert.ok(cursor.includes("for (const target of [canvas, capture, scratch])"), "all three surfaces are resized together");
@@ -318,4 +319,12 @@ test("web login card uses Turnstile only when public sitekey is advertised", () 
   assert.ok(bridge.includes("turnstile_token: turnstileToken ||"));
   assert.ok(compose.includes("LOOM_TURNSTILE_SECRET_KEY"));
   assert.ok(!portal.includes("TURNSTILE_SECRET_KEY"), "Never include the secret in the rendered component");
+});
+
+test("the web image builds only the shared renderer", () => {
+  // The Electron build runs git, which the image does not have; it stopped every deployment for weeks.
+  const dockerfile = readFileSync(new URL("../../../services/loom_web_gateway/Dockerfile", import.meta.url), "utf8");
+  const scripts = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).scripts;
+  assert.match(dockerfile, /^RUN npm run build:renderer && node scripts\/verify-web-portal-bundle\.mjs\r?$/m);
+  assert.doesNotMatch(scripts["build:renderer"], /electron/);
 });

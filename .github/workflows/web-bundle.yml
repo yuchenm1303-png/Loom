@@ -1,0 +1,98 @@
+name: Web bundle
+
+# Builds what loom.smirel.com serves. The production host has under 4 GB of memory, shared with
+# every other site: a renderer build there took all of them down. It only downloads this result.
+# The bundle is the single commit of the branch loom-web-bundle; deploy-loom-web-main.sh takes it
+# only when source-sha equals main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - desktop-react/**
+      - services/loom_web_gateway/**
+      - scripts/deploy-loom-web-main.sh
+      - .github/workflows/web-bundle.yml
+  # Release commits are pushed with GITHUB_TOKEN, which starts no push workflow.
+  workflow_run:
+    workflows: [Windows Release, Publish UI hot update]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-bundle-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+      - name: Name the source commit
+        id: source
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+          echo "LOOM_BUILD_SHA=$(git rev-parse HEAD)" >>"$GITHUB_ENV"
+          echo "LOOM_BUILD_SOURCE_TIME=$(git show -s --format=%ct HEAD)" >>"$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop-react/package-lock.json
+      - name: Build and verify the web renderer
+        working-directory: desktop-react
+        run: npm ci --no-audit --no-fund && npm run build:renderer && node scripts/verify-web-portal-bundle.mjs
+      - name: The gateway image must build without the renderer
+        run: |
+          docker build --progress=plain --target gateway --build-arg "LOOM_BUILD_SHA=$LOOM_BUILD_SHA" \
+            -f services/loom_web_gateway/Dockerfile -t loom-web:gateway . 2>&1 | tee build.log
+          if grep -q "npm" build.log; then echo "The production host would build the renderer." >&2; exit 1; fi
+          chmod -R a+rX desktop-react/dist
+          docker run -d --name gateway -p 8790:8790 --read-only --tmpfs /tmp \
+            -e LOOM_WEB_STATIC_DIR=/srv/loom-web/live-static \
+            -v "$PWD/desktop-react/dist:/srv/loom-web/live-static:ro" loom-web:gateway
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8790/api/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8790/api/healthz | grep -q "$LOOM_BUILD_SHA" || { docker logs gateway; exit 1; }
+          curl -fsS http://127.0.0.1:8790/ | cmp - desktop-react/dist/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-bundle
+          path: desktop-react/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      SOURCE_SHA: ${{ needs.build.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-bundle
+          path: ${{ runner.temp }}/out/bundle
+      - name: Replace the branch loom-web-bundle
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "$SOURCE_SHA" ]]; then echo "main moved on; its own run publishes."; exit 0; fi
+          printf '%s\n' "$SOURCE_SHA" >"$RUNNER_TEMP/out/source-sha"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/bundle.index"
+          git --work-tree="$RUNNER_TEMP/out" add --force --all .
+          commit="$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit-tree "$(git write-tree)" -m "Web bundle of $SOURCE_SHA")"
+          git push --force origin "$commit:refs/heads/loom-web-bundle"
