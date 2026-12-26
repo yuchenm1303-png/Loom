@@ -30,7 +30,7 @@ export function Memories({ threadId, online }: { threadId: string; online: boole
         <span className="m-row-text"><strong>记忆</strong><small>Loom 记住了什么</small></span>
         <ChevronRight className="m-chevron" size={18} strokeWidth={1.75} />
       </button>
-      <Sheet open={open} label="记忆" onClose={close}>
+      <Sheet tall open={open} label="记忆" onClose={close}>
         <div className="m-rows">
           {memories?.map((memory) => (
             <button type="button" className={`m-row${armed === memory.memory_id ? " is-danger" : ""}`} disabled={!online} key={memory.memory_id} onClick={() => void forget(memory.memory_id)}>

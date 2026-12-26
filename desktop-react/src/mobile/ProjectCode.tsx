@@ -10,7 +10,7 @@ type Changes = { git: { isRepo?: boolean; branch?: string }; diff: string; chang
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 const call = <T,>(method: string, params: Record<string, unknown>) => window.loom.call<T>(method, params);
 /** A phone draws a few thousand lines of text at once without trouble, and not many more. */
-const SHOWN = 120_000;
+const SHOWN = 60_000;
 
 function Files({ project, online }: { project: ProjectRecord; online: boolean }) {
   const [open, setOpen] = useState(false);
@@ -44,7 +44,7 @@ function Files({ project, online }: { project: ProjectRecord; online: boolean })
         <span className="m-row-text"><strong>项目文件</strong><small>只读浏览</small></span>
         <ChevronRight className="m-chevron" size={18} strokeWidth={1.75} />
       </button>
-      <Sheet open={open} label="项目文件" title={project.name} onClose={close}>
+      <Sheet tall open={open} label="项目文件" title={project.name} onClose={close}>
         <p className="m-path">{file?.path ?? (path || "/")}</p>
         {file || path ? <button type="button" className="m-button" onClick={up}>返回上一层</button> : null}
         {file ? <pre className="m-code">{file.text.length > SHOWN ? `${file.text.slice(0, SHOWN)}\n…（其余部分请在电脑上看）` : file.text || "（空文件）"}</pre> : (
@@ -98,7 +98,7 @@ function ChangesAndCommit({ project, online }: { project: ProjectRecord; online:
         <span className="m-row-text"><strong>改动与提交</strong><small>查看未提交的改动</small></span>
         <ChevronRight className="m-chevron" size={18} strokeWidth={1.75} />
       </button>
-      <Sheet open={open} label="改动与提交" title={changes?.git.branch || "改动"} onClose={close}>
+      <Sheet tall open={open} label="改动与提交" title={changes?.git.branch || "改动"} onClose={close}>
         {changes?.error ? <p className="m-note">{changes.git.isRepo === false ? "这个项目不是 Git 仓库。" : changes.error}</p> : null}
         {changes && !changes.error && !count ? <p className="m-note">没有未提交的改动。</p> : null}
         {count ? <>
@@ -150,7 +150,7 @@ function Command({ project, online }: { project: ProjectRecord; online: boolean 
         <span className="m-row-text"><strong>运行命令</strong><small>在电脑上的项目文件夹里</small></span>
         <ChevronRight className="m-chevron" size={18} strokeWidth={1.75} />
       </button>
-      <Sheet open={open} label="运行命令" title={project.name} onClose={close}>
+      <Sheet tall open={open} label="运行命令" title={project.name} onClose={close}>
         <label className="m-field">命令<input value={command} autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={running} onChange={(event) => setCommand(event.target.value)} /></label>
         {running
           ? <button type="button" className="m-button is-danger is-block" disabled={!online} onClick={stop}>停止</button>

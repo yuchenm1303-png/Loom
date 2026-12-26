@@ -41,7 +41,7 @@ export function Extensions({ online }: { online: boolean }) {
         <span className="m-row-text"><strong>插件、技能与 MCP</strong><small>查看和开关</small></span>
         <ChevronRight className="m-chevron" size={18} strokeWidth={1.75} />
       </button>
-      <Sheet open={open} label="插件、技能与 MCP" onClose={close}>
+      <Sheet tall open={open} label="插件、技能与 MCP" onClose={close}>
         {plugins?.length ? <>
           <h2 className="m-sheet-title">插件</h2>
           <div className="m-rows">{plugins.map((plugin) => row(plugin.name, plugin.name, plugin.error || [plugin.activeSkills ? `${plugin.activeSkills} 个技能` : "", plugin.description].filter(Boolean).join(" · "), plugin.enabled, false, () => void change("plugin/manage", { name: plugin.name, action: plugin.enabled ? "disable" : "enable" })))}</div>

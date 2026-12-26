@@ -36,7 +36,7 @@ export function ApprovalRules({ online }: { online: boolean }) {
         <span className="m-row-text"><strong>审批规则</strong><small>不再询问的命令</small></span>
         <ChevronRight className="m-chevron" size={18} strokeWidth={1.75} />
       </button>
-      <Sheet open={open} label="审批规则" onClose={close}>
+      <Sheet tall open={open} label="审批规则" onClose={close}>
         {saved?.projects.map((project) => (
           <div key={project.root}>
             <h2 className="m-sheet-title">{folderName(project.root)}</h2>

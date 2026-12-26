@@ -514,6 +514,7 @@ html[data-loom-surface="mobile"] .m-scrim { flex: 1; min-height: 72px; backgroun
   border-radius: var(--m-radius-sheet) var(--m-radius-sheet) 0 0; background: var(--m-sheet); box-shadow: 0 -1px 0 var(--loom-workspace-line), 0 64px 0 var(--m-sheet);
 }
 .m-sheet:focus { outline: 0; }
+.m-sheet.is-tall { height: 88%; }
 .m-sheet-head { position: sticky; top: 0; z-index: 1; flex: none; margin: 0 calc(var(--m-gutter) * -1) 2px; padding: 8px 8px 4px var(--m-gutter); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; background: var(--m-sheet); }
 .m-grip { grid-column: 1 / -1; justify-self: center; width: 36px; height: 4px; margin-bottom: 6px; border-radius: 999px; background: var(--m-grip); }
 .m-sheet-head h2 { min-width: 0; margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
