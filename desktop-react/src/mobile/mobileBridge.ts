@@ -89,6 +89,7 @@ export type LoomShell = {
   recordError?(message: string): void;
   setStayConnected?(on: boolean): void;
   setAppLock?(on: boolean): void;
+  setLightBars?(light: boolean): void;
   openNotificationSettings?(): void;
   requestBatteryExemption?(): void;
   openAutostartSettings?(): void;
@@ -375,6 +376,8 @@ export const onPhoneSettings = (listener: () => void) => listen(settingsListener
 export const setStayConnected = (on: boolean) => shell().setStayConnected?.(on);
 /** The app asks for a fingerprint first; the answer arrives as a "settings" event. */
 export const setAppLock = (on: boolean) => shell().setAppLock?.(on);
+/** The system's own bars are drawn by the app, not the page. */
+export const setLightBars = (light: boolean) => window.LoomShell?.setLightBars?.(light);
 export const openNotificationSettings = () => shell().openNotificationSettings?.();
 export const requestBatteryExemption = () => shell().requestBatteryExemption?.();
 export const openAutostartSettings = () => shell().openAutostartSettings?.();

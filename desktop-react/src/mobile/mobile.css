@@ -51,6 +51,35 @@ html[data-loom-surface="mobile"] {
   --m-radius-sheet: 26px;
   --m-mono: var(--loom-font-mono, "Cascadia Code", "JetBrains Mono", monospace);
 }
+/* The same names in daylight; the renderer's own colours are theme.css's. */
+html[data-loom-surface="mobile"][data-loom-theme="light"] {
+  --m-wait: #c98a1c;
+  --m-on-wait: #ffffff;
+  --m-wait-ink: #6f4a0a;
+  --m-wait-ink-soft: rgba(111, 74, 10, .72);
+  --m-wait-soft: #fbf1dd;
+  --m-wait-fill: rgba(201, 138, 28, .12);
+  --m-wait-line: rgba(201, 138, 28, .34);
+  --m-run-soft: rgba(96, 71, 184, .1);
+  --m-on-run: #ffffff;
+  --m-focus: rgba(96, 71, 184, .4);
+  --m-on: #1f8a62;
+  --m-on-soft: rgba(31, 138, 98, .12);
+  --m-bad: #b9402c;
+  --m-bad-soft: rgba(185, 64, 44, .09);
+  --m-fill: rgba(32, 42, 58, .055);
+  --m-fill-strong: rgba(32, 42, 58, .09);
+  --m-raised: #ffffff;
+  --m-lifted: #eceef2;
+  --m-sheet: #f3f4f7;
+  --m-bubble: #e9e5f8;
+  --m-code-page: #f0f1f4;
+  --m-planner: #2467b5;
+  --m-reviewer: #6c46b8;
+  --m-strike: rgba(32, 42, 58, .3);
+  --m-grip: rgba(32, 42, 58, .2);
+  --m-scrim: rgba(20, 24, 34, .34);
+}
 html[data-loom-surface="mobile"], html[data-loom-surface="mobile"] body, html[data-loom-surface="mobile"] #root {
   height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none;
   background: var(--loom-workspace-canvas); color: var(--loom-workspace-ink);

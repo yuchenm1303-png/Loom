@@ -84,6 +84,12 @@ object Choices {
         preferences(context).edit().putBoolean("stayConnected", on).apply()
     }
 
+    fun light(context: Context): Boolean = preferences(context).getBoolean("light", false)
+
+    fun setLight(context: Context, on: Boolean) {
+        preferences(context).edit().putBoolean("light", on).apply()
+    }
+
     /** Ask who is holding the phone before showing anything (Lock.kt). */
     fun appLock(context: Context): Boolean = preferences(context).getBoolean("appLock", false)
 

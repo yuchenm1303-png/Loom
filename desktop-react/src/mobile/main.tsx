@@ -28,7 +28,7 @@ whenStill(() => void loadMarkdownPlugins(), 1500);
 // The shared transcript takes its language from here; the phone's own screens are Chinese.
 try { if (!window.localStorage.getItem("loom.settings.language")) window.localStorage.setItem("loom.settings.language", "zh-CN"); } catch {}
 bootstrapDocumentLanguage();
-bootstrapTheme();
+window.LoomShell?.setLightBars?.(bootstrapTheme() === "light");
 
 createRoot(document.getElementById("root")!).render(
   <BootErrorBoundary>

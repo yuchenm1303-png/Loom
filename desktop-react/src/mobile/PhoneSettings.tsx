@@ -1,6 +1,6 @@
 // This phone and the app on it: keeping the app up to date, what the phone lets Loom do, and what it is.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Bell, ChevronRight, Download, Info, Lock } from "../components/icons";
+import { Bell, ChevronRight, Download, Info, Lock, Sun } from "../components/icons";
 import { AnimatedFold } from "../motion/AnimatedFold";
 import type { PhoneInfo } from "../types/loom";
 import { ago } from "./ago";
@@ -23,6 +23,7 @@ import {
   type UpdateState,
 } from "./mobileBridge";
 import { Sheet } from "./Sheet";
+import { chooseTheme } from "./phoneTheme";
 
 const ICON = { size: 20, strokeWidth: 1.75 } as const;
 
@@ -210,6 +211,7 @@ export function PhoneRows({ active }: { active: boolean }) {
   const update = useUpdate();
   const [info, readInfo] = useDeviceInfo(active);
   const [opened, setOpened] = useState<Opened>(null);
+  const [light, setLight] = useState(() => document.documentElement.dataset.loomTheme === "light");
   const close = useCallback(() => setOpened(null), []);
   const row = (key: Exclude<Opened, null>, icon: ReactNode, title: string, detail: string, tone = "") => (
     <button type="button" className={`m-row${tone}`} onClick={() => setOpened(key)}>
@@ -230,6 +232,11 @@ export function PhoneRows({ active }: { active: boolean }) {
           <i className="m-switch" aria-hidden="true" />
         </button>
       ) : null}
+      <button type="button" role="switch" aria-checked={light} className="m-row" onClick={() => { chooseTheme(light ? "dark" : "light"); setLight(!light); }}>
+        <span className="m-row-icon" aria-hidden="true"><Sun {...ICON} /></span>
+        <span className="m-row-text"><strong>浅色外观</strong><small>{light ? "已开启" : "现在是深色"}</small></span>
+        <i className="m-switch" aria-hidden="true" />
+      </button>
       {info ? row("about", <Info {...ICON} />, "关于这部手机", [info.model, systemOf(info)].filter(Boolean).join(" · ")) : null}
       {update ? <UpdateSheet open={opened === "update"} update={update} onClose={close} /> : null}
       {info ? <AlertsSheet open={opened === "alerts"} info={info} onChange={readInfo} onClose={close} /> : null}

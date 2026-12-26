@@ -73,6 +73,19 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
     /** Asked once, when a file is first added, so the camera can be offered beside the files. */
     private val cameraForPhotos = registerForActivityResult(ActivityResultContracts.RequestPermission()) { openPicker() }
 
+    /** The bars and what shows behind the page, in the page's own tone. */
+    private fun paintBars(light: Boolean) {
+        val tone = ContextCompat.getColor(this, if (light) R.color.canvas_light else R.color.canvas)
+        window.statusBarColor = tone
+        window.navigationBarColor = tone
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+        (web.parent as? View)?.setBackgroundColor(tone)
+        web.setBackgroundColor(tone)
+    }
+
     private fun openPicker() {
         runCatching { filePicker.launch(Picker.intent(this)) }.onFailure {
             pickerCallback?.onReceiveValue(null)
@@ -149,6 +162,8 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
             }
         }
         web.addJavascriptInterface(Shell(), "LoomShell")
+        // Before the page is up, so a light phone does not flash dark.
+        if (Choices.light(this)) paintBars(true)
         web.loadUrl(PAGE_URL)
         appLock = AppLock(this, web)
 
@@ -550,6 +565,14 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         fun setAppLock(on: Boolean) {
             main.post {
                 appLock.set(on) { Relay.emit(JSONObject().put("type", "settings")) }
+            }
+        }
+
+        @JavascriptInterface
+        fun setLightBars(light: Boolean) {
+            main.post {
+                Choices.setLight(this@MainActivity, light)
+                paintBars(light)
             }
         }
 
