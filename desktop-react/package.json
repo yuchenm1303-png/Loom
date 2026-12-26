@@ -39,6 +39,7 @@
     "dev": "npm run clean:electron && npm run build:electron && concurrently -k \"vite --host 127.0.0.1\" \"tsc -p tsconfig.electron.json --watch --preserveWatchOutput\" \"wait-on http://127.0.0.1:5173 && electron dist-electron/entry.js --dev-url=http://127.0.0.1:5173\"",
     "build": "npm run clean:electron && npm run build:electron && npm run build:renderer",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "lint": "eslint src --max-warnings 77",
     "start": "npm run build && electron dist-electron/entry.js",
     "package:win:dir": "npm run build && npm run build:runtime:win && electron-builder --win --x64 --dir",
     "package:win": "npm run test:electron && node --test scripts/tests/update-release.test.mjs scripts/tests/software-update-status.test.mjs && npm run build && npm run build:runtime:win && electron-builder --win --x64 --dir --publish never && node scripts/host-process-smoke.mjs --packaged && node scripts/host-process-smoke.mjs --packaged --pending-update && node scripts/verify-packaged-renderer.mjs && electron-builder --win nsis --x64 --prepackaged release/win-unpacked --publish never && node scripts/verify-installer-release.mjs && npm run test:installer",
@@ -71,7 +72,10 @@
     "concurrently": "^9.2.1",
     "electron": "^44.9.3",
     "electron-builder": "^26.15.3",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
     "typescript": "^5.9.2",
+    "typescript-eslint": "^8.77.0",
     "vite": "^7.1.0",
     "wait-on": "^8.0.4"
   },

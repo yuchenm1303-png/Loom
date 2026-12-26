@@ -69,6 +69,9 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Typecheck shared Web and Desktop frontend
         run: npm run typecheck
+      - name: Lint React hooks
+        # Rules of Hooks fail outright; dependency-list warnings may only go down (--max-warnings in package.json).
+        run: npm run lint
       - name: Verify homepage and release regressions
         run: node --test scripts/tests/portal-release.test.mjs
       - name: Build production Web renderer
