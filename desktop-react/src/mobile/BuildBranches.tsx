@@ -19,7 +19,6 @@ import {
 import { useReducedMotion } from "../motion/useReducedMotion";
 import { runCapsule, type CapsuleRun } from "./motion";
 import { TickText } from "../components/TickText";
-import { endsOf } from "./Room";
 
 /** Five branches, all on the rail at once. Everything a build can show has one home among them:
  *  run = state, budget, model and quota; tasks = tasks, guidance, scope; project = folder and references;
@@ -162,8 +161,8 @@ export function BuildBranches({
   // The branches share one scroller: each opens at its top, not at the depth the last one was read to.
   const page = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const scroller = page.current?.closest<HTMLElement>(".m-build-stage");
-    if (scroller) scroller.scrollTop = endsOf(scroller)[0];
+    const scroller = page.current?.closest(".m-build-stage");
+    if (scroller) scroller.scrollTop = 0;
   }, [branch]);
   const title = entries.find(([key]) => key === branch)?.[1];
   return (

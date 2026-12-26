@@ -52,9 +52,10 @@ export type LoomShell = {
   setBusyThreads(idsJson: string): void;
   fetchDevices(id: number): void;
   connectionLog(): string;
-  /** What the finger feels; the app of an older version has neither of these two. */
+  /** What the finger feels; the app of an older version has none of these. */
   haptic?(kind: string): void;
   about?(): string;
+  ends?(toFirst: number, toLast: number, landed: boolean): void;
 };
 
 declare global {

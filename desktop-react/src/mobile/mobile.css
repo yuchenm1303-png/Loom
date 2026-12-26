@@ -93,10 +93,8 @@ html[data-loom-surface="mobile"] button:focus-visible, html[data-loom-surface="m
 .m-body[data-side="0"] { z-index: 1; }
 .m-body { position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
 .m-body > .m-room { padding: 6px var(--m-gutter) 20px; display: flex; flex-direction: column; gap: 24px; }
-/* A page gives at its ends: the empty room before and after what it holds, which it does not rest in (Room.tsx). Its
-   beginning is therefore not at scrollTop 0 (endsOf). */
-:is(.m-body, .m-build-stage)::before, :is(.m-body, .m-build-stage)::after { content: ""; display: block; flex: none; height: 140px; }
-.m-room { flex: none; box-sizing: border-box; min-height: 100%; }
+/* It has a layer of its own, for its picture to give at the ends (Room.tsx) without being painted anew. */
+.m-room { flex: none; box-sizing: border-box; min-height: 100%; will-change: transform; }
 
 /* Lists */
 .m-group { display: flex; flex: none; flex-direction: column; gap: 8px; }

@@ -8,7 +8,7 @@ const browser = await chromium.launch({ executablePath: process.env.LOOM_CHROMIU
 const origin = process.env.LOOM_TEST_ORIGIN || "http://127.0.0.1:5199";
 const errors = [];
 async function open(query = "", { height = 792, older = false, noThread = false } = {}) {
-  const context = await browser.newContext({ viewport: { width: 360, height }, hasTouch: true, isMobile: true, colorScheme: "dark" });
+  const context = await browser.newContext({ viewport: { width: 360, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, colorScheme: "dark" });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   page.setDefaultTimeout(15000);
@@ -44,13 +44,13 @@ async function read(page, name) {
   await page.waitForTimeout(700);
 }
 const drawn = (page) => page.evaluate(() => window.__drawn);
-/** The box a finger moves here, counted from where its content begins (the lists give at their ends: there is room before
- *  and after it), how far it can go, and where its last piece is: what is put in above it does not count. */
+/** The box a finger moves here: where it is scrolled to, how far it can go, and where its last piece is (what is put in
+ *  above it does not count). `given` is how far its picture is past an end. */
 const box = (page, selector) => ({
-  to: (place) => page.locator(selector).last().evaluate((element, place) => { const room = element.querySelector(":scope > .m-room"); element.scrollTop = place === "end" ? (room ? room.offsetTop + room.offsetHeight - element.clientHeight : element.scrollHeight) : (room?.offsetTop ?? 0) + place; }, place),
+  to: (place) => page.locator(selector).last().evaluate((element, place) => { element.scrollTop = place === "end" ? element.scrollHeight : place; }, place),
   at: () => page.locator(selector).last().evaluate((element) => {
     const room = element.querySelector(":scope > .m-room"), style = getComputedStyle(element);
-    return { top: Math.round(element.scrollTop - (room?.offsetTop ?? 0)), last: Math.round([...element.querySelectorAll("[data-thread], .turn-block")].at(-1)?.getBoundingClientRect().top ?? 0), end: (room?.offsetHeight ?? element.scrollHeight) - element.clientHeight, height: element.clientHeight,
+    return { top: Math.round(element.scrollTop), given: room ? new DOMMatrixReadOnly(getComputedStyle(room).transform).m42 : 0, last: Math.round([...element.querySelectorAll("[data-thread], .turn-block")].at(-1)?.getBoundingClientRect().top ?? 0), end: element.scrollHeight - element.clientHeight, height: element.clientHeight,
       free: style.overflowY !== "hidden" && (style.translate ?? "none") === "none" && new DOMMatrixReadOnly(style.transform).m42 === 0 && !element.getAnimations().some((way) => way.playState === "running") };
   }),
 });
@@ -154,58 +154,100 @@ const checks = {
     await tried(talk, "a conversation", ".m-screen .transcript-scroll");
     return talk.page;
   },
-  async "a list gives at its ends as part of its scrolling: with the finger, turning with it, and home when it is let go"() {
+  async "past an end the picture goes with the finger, less and less, and its scrolling stays where it is"() {
     const { page, touch, move } = await open("?heavy=1", { height: 640 });
     await page.waitForTimeout(1200); // it still grows in its first moments
     const its = box(page, '.m-body[data-side="0"]');
+    // The app's part (Give.kt): it hears where the ends are, and tells how far the finger is past one.
+    await page.evaluate(() => { window.__ends = []; window.LoomShell.ends = (...told) => window.__ends.push(told); });
+    /** And the picture has gone there: it stands still for some frames. */
+    const pull = (px) => page.evaluate(async (px) => {
+      const room = document.querySelector('.m-body[data-side="0"] .m-room'); window.__loomPull(px);
+      for (let still = 0, was = ""; still < 6;) { await new Promise(requestAnimationFrame); const now = room.style.transform; still = now === was ? still + 1 : 0; was = now; }
+    }, px);
+    for (const end of ["end", 0]) {
+      const way = end === "end" ? -1 : 1;
+      await its.to(end); await page.waitForTimeout(400);
+      const { top } = await its.at();
+      await page.evaluate(() => { window.__ends.length = 0; });
+      await touch("touchStart", 320); await page.waitForTimeout(40);
+      const [[toFirst, toLast, landed]] = await page.evaluate(() => window.__ends);
+      assert.deepEqual([Math.round(toFirst), Math.round(toLast), landed], [top, (await its.at()).end - top, true]);
+      await move(320, 320 + way * 30, 4); // no tap
+      let was = 0, step = Infinity;
+      for (const px of [40, 80, 120, 160, 200]) {
+        await pull(way * px);
+        const now = await its.at(), given = way * now.given;
+        assert.equal(now.top, top, "its scrolling is left alone");
+        assert.ok(given > was && given - was < step && given < px * 0.55, `${px} px past the end: ${given}`);
+        step = given - was; was = given;
+      }
+      assert.ok(was > 34 && was < 52, `a long pull goes ${was} px`);
+      await pull(way * 40); assert.ok(way * (await its.at()).given < 20, "it goes back with the finger");
+      // Let go in a flick that had only just met the end, it goes as far as one that met it a moment later would.
+      const farthest = (px, speed) => page.evaluate(async ([px, speed]) => {
+        const room = document.querySelector('.m-body[data-side="0"] .m-room'); let most = 0;
+        window.__loomPull(px); await new Promise((done) => setTimeout(done, 120)); window.__loomPull(null, speed);
+        for (const until = performance.now() + 700; performance.now() < until;) {
+          await new Promise(requestAnimationFrame);
+          const px = Math.abs(new DOMMatrixReadOnly(getComputedStyle(room).transform).m42), dots = px * devicePixelRatio;
+          if (Math.abs(dots - Math.round(dots)) > 0.01) throw new Error(`between two dots of the screen: ${px}`);
+          most = Math.max(most, px);
+        }
+        return most;
+      }, [way * px, way * speed]);
+      const [still, just, later] = [await farthest(10, 0), await farthest(10, 3), await farthest(120, 3)];
+      assert.ok(still < 8 && just > 28 && later < 46 && later - just < 12, `let go at rest ${still}, just past the end ${just}, farther on ${later}`);
+      assert.ok(await farthest(10, -3) < 8, "a finger on its way back throws nothing");
+      // One quick swipe after another does not add up.
+      const most = await page.evaluate(async (way) => {
+        const room = document.querySelector('.m-body[data-side="0"] .m-room'); let most = 0;
+        for (let swipe = 0; swipe < 6; swipe += 1) { for (const px of [60, 120, 180, 240]) { window.__loomPull(way * px); await new Promise(requestAnimationFrame); most = Math.max(most, Math.abs(new DOMMatrixReadOnly(getComputedStyle(room).transform).m42)); } window.__loomPull(null, way * 3); await new Promise(requestAnimationFrame); }
+        return most;
+      }, way);
+      assert.ok(most > 40 && most < 68, `six quick swipes: ${most} px`);
+      await pull(way * 200); await pull(null); await touch("touchEnd");
+      // The way home does not hold the next finger up: the page scrolls while its picture is still coming.
+      await its.to(end === "end" ? top - 100 : 100);
+      const now = await its.at();
+      assert.equal(Math.abs(now.top - top), 100);
+      await page.waitForTimeout(900);
+      assert.deepEqual([(await its.at()).given, (await its.at()).top], [0, now.top], "it is home, and nothing but the page was scrolled");
+    }
+    const title = await page.evaluate(() => { const box = document.querySelector(".m-head h1").getBoundingClientRect(); return Boolean(document.elementFromPoint(box.left + 10, box.bottom - 4)?.closest(".m-head")); });
+    assert.ok(title, "the title is not covered");
+    return page;
+  },
+  async "thrown at its end a page runs on a little and comes home, and no script ever scrolls it"() {
+    const { page, touch, move } = await open("?heavy=1", { height: 640 });
+    await page.waitForTimeout(1200);
+    const its = box(page, '.m-body[data-side="0"]');
     for (const end of ["end", 0]) {
       const way = end === "end" ? 1 : -1, sign = (y) => 320 + way * y;
-      await its.to(end); await page.waitForTimeout(500);
-      const past = async () => { const now = await its.at(); assert.ok(now.free, "nothing but its scrolling moves it"); return way * (now.top - (end === "end" ? now.end : 0)); };
-      assert.ok(Math.abs(await past()) <= 1, "asked to go to its end it is there, and not in the room behind it");
-      await touch("touchStart", sign(100)); await move(sign(100), sign(80));
-      // To and fro with one finger, over the end and back: each step goes the finger's way, by as much as the finger.
-      let was = await past(), most = 0, least = 0;
-      for (const [from, to] of [[80, 0], [0, 130], [130, -10]]) {
-        for (let step = 1; step <= 10; step += 1) {
-          await move(sign(from + (to - from) * (step - 1) / 10), sign(from + (to - from) * step / 10), 1); await page.waitForTimeout(30);
-          const now = await past(), went = (now - was) * Math.sign(from - to);
-          assert.ok(went > -1 && went <= Math.abs(from - to) / 10 + 12, `the finger went ${from}..${to}, the page ${was} -> ${now}`);
-          was = now; most = Math.max(most, now); least = Math.min(least, now);
-        }
-      }
-      assert.ok(most > 60 && least < -15, `it was past the end and off it: ${most}, ${least}`);
-      const title = await page.evaluate(() => { const box = document.querySelector(".m-head h1").getBoundingClientRect(); return Boolean(document.elementFromPoint(box.left + 10, box.bottom - 4)?.closest(".m-head")); });
-      assert.ok(title, "the title is not covered");
-      await touch("touchEnd"); await page.waitForTimeout(1200);
-      assert.ok(Math.abs(await past()) <= 1, "and is home again");
-      // Thrown at the end it arrives there, and stays.
-      await its.to(end === "end" ? (await its.at()).end - 200 : 200); await page.waitForTimeout(300);
-      await touch("touchStart", sign(120)); await move(sign(120), sign(-120), 5); await touch("touchEnd"); await page.waitForTimeout(1500);
-      assert.ok(Math.abs(await past()) <= 1, "thrown, it comes to rest at the end");
-      // Taken hold of on its way home, it stays with the finger, and goes home when that lifts, moved or not.
-      await touch("touchStart", sign(100)); await move(sign(100), sign(-20), 8); await touch("touchEnd"); await page.waitForTimeout(70);
-      await touch("touchStart", sign(0)); await page.waitForTimeout(500); await touch("touchEnd"); await page.waitForTimeout(1000);
-      assert.ok(Math.abs(await past()) <= 1, "caught and let go, it is home");
+      await its.to(end); await page.waitForTimeout(300);
+      const { top } = await its.at();
+      await its.to(top - way * 160); await page.waitForTimeout(300);
+      await page.evaluate(() => {
+        const element = document.querySelector('.m-body[data-side="0"]'), room = element.querySelector(".m-room"), native = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+        window.__set = 0; window.__given = []; window.__watch = true;
+        Object.defineProperty(element, "scrollTop", { configurable: true, get() { return native.get.call(this); }, set(value) { window.__set += 1; native.set.call(this, value); } });
+        for (const name of ["scrollTo", "scrollBy", "scroll"]) element[name] = (...way) => { window.__set += 1; Element.prototype[name].apply(element, way); };
+        const look = () => { if (!window.__watch) return; window.__given.push(new DOMMatrixReadOnly(getComputedStyle(room).transform).m42); requestAnimationFrame(look); }; look();
+      });
+      await touch("touchStart", sign(120)); await move(sign(120), sign(0), 5); await touch("touchEnd"); await page.waitForTimeout(1600);
+      const { set, given } = await page.evaluate(() => { window.__watch = false; const element = document.querySelector('.m-body[data-side="0"]'); for (const name of ["scrollTop", "scrollTo", "scrollBy", "scroll"]) delete element[name]; return { set: window.__set, given: window.__given }; });
+      const most = Math.max(...given.map((px) => -way * px)), least = Math.min(...given.map((px) => -way * px));
+      assert.ok(most > 4 && most < 40 && least > -1, `it ran on ${most} px, and ${least} the other way`);
+      assert.deepEqual([set, given.at(-1), (await its.at()).top], [0, 0, top]);
     }
     return page;
   },
-  async "a list has the browser's own momentum, and what is asked of it in the empty room at its ends is undone"() {
+  async "a list has the browser's own momentum, and nothing before its beginning or after its end"() {
     const { page } = await open("?heavy=1", { height: 640 });
     const list = page.locator('.m-body[data-side="0"]');
-    // Snapping gives a page another momentum, far too long, and Chrome 114 loses the end of a long one (Room.tsx).
+    // Snapping gives a page another momentum, far too long, and Chrome 114 loses the end of a long one.
     assert.deepEqual(await page.locator(".m-body, .m-body *").evaluateAll((all) => [...new Set(all.map((one) => getComputedStyle(one).scrollSnapType + " " + getComputedStyle(one).scrollSnapAlign))]), ["none none"]);
-    const its = box(page, '.m-body[data-side="0"]');
-    await list.evaluate((element) => { element.scrollTop = 0; }); await page.waitForTimeout(900);
-    assert.equal((await its.at()).top, 0);
-    await list.evaluate((element) => { element.scrollTop = 1e6; }); await page.waitForTimeout(900);
-    const { top, end } = await its.at();
-    assert.ok(end > 100 && Math.abs(top - end) <= 1, `${top} of ${end}`);
-    // Shorter all at once: it is not left behind its new end.
-    await list.evaluate((element) => { const groups = element.querySelectorAll(".m-group"); groups[groups.length - 1].style.display = "none"; });
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const now = await its.at();
-    assert.ok(now.top <= Math.max(0, now.end) + 1, `${now.top} of ${now.end}`);
+    assert.deepEqual(await list.evaluate((element) => { const room = element.querySelector(".m-room"); return [room.offsetTop, element.scrollHeight - room.offsetHeight]; }), [0, 0]);
     return page;
   },
   async "a page that has nothing to scroll gives and comes home, and one that is short fills the screen"() {
@@ -213,10 +255,11 @@ const checks = {
     await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "建造" }).click(); await page.waitForTimeout(600);
     const its = box(page, '.m-body[data-side="0"]');
     assert.deepEqual([(await its.at()).top, (await its.at()).end], [0, 0]);
-    await touch("touchStart", 300); await move(300, 400); await page.waitForTimeout(80);
-    assert.ok((await its.at()).top < -50, "it goes along");
-    await touch("touchEnd"); await page.waitForTimeout(1200);
-    assert.equal((await its.at()).top, 0);
+    await touch("touchStart", 300); await move(300, 330, 4);
+    await page.evaluate(() => window.__loomPull(100)); await page.waitForTimeout(200);
+    assert.ok((await its.at()).given > 20, "it goes along");
+    await page.evaluate(() => window.__loomPull(null)); await touch("touchEnd"); await page.waitForTimeout(900);
+    assert.equal((await its.at()).given, 0);
     return page;
   },
   async "a sheet that was pulled down a little can be scrolled on by the same finger"() {

@@ -10,9 +10,12 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.webkit.MimeTypeMap
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -89,6 +92,7 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
         web.isVerticalScrollBarEnabled = false
         web.isHorizontalScrollBarEnabled = false
         preferFastestDisplay()
+        giveAtEnds()
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -140,6 +144,46 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             permissions.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private lateinit var give: Give
+
+    /** What the page draws of a finger past its end, in its own px; null when that finger is gone, and how fast it went. */
+    private fun tellPull(pull: Float?, speed: Float = 0f) {
+        val density = resources.displayMetrics.density
+        web.evaluateJavascript("window.__loomPull&&__loomPull(${pull?.let { it / density }},${speed / density})", null)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun giveAtEnds() {
+        give = Give(ViewConfiguration.get(this).scaledTouchSlop.toFloat())
+        web.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                give.down(event.x, event.y, event.eventTime)
+                return@setOnTouchListener false
+            }
+            val before = give.pull
+            val moves = event.actionMasked == MotionEvent.ACTION_MOVE
+            val heard = give.move(event.x, event.y, event.eventTime)
+            val past = heard != event.y
+            val pulled = before != 0f || give.pull != 0f
+            if (moves && give.pull != before) tellPull(give.pull) else if (!moves && pulled) tellPull(null, give.speed())
+            if (!moves) give.leave()
+            if (!past || event.pointerCount > 1) return@setOnTouchListener false
+            // Lifted past the end it is no fling: out of a finger that ran and then stopped, the web view reckons a speed
+            // the other way (a parabola through its last 100 ms), and threw the page off its end by up to a screen.
+            val action = if (event.actionMasked == MotionEvent.ACTION_UP) MotionEvent.ACTION_CANCEL else event.action
+            val which = MotionEvent.PointerProperties().also { event.getPointerProperties(0, it) }
+            val where = MotionEvent.PointerCoords().also { event.getPointerCoords(0, it) }
+            where.y = heard
+            val stopped = MotionEvent.obtain(
+                event.downTime, event.eventTime, action, 1, arrayOf(which), arrayOf(where), event.metaState, event.buttonState,
+                event.xPrecision, event.yPrecision, event.deviceId, event.edgeFlags, event.source, event.flags,
+            )
+            web.onTouchEvent(stopped)
+            stopped.recycle()
+            true
         }
     }
 
@@ -421,6 +465,15 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
 
         @JavascriptInterface
         fun connectionLog(): String = Relay.connectionLog()
+
+        /** How far the page under the finger is from its beginning and its end, in its own px (Give.kt). */
+        @JavascriptInterface
+        fun ends(toFirst: Float, toLast: Float, landed: Boolean) {
+            // What the page sees now is what the finger did about this long ago.
+            val at = SystemClock.uptimeMillis() - 8
+            val density = resources.displayMetrics.density
+            main.post { give.ends(toFirst * density, toLast * density, at, landed) }
+        }
 
         @JavascriptInterface
         fun haptic(kind: String) {

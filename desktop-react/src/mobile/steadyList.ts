@@ -1,5 +1,4 @@
 import { Component, useEffect, useReducer, useRef, type ReactNode } from "react";
-import { endsOf } from "./Room";
 import { restsIn, whenAtRest } from "./still";
 
 /* The lists follow the computer: a task that begins, ends or hears something changes its place in them. Two things keep that
@@ -23,7 +22,7 @@ const rowsOf = (page: HTMLElement) => page.querySelectorAll<HTMLElement>("[data-
 export class SteadyPage extends Component<{ list: unknown; page: () => HTMLElement | undefined; children: ReactNode }> {
   getSnapshotBeforeUpdate(before: Readonly<{ list: unknown }>): Seen | null {
     const page = this.props.page();
-    if (before.list === this.props.list || !page || page.scrollTop <= endsOf(page)[0]) return null;
+    if (before.list === this.props.list || !page || page.scrollTop <= 0) return null;
     const { top, bottom } = page.getBoundingClientRect();
     const places = new Map<string, number>();
     for (const row of rowsOf(page)) {
