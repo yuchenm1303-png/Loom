@@ -80,6 +80,9 @@ object Updater {
         } else {
             preferences().edit().remove("release").apply()
             folder().listFiles()?.forEach { it.delete() }
+            // The last check that got an answer found nothing newer. That still holds after a restart, when the
+            // next check of its own is hours away.
+            if (preferences().getLong("checkedAt", 0) > 0) phase = "latest"
         }
     }
 
