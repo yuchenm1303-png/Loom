@@ -102,23 +102,25 @@ const checks = {
       for (const end of ["end", 0]) {
         const way = end === "end" ? 1 : -1, sign = (y) => 320 + way * y;
         await its.to(end); await page.waitForTimeout(250);
-        // One finger: 140 px past the end, then 200 px back. A page that still grew when it came has its end by then.
+        // One finger: 140 px past the end, then 200 px back, or as far as a short page goes (how long one is depends on
+        // the letters of the machine). A page that still grew when it came has its end by then.
         await touch("touchStart", sign(100)); await move(sign(100), sign(-40)); await page.waitForTimeout(80);
         const from = await its.at();
-        assert.ok(from.end >= 200, `${where} scrolls: ${from.end}`);
-        await move(sign(-40), sign(160));
+        const far = Math.min(200, from.end - 20), back = sign(far - 40);
+        assert.ok(far >= 100, `${where} scrolls: ${from.end}`);
+        await move(sign(-40), back);
         await page.waitForTimeout(80); // measured with the finger down: let go, the page would run on
-        const back = await its.at(), one = Math.abs(back.last - from.last);
+        const now = await its.at(), one = Math.abs(now.last - from.last);
         await touch("touchEnd");
-        assert.ok(back.free, `${where}: it stays a page that scrolls`);
-        assert.ok(one >= 190, `${where}: 200 px back moved the page ${one} px`);
+        assert.ok(now.free, `${where}: it stays a page that scrolls`);
+        assert.ok(one >= far - 10, `${where}: ${far} px back moved the page ${one} px`);
         // Two fingers' turns: past the end, off, and at once the other way. The browser keeps the first 15 px to itself.
         await its.to(end); await page.waitForTimeout(250);
         await touch("touchStart", sign(100)); await move(sign(100), sign(-40), 6); const again = await its.at(); await touch("touchEnd");
-        await touch("touchStart", sign(-40)); await move(sign(-40), sign(160)); await page.waitForTimeout(80);
+        await touch("touchStart", sign(-40)); await move(sign(-40), back); await page.waitForTimeout(80);
         const two = Math.abs((await its.at()).last - again.last);
         await touch("touchEnd");
-        assert.ok(two >= 160, `${where}: the next finger moved the page ${two} px of 200`);
+        assert.ok(two >= far - 40, `${where}: the next finger moved the page ${two} px of ${far}`);
       }
     };
     const lists = await open("?heavy=1", { height: 640 });
@@ -126,8 +128,8 @@ const checks = {
     await lists.page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "对话" }).click(); await lists.page.waitForTimeout(400);
     await tried(lists, "a list", '.m-body[data-side="0"]');
     await lists.page.context().close();
-    // One that is all there: where older turns are still to come, the top is not the end. It is short, so the screen is too.
-    const talk = await open("", { height: 540 });
+    // One that is all there: where older turns are still to come, the top is not the end.
+    const talk = await open("", { height: 640 });
     await read(talk.page, /升级 Electron 44/);
     await tried(talk, "a conversation", ".m-screen .transcript-scroll");
     return talk.page;
