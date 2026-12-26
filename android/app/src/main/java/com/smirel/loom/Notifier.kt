@@ -175,6 +175,10 @@ object Notifier {
         context.getSystemService(NotificationManager::class.java).cancel(id)
     }
 
+    fun refresh(service: Service) {
+        runCatching { service.getSystemService(NotificationManager::class.java).notify(ONGOING_ID, ongoing(service)) }
+    }
+
     fun start(service: Service) {
         val notification = ongoing(service)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -198,6 +202,8 @@ class RelayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Relay.init(this)
         Relay.connect()
+        // Already running: what the ongoing notification says may have changed (the stay-connected switch).
+        Notifier.refresh(this)
         return if (Choices.stayConnected(this)) START_STICKY else START_NOT_STICKY
     }
 
