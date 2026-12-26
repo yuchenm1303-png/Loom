@@ -13,9 +13,10 @@ on:
       - services/loom_web_gateway/**
       - scripts/deploy-loom-web-main.sh
       - .github/workflows/web-bundle.yml
-  # Release commits are pushed with GITHUB_TOKEN, which starts no push workflow.
+  # Commits pushed with GITHUB_TOKEN start no push workflow. Windows Release dispatches this one
+  # itself; the UI update is started by hand, so its completion arrives here.
   workflow_run:
-    workflows: [Windows Release, Publish UI hot update]
+    workflows: [Publish UI hot update]
     types: [completed]
   workflow_dispatch:
 

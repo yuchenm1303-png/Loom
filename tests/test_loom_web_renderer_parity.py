@@ -52,3 +52,14 @@ def test_web_build_identity_and_cache_contract_are_explicit() -> None:
     assert '"X-Loom-Build": _current_build()' in gateway
     assert '"no-store, max-age=0"' in gateway
     assert '"public, max-age=31536000, immutable"' in gateway
+
+
+def test_a_release_builds_the_web_bundle_of_its_commit() -> None:
+    workflows = ROOT / ".github" / "workflows"
+    release = (workflows / "windows-release.yml").read_text(encoding="utf-8")
+    bundle = (workflows / "web-bundle.yml").read_text(encoding="utf-8")
+
+    # A push with GITHUB_TOKEN starts no workflow, so the release has to ask for the bundle.
+    assert release.index("git push --atomic origin") < release.index("gh workflow run web-bundle.yml")
+    assert "  actions: write" in release
+    assert "  workflow_dispatch:" in bundle
