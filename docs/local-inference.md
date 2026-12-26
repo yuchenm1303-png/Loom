@@ -30,6 +30,17 @@ run, and three such refusals in a row end the turn. Reading files is only warned
 about, since a file can change on its own; tools that wait or watch are not
 affected.
 
+Loom can run the model server itself. List it in `local-servers.json` in the
+Loom home, and a request to that address starts it when nothing is listening,
+and it is stopped after `idle_minutes` (10 by default) without a request, or
+when the Host exits. A server you started by hand is used and left running.
+
+```json
+{"servers": [{"base_url": "http://127.0.0.1:18981/v1",
+              "command": ["C:/llm/llama-server.exe", "-m", "model.gguf", "--port", "18981"],
+              "cwd": "C:/llm", "path": [], "prepare": [], "idle_minutes": 10}]}
+```
+
 To compare performance, use a new session per mode with identical tools and
 prompt, and record model input tokens, cached tokens, prompt evaluation time
 and tool round count separately. Run the local regression checks with

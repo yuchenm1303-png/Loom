@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx
 
+from . import local_server
 from .contracts import (
     AIMessage,
     ChatRequest,
@@ -345,6 +346,8 @@ class OpenAIChatBackend:
 
     def _create(self, kwargs: dict[str, Any]) -> Any:
         # TurnRunner owns retry budgets and emits one durable event per attempt.
+        if self._sdk_client and self.connection.adapter is ProviderAdapter.OPENAI_COMPATIBLE:
+            local_server.ensure(self.connection.base_url)
         try:
             return self.client.chat.completions.create(**self._wire_kwargs(kwargs))
         except Exception as exc:
