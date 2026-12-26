@@ -75,7 +75,7 @@ if (!existsSync(keystore)) {
 }
 
 run(windows ? "npm.cmd" : "npm", ["run", "build:mobile"], { cwd: path.join(root, "desktop-react"), shell: windows });
-run(windows ? "gradlew.bat" : "bash", [...(windows ? [] : ["gradlew"]), "--no-daemon", "--console=plain", ":app:assembleRelease"], {
+run(windows ? ".\\gradlew.bat" : "bash", [...(windows ? [] : ["gradlew"]), "--no-daemon", "--console=plain", ":app:assembleRelease"], {
   cwd: path.join(root, "android"),
   shell: windows,
   env: { ...process.env, LOOM_ANDROID_VERSION_CODE: String(versionCode), LOOM_ANDROID_SOURCE_SHA: sha, LOOM_ANDROID_KEYSTORE: keystore },
