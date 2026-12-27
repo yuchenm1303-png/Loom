@@ -132,6 +132,31 @@ def test_disconnected_clients_are_reaped_without_touching_a_live_client(broker):
         b.stop()
 
 
+def test_a_reaped_runtime_that_was_only_quiet_can_come_back(broker):
+    # A sleeping PC silences a live runtime for longer than the idle limit.
+    quiet, stopped = client(broker), client(broker)
+    output = {}
+    try:
+        broker._runtime_clients[quiet._runtime_id] -= 100
+        assert broker.reap_runtimes() == 1
+        assert quiet._runtime_id not in broker._runtime_clients
+        caller = call_in_thread(quiet, output, "quiet")
+        until(lambda: broker.status()["pending_commands"] == 1 or not caller.is_alive())
+        assert "quiet" not in output, output
+        finish(broker, request(broker, "poll?client_id=extension")["command"], "back")
+        caller.join(3)
+        assert output["quiet"]["value"] == "back"
+        assert quiet._runtime_id in broker._runtime_clients
+        # A runtime that said goodbye stays gone, even if a late request arrives.
+        stopped.stop()
+        with pytest.raises(BrowserError, match="disconnected"):
+            stopped._remote_request("status")
+        assert stopped._runtime_id not in broker._runtime_clients
+    finally:
+        quiet.stop()
+        stopped.stop()
+
+
 def test_incompatible_pairing_is_not_misreported_as_capacity_busy(broker):
     other = BrowserExtensionBridge(port=broker.port, token="different-credential")
     try:

@@ -648,9 +648,16 @@ class BrowserExtensionBridge:
                 raise BrowserError("browser runtime is disconnected")
             self._runtime_clients[runtime_id] = time.monotonic()
 
-    def detach_runtime(self, runtime_id: str) -> None:
+    def detach_runtime(self, runtime_id: str, *, retire: bool = True) -> None:
+        """Drop a runtime, its pending commands and its tabs.
+
+        retire refuses the id from then on, so a late request of a runtime that
+        said it is stopping cannot register it again.
+        """
+
         with self._condition:
-            self._retired_runtimes.add(runtime_id)
+            if retire:
+                self._retired_runtimes.add(runtime_id)
             self._runtime_clients.pop(runtime_id, None)
             sessions = self._runtime_sessions.pop(runtime_id, set())
             for command_id, command in list(self._pending.items()):
@@ -673,11 +680,18 @@ class BrowserExtensionBridge:
             self._condition.notify_all()
 
     def reap_runtimes(self, *, idle_seconds: float = 90.0) -> int:
+        """Drop runtimes that went quiet, without banning them.
+
+        Silence is only a guess that the runtime is gone: a PC that slept looks
+        the same. If it is alive, its next request registers it again.
+        """
+
         with self._condition:
             stale = [runtime for runtime, stamp in self._runtime_clients.items()
                      if time.monotonic() - stamp > idle_seconds]
-        for runtime in stale:
-            self.detach_runtime(runtime)
+            # Under the same lock, so a runtime that just spoke is not dropped.
+            for runtime in stale:
+                self.detach_runtime(runtime, retire=False)
         return len(stale)
 
     def _make_handler(self):
