@@ -73,7 +73,8 @@ def test_one_host_slot_serializes_projects_and_records_the_admission_wait(tmp_pa
         finish(service, run_ids)
         assert stats["peak"] == 1
         waited = metrics.waits(service.project_store, run_ids)
-        assert waited.get("admission", 0) > 0
+        # Only a wait that was noted is in there; a quick machine waits less than the tenth of a second it is rounded to.
+        assert "admission" in waited
     finally:
         runtime.close()
 
