@@ -53,9 +53,10 @@ function systemOf(info: PhoneInfo): string {
   return info.android ? `Android ${info.android}` : "";
 }
 
-/** What a phone said about itself, in the list of the account's phones. */
-export function phoneLine(info: PhoneInfo | undefined): string {
-  return info ? [info.model, systemOf(info), info.app_version ? `v${info.app_version}` : ""].filter(Boolean).join(" · ") : "";
+/** What a phone said about itself, in the list of the account's phones. `name`: what the row is already called, which
+ *  most often is the model. */
+export function phoneLine(info: PhoneInfo | undefined, name = ""): string {
+  return info ? [info.model && name.includes(info.model) ? "" : info.model, systemOf(info), info.app_version ? `v${info.app_version}` : ""].filter(Boolean).join(" · ") : "";
 }
 
 function updateLine(update: UpdateState): string {

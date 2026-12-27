@@ -49,6 +49,15 @@ test("no desktop sheet left out could dress anything the phone draws", async () 
   }
   assert.deepEqual(missed, [], "add the sheet to src/mobile/shared-styles.ts");
 });
+test("no keyboard carries the page across a height query", () => {
+  // Crossing one makes the engine work out every style of the page anew: 200 ms on a phone, during which nothing moves.
+  // What depends on the keyboard hangs on html[data-keyboard]; what is for a phone held sideways also asks for its width.
+  const crossed = [];
+  for (const sheet of [...phone, "mobile/mobile.css", "mobile/mobile-motion.css"]) postcss.parse(read(sheet)).walkAtRules("media", (rule) => {
+    for (const query of rule.params.split(",")) if (/height|orientation|aspect-ratio/.test(query) && !(Number(/min-width:\s*(\d+)px/.exec(query)?.[1]) >= 560)) crossed.push(`${sheet}: ${query.trim()}`);
+  });
+  assert.deepEqual(crossed, []);
+});
 test("each thing on the phone is said once", () => {
   const seen = new Map(), twice = [];
   postcss.parse(read("mobile/mobile.css")).walkRules((rule) => {

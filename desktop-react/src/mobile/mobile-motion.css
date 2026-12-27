@@ -95,6 +95,8 @@ html[data-loom-surface="mobile"] [data-phase="exiting"] > .m-scrim { opacity: 0;
 .m-choice > svg:not(.m-chevron), .m-row > svg:not(.m-chevron) { animation: m-glyph-land var(--loom-dur-slow) var(--m-lively); }
 .m-round-glyph { display: grid; place-items: center; animation: m-glyph-swap var(--loom-dur-base) var(--m-soft); }
 html[data-loom-surface="mobile"] .m-approval-jump { animation: m-pill-lift var(--loom-dur-base) var(--m-soft); }
+html[data-loom-surface="mobile"] .m-page-notice { animation: m-fade var(--loom-dur-fast) var(--loom-ease-out); }
+html[data-loom-surface="mobile"] .m-page-notice[data-phase="exiting"] { opacity: 0; transition: opacity var(--loom-dur-fast-out) var(--loom-ease-exit); }
 html[data-loom-surface="mobile"] .m-approval-jump[data-phase="exiting"] { animation: m-pill-drop var(--loom-dur-fast-out) var(--loom-ease-exit) forwards; }
 .m-confirm-code span { animation: m-fade var(--loom-dur-base) var(--loom-ease-out) backwards; }
 .m-confirm-code span:nth-child(2) { animation-delay: var(--loom-stagger); }

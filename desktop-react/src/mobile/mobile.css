@@ -158,6 +158,8 @@ html[data-loom-surface="mobile"] button.m-row:disabled { opacity: 1; }
 .m-morph > .roll { display: grid; }
 .m-morph .roll-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-row.is-static .m-row-text strong { color: var(--loom-workspace-secondary); }
+/* It opens nothing that would say the rest. */
+.m-row.is-static .m-row-text small { white-space: normal; }
 .m-row.is-danger strong { color: var(--m-bad); }
 .m-row.is-accent strong { color: var(--m-run); }
 .m-row-icon { flex: none; display: grid; place-items: center; color: var(--loom-workspace-secondary); }
@@ -915,14 +917,16 @@ html[data-loom-surface="mobile"] .m-card.m-model-row:disabled { opacity: .55; }
 .m-build-dock .m-approval-item { gap: 8px; }
 
 /* Under a keyboard the lists keep what is searched and what is found. The build rail steps aside as the keyboard sets off. */
-html[data-keyboard="up"] :is(.m-nav, .m-new) { display: none; }
+html[data-keyboard="up"] .m-new { display: none; }
+/* Past the edge, not taken down: putting its five drawings up again is the dearest thing the page would do while the
+   keyboard leaves. */
+html[data-keyboard="up"] .m-nav { position: absolute; inset: calc(100% + 24px) 0 auto; }
 /* Out of the way, but still seen for the moment it takes to fade: it leaves the page's height at once. */
 html[data-keyboard] .m-thread:has(.m-composer-input:focus) .m-branch-track { position: absolute; left: 0; right: 0; opacity: 0; visibility: hidden; }
-@media (max-height: 600px) {
-  .m-thread:has(.m-composer-input:focus) .m-composer-input { max-height: 96px; }
-  .m-thread:has(.m-composer-input:focus) .m-branch-track { position: absolute; left: 0; right: 0; opacity: 0; visibility: hidden; }
-  .m-thread:has(.m-composer-input:focus) .m-attachment-list { max-height: 90px; }
-}
+/* Never a height query for this: a keyboard that carries the page across one makes the engine work out every style of the
+   page anew, 200 ms on a phone, and the box stood still for as long and then jumped. */
+html[data-keyboard] .m-thread .m-composer-input:focus { max-height: 96px; }
+html[data-keyboard] .m-thread:has(.m-composer-input:focus) .m-attachment-list { max-height: 90px; }
 /* With the keyboard an approval keeps its command and its two answers; the heading says nothing they do not. From the
    moment it sets off: on a page made lower the card would shrink once everything has arrived. */
 html[data-keyboard] .m-build-dock > .is-wait { padding: 10px; }
@@ -931,10 +935,11 @@ html[data-keyboard] .m-build-dock > .is-wait > h2 + .m-approval-item { margin-to
 html[data-keyboard] .m-build-dock .m-approval-item .m-code { max-height: 54px; }
 html[data-keyboard] .m-build-dock .m-approval-item > p:not(.m-code) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 html[data-keyboard] .m-build-dock .m-approval-item .m-button { min-height: 44px; }
-/* Sideways with the keyboard up there is less page left than she is tall. */
-@media (max-height: 300px) { .m-stand { display: none; } }
-/* Sideways there is no height to share: the page reads, and the dock and composer keep one row each. */
-@media (max-height: 420px) and (orientation: landscape) {
+/* Sideways there is no height to share: the page reads, and the dock and composer keep one row each. Told by the width,
+   which a keyboard leaves alone; a small phone held upright is not sideways because its keyboard is up. */
+@media (max-height: 420px) and (min-width: 560px) {
+  /* With the keyboard up as well there is less page left than she is tall. */
+  html[data-keyboard="up"] .m-stand { display: none; }
   .m-build-dock > .is-wait { padding: 10px; }
   .m-build-dock > .is-wait:has(.m-approval-item) > .m-wait-title { display: none; }
   .m-thread .m-build-summary { display: none; }
@@ -1006,5 +1011,5 @@ html[data-loom-surface="mobile"] .m-goal-more { display: block; min-width: 44px;
 .m-wait-list { margin-block: -4px; }
 .m-wait-list .m-motion-row-content { padding-block: 4px; }
 .m-page-alert { margin: 6px var(--m-gutter) 0; }
-/* Over the top of whatever is showing, until tapped. */
+/* Over the top of whatever is showing, for as long as it takes to read. */
 html[data-loom-surface="mobile"] .m-page-notice { position: fixed; z-index: 60; top: calc(env(safe-area-inset-top) + 8px); left: var(--m-gutter); right: var(--m-gutter); display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: var(--m-radius-control); background: var(--m-run); color: var(--m-on-run); font-size: 13px; font-weight: 600; box-shadow: 0 6px 18px rgba(0, 0, 0, .28); }

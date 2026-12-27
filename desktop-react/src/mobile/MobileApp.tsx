@@ -864,7 +864,7 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
           {devices.phones.map((phone) => (
             <div className="m-row is-static" key={phone.id}>
               <span className={`m-dot is-${phone.current || phone.online ? "on" : "idle"}`} aria-hidden="true" />
-              <span className="m-row-text"><strong><Roll text={phone.name || "手机"} /></strong><small><Roll text={phone.online || phone.current ? "在线" : `最近使用 ${ago(phone.last_used_at)}`} /></small>{phoneLine(phone.info) ? <small>{phoneLine(phone.info)}</small> : null}</span>
+              <span className="m-row-text"><strong><Roll text={phone.name || "手机"} /></strong><small><Roll text={phone.online || phone.current ? "在线" : `最近使用 ${ago(phone.last_used_at)}`} /></small>{phoneLine(phone.info, phone.name) ? <small>{phoneLine(phone.info, phone.name)}</small> : null}</span>
               {phone.current ? <span className="m-badge is-run">这部手机</span> : null}
             </div>
           ))}
@@ -901,7 +901,7 @@ const More = memo(function More({ shell, active }: { shell: ShellState; active: 
         <PhoneRows active={active} />
         <button type="button" role="switch" aria-checked={companion} className="m-row" onClick={() => showCompanion(!companion)}>
           <span className="m-row-icon" aria-hidden="true"><Sparkles {...ICON} /></span>
-          <span className="m-row-text"><strong>风车挂件</strong><small>站在输入框上，只是装饰</small></span>
+          <span className="m-row-text"><strong>风车挂件</strong><small>站在输入框和导航栏上，点一下会展开</small></span>
           <i className="m-switch" aria-hidden="true" />
         </button>
         <AnimatedFold open={confirming} appear={false}>

@@ -67,6 +67,25 @@ const checks = {
     await release(page); await page.waitForFunction(() => !document.getAnimations().some((one) => one.effect.target?.matches?.(".m-composer") && one.playState !== "finished" && one.effect.getKeyframes().some((frame) => /translateY/.test(frame.transform ?? ""))));
     return page;
   },
+  // On a phone the page takes its height back a good moment after the keyboard has set off, sometimes when it is long down.
+  async "a page that is late with its height still brings the box down from where it was"() {
+    const page = await open(); await read(page); await field(page).focus();
+    await keyboard(page, KEYBOARD); await resize(page, HEIGHT - KEYBOARD); await page.waitForFunction(() => document.documentElement.dataset.keyboard === "up");
+    await keyboard(page, 0);
+    await page.evaluate((late) => {
+      // The clock runs on without the test having to wait; the page's own listener has been called by the time this one is.
+      const now = performance.now.bind(performance); performance.now = () => now() + late;
+      window.addEventListener("resize", () => {
+        const ride = document.getAnimations().find((one) => one.effect.target?.matches?.(".m-composer") && one.effect.getKeyframes().some((frame) => /translateY/.test(frame.transform ?? "")));
+        ride?.pause(); window.__first = ride ? { at: ride.currentTime, box: document.querySelector(".m-composer-box").getBoundingClientRect().bottom } : {};
+      }, { once: true });
+    }, RIDE_MS * 2);
+    await resize(page, HEIGHT);
+    const first = await (await page.waitForFunction(() => window.__first)).jsonValue();
+    assert.ok(first.at <= 24, `it sets off with the page, not where the keyboard is by now: ${JSON.stringify(first)}`);
+    near(first.box, UP, "from the keyboard's edge", 12);
+    return page;
+  },
   async "whoever is reading further up is not moved by the keyboard"() {
     const page = await open("?heavy=1"); await tab(page, "对话"); await read(page, /第 1 件事/);
     await field(page).focus();
@@ -129,9 +148,12 @@ const checks = {
     const page = await open("?heavy=1"); await tab(page, "对话");
     const nav = page.locator(".m-nav");
     await page.locator('.m-body[data-side="0"] .m-search input').focus();
-    await resize(page, HEIGHT - KEYBOARD); await nav.waitFor({ state: "hidden" });
-    assert.equal(await page.locator(".m-new").isVisible(), false);
-    await resize(page, HEIGHT); await nav.waitFor({ state: "visible" });
+    // Past the edge of the page, and not taken down: putting it up again held up the frame on which the keyboard leaves.
+    const past = () => nav.evaluate((bar) => bar.getBoundingClientRect().top - window.innerHeight);
+    await resize(page, HEIGHT - KEYBOARD); await page.locator(".m-new").waitFor({ state: "hidden" });
+    assert.ok(await past() > 12, "with its shadow"); assert.equal(await nav.evaluate((bar) => getComputedStyle(bar).display), "grid");
+    await resize(page, HEIGHT); await page.locator(".m-new").waitFor({ state: "visible" });
+    assert.ok(await past() < -60);
     return page;
   },
   async "sending keeps the field open, focused, and what is written meanwhile"() {

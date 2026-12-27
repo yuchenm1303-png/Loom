@@ -22,6 +22,11 @@ const KEYBOARD_MIN_PX = 120;
 const RESIZE_WAIT_MS = 700;
 /** Closer than this to its end, a conversation is read at its end and stays there. */
 const AT_END_PX = 24;
+/** What the page sets off is seen a frame later than the keyboard is (filmed on a phone), so it sets off a frame along. */
+const LEAD_MS = 16;
+/** A page that is late with its own resize still goes all the way: what is seen starts here at the latest, and never
+ *  jumps after a keyboard that is long gone. */
+const LATE_MS = 24;
 const EDITABLE = 'textarea, select, input:not([type="checkbox"], [type="radio"], [type="range"])';
 
 type Ride = { element: HTMLElement; animation: Animation };
@@ -75,7 +80,7 @@ type Marks = Map<HTMLElement, number>;
 function marks(): Marks {
   const { sheet, thread, stand } = place();
   const seen: Marks = new Map();
-  for (const element of [sheet, stand, ...(thread ? bottomOf(thread) : [])]) if (element) seen.set(element, element.getBoundingClientRect().top);
+  for (const element of [sheet, stand, ...(thread ? bottomOf(thread) : [])]) if (element?.getClientRects().length) seen.set(element, element.getBoundingClientRect().top);
   const stage = thread && stageOf(thread);
   if (stage) {
     const box = stage.getBoundingClientRect(), reader = readerOf(stage);
@@ -101,7 +106,7 @@ function rise(move: KeyboardMove, by: number): void {
   say("rising");
   const { sheet, thread, stand } = place();
   const now = marks();
-  const go = (element: HTMLElement, to: number) => ride(element, (before.get(element) ?? 0) - (now.get(element) ?? 0), to, move);
+  const go = (element: HTMLElement, to: number) => ride(element, (before.get(element) ?? 0) - (now.get(element) ?? 0), to, move, LEAD_MS);
   if (sheet) {
     // One too tall for what will be left is made to fit by the resize; riding it would take its head off the screen.
     if (now.get(sheet)! - by > 0) go(sheet, -by);
@@ -127,7 +132,7 @@ function settle(before: Marks, move: KeyboardMove, elapsed = 0): void {
 function fall({ move, at, marks: before, end }: NonNullable<typeof expected>): void {
   // The box takes a little more room again: the last line is brought above it now, not on the next frame.
   if (end) end.scrollTop = end.scrollHeight;
-  settle(before, move, performance.now() - at);
+  settle(before, move, Math.min(LATE_MS, performance.now() - at));
   const mine = rides;
   void Promise.allSettled(mine.map(({ animation }) => animation.finished)).then(() => { if (rides === mine) letGo(); });
 }

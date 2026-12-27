@@ -54,7 +54,7 @@ const look = (page) => page.evaluate((live) => {
   const [place, under] = Object.entries(inScreen
     ? { card: ".m-build-dock > .is-wait", rail: ".m-branch-track", alert: ".m-composer .m-alert", file: ".m-attachment", box: ".m-composer-box" }
     : { pill: ".m-shell .m-new button", bar: ".m-nav" })
-    .map(([name, selector]) => [name, [...document.querySelectorAll(selector)].filter((node) => getComputedStyle(node).visibility === "visible").map((node) => node.getBoundingClientRect()).find((box) => box.height)])
+    .map(([name, selector]) => [name, [...document.querySelectorAll(selector)].filter((node) => getComputedStyle(node).visibility === "visible").map((node) => node.getBoundingClientRect()).find((box) => box.height && box.top < innerHeight)])
     .find(([, box]) => box) ?? ["keyboard", { top: innerHeight, right: innerWidth }];
   const unit = parseFloat(getComputedStyle(her).getPropertyValue("--pinwheel-unit"));
   const foot = box.bottom - parseFloat(getComputedStyle(her).getPropertyValue("--pinwheel-under"));
