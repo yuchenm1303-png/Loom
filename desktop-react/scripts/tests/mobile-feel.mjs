@@ -91,7 +91,15 @@ const checks = {
     await field(page).focus();
     await page.locator(".transcript-scroll").evaluate((element) => { element.dispatchEvent(new WheelEvent("wheel", { deltaY: -400, bubbles: true })); element.scrollTop -= 400; });
     const before = await at(page, 0);
-    await keyboard(page, KEYBOARD);
+    // The way back to the newest message goes along with the box, or the box covers it and it turns up somewhere else.
+    await page.locator(".transcript-jump-latest.is-visible").waitFor(); await page.waitForTimeout(400);
+    const gap = () => page.evaluate(() => {
+      const jump = document.querySelector(".transcript-jump-latest");
+      for (const one of jump.getAnimations()) if ("translate" in one.effect.getKeyframes()[0]) { one.pause(); one.currentTime = one.effect.getTiming().duration / 2; }
+      return Math.round(document.querySelector(".m-composer-box").getBoundingClientRect().top - jump.getBoundingClientRect().bottom);
+    });
+    const rest = await gap();
+    await keyboard(page, KEYBOARD); await at(page, 0.5); near(await gap(), rest, "the jump button, halfway up", 9);
     const end = await at(page, 1);
     near(end.box, UP, "the box rides"); near(end.text, before.text, "the text does not");
     await resize(page, HEIGHT - KEYBOARD); await page.waitForFunction(() => document.documentElement.dataset.keyboard === "up");

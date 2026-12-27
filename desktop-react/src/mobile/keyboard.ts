@@ -52,6 +52,8 @@ function place(): { sheet: HTMLElement | null; thread: HTMLElement | null; stand
   return { sheet, thread: inside?.closest<HTMLElement>(".m-thread") ?? null, stand: inside?.closest(".m-shell")?.querySelector<HTMLElement>(":scope > .m-stand") ?? null };
 }
 const bottomOf = (thread: HTMLElement) => [...thread.querySelectorAll<HTMLElement>(":scope > .m-build-dock, :scope > .m-composer")];
+/** The way back to the newest message: it hangs at the foot of what is read, which stays where it is while that is read further up. */
+const jumpOf = (thread: HTMLElement) => thread.querySelector<HTMLElement>(":scope > .m-stage:not([hidden]) .transcript-jump-latest.is-visible");
 const stageOf = (thread: HTMLElement) => thread.querySelector<HTMLElement>(":scope > .m-stage:not([hidden])");
 const readerOf = (stage: HTMLElement | null) => stage?.querySelector<HTMLElement>(".transcript-scroll") ?? null;
 const atEnd = (scroller: HTMLElement) => scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= AT_END_PX;
@@ -66,9 +68,10 @@ function contentOf(scroller: HTMLElement): number {
 /** Moves `element` from `from` to `to` (px down) along the keyboard's curve, and holds it there. */
 function ride(element: HTMLElement, from: number, to: number, move: KeyboardMove, elapsed = 0): void {
   if (Math.abs(from) < 0.5 && Math.abs(to) < 0.5) return;
-  const steps = move.curve.length > 1 ? move.curve : [0, 1];
+  const steps = (move.curve.length > 1 ? move.curve : [0, 1]).map((share) => (from + (to - from) * share).toFixed(2));
   const animation = element.animate(
-    steps.map((share) => ({ transform: `translateY(${(from + (to - from) * share).toFixed(2)}px)` })),
+    // The jump button has a transform of its own.
+    steps.map((down) => (element.matches(".transcript-jump-latest") ? { translate: `0 ${down}px` } : { transform: `translateY(${down}px)` })),
     { duration: Math.max(1, move.ms), fill: "both", easing: "linear" },
   );
   if (elapsed > 0) animation.currentTime = Math.min(elapsed, Math.max(1, move.ms));
@@ -80,7 +83,7 @@ type Marks = Map<HTMLElement, number>;
 function marks(): Marks {
   const { sheet, thread, stand } = place();
   const seen: Marks = new Map();
-  for (const element of [sheet, stand, ...(thread ? bottomOf(thread) : [])]) if (element?.getClientRects().length) seen.set(element, element.getBoundingClientRect().top);
+  for (const element of [sheet, stand, ...(thread ? [...bottomOf(thread), jumpOf(thread)] : [])]) if (element?.getClientRects().length) seen.set(element, element.getBoundingClientRect().top);
   const stage = thread && stageOf(thread);
   if (stage) {
     const box = stage.getBoundingClientRect(), reader = readerOf(stage);
@@ -118,6 +121,7 @@ function rise(move: KeyboardMove, by: number): void {
       const pull = Math.max(0, contentOf(reader) - (reader.clientHeight - by)) - reader.scrollTop;
       if (pull > 0) { go(stage, -pull); pinned = reader; }
     } else if (stage?.classList.contains("is-blank")) go(stage, -by / 2);
+    else { const jump = jumpOf(thread); if (jump) go(jump, -by); }
   } else if (stand) go(stand, window.innerHeight - by - now.get(stand)!); // the bar and the pill are gone with the keyboard up: she stands on its edge
   waitForResize(move.ms);
 }
