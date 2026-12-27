@@ -3,10 +3,13 @@
 import { createFigure } from './pinwheelEngine.js';
 
 const SPOT_PX = 2, COUNT_EVERY = 10;
+// Each picture has the phone put its whole screen together again: at rest she takes no more of them than her slow breath
+// needs, and open no more than the recording she was measured from has.
+const PACE = { open: 30, folded: 20 };
 let figure, shown, spot = [-99, 0, 0];
 
 function make({ canvas, art, calm }) {
-  figure = createFigure({ canvas, art, calm, awake: () => true,
+  figure = createFigure({ canvas, art, calm, pace: PACE, awake: () => true,
     // The disc is only there to be tapped: the page need not follow every breath of hers.
     onSpot(x, y, r) { if (Math.max(Math.abs(x - spot[0]), Math.abs(y - spot[1]), Math.abs(r - spot[2])) > SPOT_PX) postMessage({ spot: spot = [x, y, r] }); },
     onOpen(on) { postMessage({ open: on }); },

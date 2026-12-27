@@ -23,7 +23,7 @@ import { MAX_ATTACHMENTS } from "./attachmentQueue";
 import { AttachmentTray } from "./AttachmentTray";
 import { MobileProjects, ProjectReadStatus, ProjectRefresh, SearchField, type Library } from "./MobileProjects";
 import { MobileBuildPanel } from "./MobileBuildPanel";
-import { DockCompanion, PhoneCompanion, showCompanion, useCompanionShown } from "./companion";
+import { PhoneCompanion, showCompanion, useCompanionShown } from "./companion";
 import { searchThreads, threadOutcome } from "./mobileProjectState";
 import { Drafts, placeToStart, readLastPlace, writeLastPlace, type Place } from "./drafts";
 import { Room } from "./Room";
@@ -691,11 +691,17 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
   const outcome = thread && !running ? threadOutcome(thread) : null;
   const placeName = place.projectId ? loom.projects.find((project) => project.id === place.projectId)?.name || placeOf(place.workspace) : "电脑的默认位置";
   const companion = useCompanionShown();
+  const placeChip = isNew ? (
+    <button type="button" className="m-place" disabled={sending} aria-label={`在${placeName}开始，点按更换`} onClick={onPlace}>
+      <span><FolderOpen size={15} strokeWidth={1.75} /><b>{placeName}</b><ChevronDown size={12} strokeWidth={2} /></span>
+    </button>
+  ) : null;
   const heading = isAgent && thread ? `${agentRoleName(thread.agentRole || "worker")} · ${thread.id.slice(0, 8)}` : thread?.title || (space === "build" ? "新建造" : "新任务");
   return (
     // Answering in the dock and sending keep the keyboard where it is: letting the field go moved the page between the
     // finger going down and coming up, the first tap on an approval was lost, and every message sent dropped the keyboard.
-    <div className={`m-thread${swapped ? " is-swapped" : ""}`} data-companion={companion ? "" : undefined} onMouseDown={(event) => { if ((event.target as Element).closest(".m-build-dock button, .m-round")) event.preventDefault(); }}>
+    // A keyboard that was put away stays away: there the field gives up its cursor, or the tap would bring it back.
+    <div className={`m-thread${swapped ? " is-swapped" : ""}`} data-companion={companion ? "" : undefined} onMouseDown={(event) => { if (document.documentElement.dataset.keyboard && (event.target as Element).closest(".m-build-dock button, .m-round")) event.preventDefault(); }}>
       <Fold open={offlineNotice}><p className="m-banner" role="status"><Roll text={connecting ? "正在重新连接…" : "电脑离线，暂时不能操作"} /></p></Fold>
       <header className="m-thread-head">
         <button type="button" className="m-icon-button" aria-label={isAgent ? "返回父对话" : "返回"} onClick={onBack}><ChevronLeft size={24} strokeWidth={1.75} /></button>
@@ -707,7 +713,7 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
       </header>
       <AnimatedFold open={Boolean(navigationError)}><p className="m-alert m-page-alert" role="alert">{navigationError}</p></AnimatedFold>
       <ThreadHandoffPanel threadId={thread?.id} navigation={handoffNavigation} navigationError={handoffError} />
-      {space === "build" && !opening && arrived ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><Room><MobileBuildPanel companion={<DockCompanion dock={buildDock} holds={shown} away={pane === "build"} />} model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></Room></div> : null}
+      {space === "build" && !opening && arrived ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><Room><MobileBuildPanel lead={placeChip} model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></Room></div> : null}
       {opening ? (
         <div className="m-stage is-opening" key="opening"><Skeleton rows={4} /></div>
       ) : !blank && !arrived ? (
@@ -716,7 +722,7 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
         <div className="m-stage" key="coming" />
       ) : blank ? (
         <div className="m-stage is-blank" hidden={space === "build" && pane === "build"}>
-          <Empty icon={space === "build" ? <Blocks size={24} strokeWidth={1.5} /> : <MessagesSquare size={24} strokeWidth={1.5} />} title={space === "build" ? "想让电脑建造什么？" : "想让电脑做什么？"} hint="工作在电脑上进行，你可以随时回来看。" />
+          <Empty icon={space === "build" ? <Blocks size={24} strokeWidth={1.5} /> : <MessagesSquare size={24} strokeWidth={1.5} />} title={space === "build" ? "想让电脑建造什么？" : "想让电脑做什么？"} hint={space === "build" ? "先说目标。电脑给出方案，你确认后才开工。" : "工作在电脑上进行，你可以随时回来看。"} />
         </div>
       ) : (
         <div className="conversation-stage m-stage" hidden={space === "build" && pane === "build"}>
@@ -750,17 +756,11 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
       )}
       {space === "build" ? <div ref={setBuildDock} className="m-build-dock" /> : null}
       <footer className="m-composer">
+        {space === "chat" ? placeChip : null}
+        <PhoneCompanion holds={shown} dock={buildDock} />
         {thread?.archived ? <p className="m-alert">此对话已归档，可在详情中恢复后继续。</p> : null}
         <Fold open={Boolean(error)}><p className="m-alert" role="alert"><CircleAlert size={16} strokeWidth={1.75} />{error}</p></Fold>
         <AttachmentTray items={attachments} queue={queue} online={online} disabled={sending || buildBusy} />
-        {attachments.length > 0 ? <p className="m-attachment-hint">图片和文件 · 单个最大 10 MB</p> : null}
-        {attachments.some((item) => item.status === "error") ? <p className="m-attachment-hint" role="status">请重试或移除失败的附件后再发送</p> : null}
-        {isNew ? (
-          <button type="button" className="m-place" disabled={sending} aria-label={`在${placeName}开始，点按更换`} onClick={onPlace}>
-            <span><FolderOpen size={15} strokeWidth={1.75} /><b>{placeName}</b><ChevronDown size={12} strokeWidth={2} /></span>
-          </button>
-        ) : null}
-        {space === "chat" ? <PhoneCompanion holds={shown} away={Boolean(thread?.archived || error || attachments.length)} /> : null}
         <div className="m-composer-box">
           <textarea className="m-composer-input" ref={field} rows={1} disabled={buildBusy || thread?.archived} aria-label={running ? "插话" : "发消息"} placeholder={running ? "插话，下个安全点生效" : space === "build" ? "描述建造目标，或向电脑提问" : "发消息"} value={text} onChange={(event) => setText(event.target.value)} onPaste={(event) => {
             const files = Array.from(event.clipboardData.files);
@@ -1223,6 +1223,8 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
   const beginner = useRef(begin);
   beginner.current = begin;
   const onBegin = useCallback((mode: Space, project: ProjectRecord) => beginner.current(mode, { workspace: project.root, projectId: project.id }), []);
+  /** The new-task pill, where there is something to start. */
+  const pill = tab !== "more" && tab !== "projects" && !offlineNotice;
   const title = tab === "now" ? shell.deviceName || "Loom" : TABS.find((entry) => entry.key === tab)?.label;
   return (
     <div className="m-app">
@@ -1248,7 +1250,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
                 key={key}
                 className="m-body"
                 aria-label={label}
-                data-companion={companion && key !== "projects" && key !== "more" ? "" : undefined}
+                data-companion={companion ? "" : undefined}
                 aria-hidden={tab !== key}
                 data-side={Math.sign(index - tabIndex)}
                 ref={(node) => { if (node) pages.current.set(key, node); else pages.current.delete(key); }}
@@ -1269,8 +1271,8 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
           })}
         </main>
         {/* A connection that only blinks takes nothing off the screen: the page would grow and shrink under the finger. */}
-        <PhoneCompanion holds={!open} away={tab === "more" || tab === "projects" || offlineNotice} />
-        <Fold open={tab !== "more" && tab !== "projects" && !offlineNotice}>
+        <PhoneCompanion holds={!open} low={!pill} />
+        <Fold open={pill}>
           <div className="m-new">
             <button type="button" onClick={() => startNew(tab === "build" ? "build" : "chat")}>
               <span><Swap id={`${tab === "build" ? "build" : "task"}${unsent ? ":draft" : ""}`}>{unsent ? `草稿 · ${unsent}` : tab === "build" ? "开始一个建造" : `给${shell.deviceName || "电脑"}一个新任务`}</Swap></span>

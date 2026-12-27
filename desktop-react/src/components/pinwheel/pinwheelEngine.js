@@ -14,8 +14,8 @@ const blank = () => typeof document === 'undefined' ? new OffscreenCanvas(1, 1) 
 const picture = src => { if (typeof Image === 'undefined') return fetch(src).then(r => r.blob()).then(b => createImageBitmap(b)); const i = new Image(); i.src = src; return i.decode().then(() => i); };
 
 /* Nothing is drawn before start(), and that needs a fit(). `awake` says whether anybody may be looking: asked while she is at
-   rest. `onSpot` hears where her disc is, `onOpen` whether she is open, `onFade` how much of her is to be seen. */
-export function createFigure({ canvas, art, calm = false, awake, onSpot, onOpen, onFade }) {
+   rest. `pace`: her pictures a second at rest. `onSpot` hears where her disc is, `onOpen` whether she is open, `onFade` how much of her is to be seen. */
+export function createFigure({ canvas, art, calm = false, awake, pace = { open: 60, folded: 30 }, onSpot, onOpen, onFade }) {
 let shown = -1, spot = [0, 0, 0];
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = t => t * t * (3 - 2 * t);
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
@@ -406,8 +406,8 @@ function tap() { quiet = held = 0; if (!S.on) number(S.n === 56 ? 59 : 56); set(
 
 /* ---------- the clock ---------- */
 // A frame per vsync only while something is being thrown about. At rest she breathes at a fraction of that, while another
-// window is in use not at all, and a still picture (reduced motion) is drawn once. `rest` is the pause between two frames at rest, in milliseconds.
-const REST_MS = { open: 1000 / 60, folded: 1000 / 30 }, LIVELY = 2.4;
+// window is in use not at all, and a still picture (reduced motion) is drawn once.
+const LIVELY = 2.4;
 const count = { frames: 0, ms: 0 };
 let playing = false, loaded = false, hidden = false, raf = 0, timer = 0, last = 0, due = 0, quiet = 0, held = 0;
 const lively = () => S.t < LIVELY || S.alpha !== S.alphaTo;
@@ -428,7 +428,7 @@ function frame(now) {
   // Another window is in use, or the phone lies there untouched: she stops, eyes open, and picks up where she was at the next wake().
   if (!awake() && J.oL.v > .8) { last = 0; return; }
   // Aim at the next beat rather than a fixed pause from here, or every frame would slip by a vsync.
-  const beat = S.on ? REST_MS.open : REST_MS.folded; due = Math.max(due + beat, now + 1);
+  const beat = 1000 / (S.on ? pace.open : pace.folded); due = Math.max(due + beat, now + 1);
   timer = setTimeout(() => { timer = 0; raf = requestAnimationFrame(frame); }, Math.max(0, due - now - 5));
 }
 function pause() { playing = false; cancelAnimationFrame(raf); clearTimeout(timer); raf = timer = last = 0; }

@@ -121,9 +121,12 @@ html[data-loom-surface="mobile"] .m-branch-ports button, html[data-loom-surface=
 /* What a finger scrolls or drags away is a layer of its own from the start (motion.ts). */
 .m-body[data-side="0"], .m-build-stage, .m-stage .transcript-scroll, .m-sheet { will-change: transform; }
 
-/* The companion never slides from one place to another: she goes out and comes in. */
-.pinwheel-perch[data-place="phone"] { transition: opacity var(--loom-dur-base) var(--loom-ease-out); }
-.pinwheel-perch[data-place="phone"][data-aside], html[data-keyboard="rising"] .m-stage:not(.is-blank) ~ .m-composer > .pinwheel-perch { transition: opacity var(--loom-dur-fast-out) var(--loom-ease-exit), visibility 0s linear var(--loom-dur-fast-out); }
+/* The companion is always there: what she stands on changes, and she glides to the next edge. */
+.m-stand[data-glides], .m-shell > .m-stand { transition: translate var(--loom-dur-flow) var(--loom-ease-move); }
+html[data-keyboard] .m-shell > .m-stand { transition: none; }
+.m-build-dock > :not(.m-branches), .m-build-lead { animation: m-fade var(--loom-dur-base) var(--loom-ease-out) backwards; }
+.m-branch-track { transition: opacity var(--loom-dur-base) var(--loom-ease-out); }
+html[data-keyboard] .m-branch-track { transition: opacity var(--loom-dur-fast-out) var(--loom-ease-exit), visibility 0s linear var(--loom-dur-fast-out); }
 .m-switch { transition: background-color var(--loom-dur-fast) var(--loom-ease-out); }
 .m-switch::before { transition: transform var(--loom-dur-base) var(--m-settle), background-color var(--loom-dur-fast) var(--loom-ease-out); }
 

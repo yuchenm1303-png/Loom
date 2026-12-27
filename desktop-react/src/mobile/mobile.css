@@ -213,7 +213,7 @@ html[data-loom-surface="mobile"] .m-round-tool:disabled { opacity: .45; }
 
 /* States */
 .m-empty { flex: 1; min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 32px; text-align: center; }
-.m-empty-icon { width: 56px; height: 56px; margin-bottom: 6px; display: grid; place-items: center; border-radius: var(--m-radius); background: var(--m-surface); color: var(--loom-workspace-secondary); }
+.m-empty-icon { flex: none; width: 56px; height: 56px; margin-bottom: 6px; display: grid; place-items: center; border-radius: var(--m-radius); background: var(--m-surface); color: var(--loom-workspace-secondary); }
 .m-empty strong { font-size: 18px; font-weight: 600; }
 .m-empty p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--loom-workspace-muted); }
 .m-note { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.55; color: var(--loom-workspace-muted); }
@@ -229,17 +229,19 @@ html[data-loom-surface="mobile"] .m-round-tool:disabled { opacity: .45; }
 .m-confirm p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--loom-workspace-secondary); }
 .m-confirm div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 
-/* The pinwheel companion (companion.tsx): a perch without height on the edge she stands on, drawn before what is below
-   that edge, which covers her foot. `--pinwheel-drop`: from the perch down to the edge; `--m-perch`: what she needs above it
-   when open, and so where the text she stands over ends. */
-.pinwheel-perch[data-place="phone"] { z-index: 0; flex: none; width: auto; margin: 0 18px 0 0; --pinwheel-drop: 0px; }
-.pinwheel-perch[data-place="phone"] > .pinwheel { --pinwheel-unit: .15; --pinwheel-past: 12px; max-width: none; }
-.pinwheel-perch[data-place="phone"][data-aside], html[data-keyboard="rising"] .m-stage:not(.is-blank) ~ .m-composer > .pinwheel-perch { opacity: 0; visibility: hidden; }
+/* The pinwheel companion (companion.tsx): a stand without height, moved by `translate` onto the edge she stands on. Her
+   picture ends there, a pixel into what is below it, so it does not matter what that is or how it is drawn. `--m-perch`:
+   what she needs above the edge when open, and so where the text she stands over ends. */
+.m-stand { position: relative; z-index: 0; flex: none; height: 0; }
+.pinwheel-perch[data-place="phone"] { z-index: 0; width: auto; margin: 0 18px 0 0; --pinwheel-drop: 0px; }
+.pinwheel-perch[data-place="phone"] > .pinwheel { --pinwheel-unit: .15; --pinwheel-under: 1px; --pinwheel-past: 12px; max-width: none; }
 /* Her disc lets a finger that scrolls through to the page; a tap is found by tapThrough() in PinwheelCompanion.tsx.
    It is 31px across: a thumb gets the usual 44. */
 .pinwheel-perch[data-place="phone"] > .pinwheel > button { pointer-events: none; }
 .pinwheel-perch[data-place="phone"] > .pinwheel > button::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
-.m-shell > .pinwheel-perch { margin-right: calc(var(--m-gutter) + 22px); --pinwheel-drop: 8px; }
+/* On the pill, which lies 8px below her; without it on the tab bar; with the keyboard up on the keyboard. */
+.m-shell > .m-stand { margin-right: calc(var(--m-gutter) + 4px); translate: 0 8px; }
+.m-shell > .m-stand[data-low], html[data-keyboard="up"] .m-shell > .m-stand { translate: 0 0; }
 .m-body[data-companion] > .m-room { padding-bottom: var(--m-perch); }
 
 /* New task and navigation */
@@ -383,8 +385,8 @@ html[data-loom-surface="mobile"] .m-stage .wv-sheet {
 html[data-loom-surface="mobile"] .m-stage .wv-sheet-output { max-height: min(280px, 40dvh); }
 html[data-loom-surface="mobile"] .m-stage .transcript { width: 100%; max-width: none; margin-inline: 0; padding: 18px 0 var(--m-read-end); gap: 24px; box-sizing: border-box; }
 html[data-loom-surface="mobile"] .m-thread[data-companion] .transcript { padding-bottom: var(--m-perch); }
-/* Over a build she is smaller, and stands a line lower. */
-html[data-loom-surface="mobile"] .m-thread[data-companion] .m-build-stage ~ .m-stage .transcript { padding-bottom: calc(var(--m-perch) - 48px); }
+/* Over a build she is smaller. */
+html[data-loom-surface="mobile"] .m-thread[data-companion] .m-build-stage ~ .m-stage .transcript { padding-bottom: calc(var(--m-perch) - 24px); }
 html[data-loom-surface="mobile"] .conversation-stage[data-has-entries]::before,
 html[data-loom-surface="mobile"] .conversation-stage[data-has-entries]::after { display: none; }
 html[data-loom-surface="mobile"] .m-stage .assistant-message,
@@ -448,15 +450,16 @@ html[data-loom-surface="mobile"] .m-stage .decision-submit svg { flex: none; }
 .m-build-dock, .m-composer { position: relative; }
 .m-build-dock::before, .m-stage + .m-composer::before { content: ""; position: absolute; inset: auto 0 100%; height: 20px; pointer-events: none; background: linear-gradient(to top, var(--loom-canvas), transparent); }
 
-/* She stands on the message box: a perch in the composer's column takes back the gap it adds. */
-.m-composer > .pinwheel-perch { margin-top: -4px; --pinwheel-drop: 4px; }
+/* She stands on the message box or on what lies on it: her stand takes back the gap it adds to the column. */
+.m-composer > .m-stand { margin-top: -4px; translate: 0 4px; }
 /* Composer: the one strong surface of the page, a hairline and a soft lift. The branch rail above it is of the same
    family; the page itself shows between them. It sits clear of the gesture bar, and gives that room back to the keyboard. */
 .m-composer { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px 16px; }
-.m-composer:focus-within { padding-bottom: 8px; }
+html[data-keyboard] .m-composer { padding-bottom: 8px; }
 .m-composer .m-alert { margin-inline: 2px; }
-.m-attachment-tray { min-width: 0; }
-.m-attachment-summary, .m-attachment-hint { margin: 0; padding: 3px 8px 7px; font-size: 12px; color: var(--loom-workspace-muted); }
+/* The room between its rows is not to show above the first: the companion stands on that. */
+.m-attachment-tray { min-width: 0; margin-top: -3px; }
+.m-attachment-summary { margin: 0; padding: 4px 8px 6px; font-size: 12px; color: var(--loom-workspace-muted); }
 .m-attachment-list { display: flex; flex-direction: column; gap: 6px; max-height: min(30dvh, 240px); overflow-y: auto; overscroll-behavior: contain; list-style: none; padding: 0; margin: 0; }
 .m-attachment { display: flex; align-items: center; min-width: 0; gap: 8px; padding: 7px 4px 7px 9px; border: 1px solid var(--loom-workspace-line); border-radius: var(--m-radius-control); background: var(--m-surface); }
 .m-attachment-thumb { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; flex: none; border-radius: var(--m-radius-mark); overflow: hidden; background: var(--loom-workspace-canvas); color: var(--loom-workspace-secondary); }
@@ -481,9 +484,9 @@ html[data-loom-surface="mobile"] .m-place { align-self: flex-start; max-width: 1
 .m-place svg { flex: none; color: var(--loom-workspace-muted); }
 .m-composer-box {
   position: relative; display: flex; flex-direction: column; border-radius: var(--m-radius-sheet); background: var(--m-surface);
-  box-shadow: 0 0 0 1px var(--loom-workspace-line) inset, 0 12px 30px rgba(0, 0, 0, .28);
+  box-shadow: 0 0 0 1px var(--loom-workspace-line) inset, var(--m-float);
 }
-.m-composer-box:focus-within { box-shadow: 0 0 0 1px var(--m-focus) inset, 0 12px 30px rgba(0, 0, 0, .28); }
+.m-composer-box:focus-within { box-shadow: 0 0 0 1px var(--m-focus) inset, var(--m-float); }
 html[data-loom-surface="mobile"] .m-composer-box textarea {
   width: 100%; min-height: 44px; max-height: 132px; box-sizing: border-box; padding: 12px 16px 4px; resize: none;
   border: 0; outline: 0; background: none; font-size: 16px; line-height: 1.45;
@@ -733,17 +736,22 @@ html[data-loom-surface="mobile"] .m-reasoning-options button[aria-checked="true"
 /* Build branches, 2026-11-09. Five tabs that all fit on the rail; a page is one header row, then small-labelled
    groups on the phone's own ladder. What cannot wait rises into the dock as one compact card. */
 .m-branches { position: relative; padding: 0 0 2px; }
+/* The room of what comes once the screen has slid in, so that nothing moves for it. */
+.m-build-dock:empty { height: 90px; }
 html[data-loom-surface="mobile"] .m-build-summary {
   margin: 0; padding: 0 16px; font-size: 12px; line-height: 28px; letter-spacing: .02em; text-align: center;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--loom-workspace-muted);
 }
-/* The companion on the rail, a size smaller; the words beside her get a second line for what they lose in width. */
-.m-branches > .pinwheel-perch > .pinwheel { --pinwheel-unit: .12; }
-.m-branches > .pinwheel-perch > .pinwheel > button::after { inset: -10px; }
+/* Before a build has begun its place is named here, beside the companion, and not on a line of its own below the rail. */
+.m-build-lead { height: 32px; margin-bottom: 4px; padding-right: 182px; display: flex; align-items: center; }
+html[data-loom-surface="mobile"] .m-build-lead .m-place { margin: -6px 0; }
+/* The companion over a build, a size smaller; the words beside her get a second line for what they lose in width. */
+.m-build-dock ~ .m-composer .pinwheel { --pinwheel-unit: .12; }
+.m-build-dock ~ .m-composer .pinwheel > button::after { inset: -10px; }
 html[data-loom-surface="mobile"] .m-thread[data-companion] .m-build-summary { min-height: 28px; max-height: 32px; display: grid; align-items: center; padding: 0 182px 0 8px; line-height: 16px; text-align: left; }
 .m-thread[data-companion] .m-build-summary .tick-text { white-space: normal; }
 .m-build-summary .tick-slot { white-space: pre; }
-.m-branch-track { position: relative; border-radius: var(--m-radius); background: color-mix(in srgb, var(--loom-canvas) 93%, rgb(224, 230, 242)); }
+.m-branch-track { position: relative; border-radius: var(--m-radius); background: var(--m-surface); box-shadow: inset 0 0 0 1px var(--loom-workspace-line); }
 .m-branch-ports { position: relative; display: flex; padding: 4px; }
 html[data-loom-surface="mobile"] .m-branch-ports button {
   position: relative; z-index: 1; flex: 1 1 0; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 5px;
@@ -760,6 +768,7 @@ html[data-loom-surface="mobile"] .m-branch-ports button[aria-expanded="true"] sv
 .m-branch-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; line-height: 1.4; font-weight: 600; }
 .m-branch-head .m-icon-button { color: var(--loom-workspace-muted); }
 .m-branch-content .m-build-panel { gap: 20px; padding-top: 4px; }
+.m-thread[data-companion] .m-branch-content .m-build-panel { padding-bottom: calc(var(--m-perch) - 12px); }
 .m-branch-empty { margin: 0; padding: 40px 24px; text-align: center; font-size: 13px; line-height: 1.6; color: var(--loom-workspace-muted); }
 .m-group-count { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--loom-workspace-muted); }
 .m-group-head:has(.m-icon-button) { min-height: 28px; }
@@ -907,29 +916,27 @@ html[data-loom-surface="mobile"] .m-card.m-model-row:disabled { opacity: .55; }
 
 /* Under a keyboard the lists keep what is searched and what is found. The build rail steps aside as the keyboard sets off. */
 html[data-keyboard="up"] :is(.m-nav, .m-new) { display: none; }
-html[data-keyboard] .m-thread:has(.m-composer-input:focus) :is(.m-branch-track, .m-build-summary) { display: none; }
+/* Out of the way, but still seen for the moment it takes to fade: it leaves the page's height at once. */
+html[data-keyboard] .m-thread:has(.m-composer-input:focus) .m-branch-track { position: absolute; left: 0; right: 0; opacity: 0; visibility: hidden; }
 @media (max-height: 600px) {
   .m-thread:has(.m-composer-input:focus) .m-composer-input { max-height: 96px; }
-  .m-thread:has(.m-composer-input:focus) :is(.m-branch-track, .m-build-summary) { display: none; }
+  .m-thread:has(.m-composer-input:focus) .m-branch-track { position: absolute; left: 0; right: 0; opacity: 0; visibility: hidden; }
   .m-thread:has(.m-composer-input:focus) .m-attachment-list { max-height: 90px; }
-  /* With the keyboard up an approval keeps its command and its two answers; the heading says nothing they do not. */
-  .m-build-dock > .is-wait { padding: 10px; }
-  .m-build-dock > .is-wait:has(.m-approval-item) > .m-wait-title { display: none; }
-  .m-build-dock > .is-wait > h2 + .m-approval-item { margin-top: 0; }
-  .m-build-dock .m-approval-item .m-code { max-height: 54px; }
-  .m-build-dock .m-approval-item > p:not(.m-code) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .m-build-dock .m-approval-item .m-button { min-height: 44px; }
 }
-/* With the keyboard up every line of the page counts: she leaves, but for the page that has nothing on it yet. */
-@media (max-height: 600px) {
-  .m-shell > .pinwheel-perch, .m-build-dock .pinwheel-perch, .m-stage:not(.is-blank) ~ .m-composer > .pinwheel-perch { display: none; }
-  .m-body[data-companion] > .m-room { padding-bottom: 20px; }
-  html[data-loom-surface="mobile"] .m-thread[data-companion] .m-stage ~ .m-stage .transcript, html[data-loom-surface="mobile"] .m-thread[data-companion] .transcript { padding-bottom: var(--m-read-end); }
-  html[data-loom-surface="mobile"] .m-thread[data-companion] .m-build-summary { padding-right: 8px; }
-}
-@media (max-height: 440px) { .m-stage.is-blank ~ .m-composer > .pinwheel-perch { display: none; } }
+/* With the keyboard an approval keeps its command and its two answers; the heading says nothing they do not. From the
+   moment it sets off: on a page made lower the card would shrink once everything has arrived. */
+html[data-keyboard] .m-build-dock > .is-wait { padding: 10px; }
+html[data-keyboard] .m-build-dock > .is-wait:has(.m-approval-item) > .m-wait-title { display: none; }
+html[data-keyboard] .m-build-dock > .is-wait > h2 + .m-approval-item { margin-top: 0; }
+html[data-keyboard] .m-build-dock .m-approval-item .m-code { max-height: 54px; }
+html[data-keyboard] .m-build-dock .m-approval-item > p:not(.m-code) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html[data-keyboard] .m-build-dock .m-approval-item .m-button { min-height: 44px; }
+/* Sideways with the keyboard up there is less page left than she is tall. */
+@media (max-height: 300px) { .m-stand { display: none; } }
 /* Sideways there is no height to share: the page reads, and the dock and composer keep one row each. */
 @media (max-height: 420px) and (orientation: landscape) {
+  .m-build-dock > .is-wait { padding: 10px; }
+  .m-build-dock > .is-wait:has(.m-approval-item) > .m-wait-title { display: none; }
   .m-thread .m-build-summary { display: none; }
   .m-build-dock .m-approval-item { flex-direction: row; align-items: center; }
   .m-build-dock .m-approval-item .m-code { flex: 1; min-width: 0; }
@@ -938,7 +945,11 @@ html[data-keyboard] .m-thread:has(.m-composer-input:focus) :is(.m-branch-track, 
 }
 /* An empty conversation says its one line in whatever room is left. */
 .m-stage .m-empty { min-height: 0; }
-@media (max-height: 600px) { .m-thread:has(.m-build-dock > .is-wait) .m-stage .m-empty-icon { display: none; } }
+/* A new conversation says what it is for in the room it has: what is written, files and a card come first. */
+.m-stage.is-blank { container-type: size; }
+.m-thread[data-companion] .m-stage.is-blank .m-empty { padding-bottom: 60px; }
+@container (max-height: 220px) { .m-stage .m-empty-icon { display: none; } }
+@container (max-height: 150px) { .m-stage .m-empty { visibility: hidden; } }
 
 /* The long goal, 2026-11-08: a state line with a live dot, a spend meter, the objective and the deliverable
    folded to a few lines, phases as segments, and criteria with marks instead of "待完成 ·" prefixes. */

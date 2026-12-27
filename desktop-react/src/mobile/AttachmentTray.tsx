@@ -27,7 +27,6 @@ export function AttachmentTray({ items, queue, online, disabled }: {
   if (selected?.preview) image.current = { source: selected.preview, label: selected.file.name };
   const ready = items.filter((item) => item.status === "ready").length;
   return <><AnimatedFold open={Boolean(items.length)} fade={false}><div className="m-attachment-tray" aria-label="待发送附件">
-    <p className="m-attachment-summary" role="status">{items.length} / 10 个附件 · {fileSize(items.reduce((total, item) => total + item.file.size, 0))} / 50 MB · {ready === items.length ? "已就绪" : `${ready} 个已就绪`}</p>
     <ul className="m-attachment-list">
       <MotionRows items={items} itemKey={item => String(item.id)} as="li">{(item) => {
         const Icon = fileIcon(item.file);
@@ -47,6 +46,7 @@ export function AttachmentTray({ items, queue, online, disabled }: {
         </div>;
       }}</MotionRows>
     </ul>
+    <p className="m-attachment-summary" role="status">{items.length} / 10 个附件 · {fileSize(items.reduce((total, item) => total + item.file.size, 0))} / 50 MB · {ready === items.length ? "已就绪" : `${ready} 个已就绪`}{items.some((item) => item.status === "error") ? "，失败的请重试或移除" : ""}</p>
   </div></AnimatedFold>
     <ImageLightbox open={Boolean(selected?.preview)} source={image.current.source} label={image.current.label} path="" onClose={() => setPreview(null)} />
   </>;

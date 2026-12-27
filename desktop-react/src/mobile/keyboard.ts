@@ -22,14 +22,13 @@ const KEYBOARD_MIN_PX = 120;
 const RESIZE_WAIT_MS = 700;
 /** Closer than this to its end, a conversation is read at its end and stays there. */
 const AT_END_PX = 24;
-/** A page this low gives the companion's place to what is read: the media rule in mobile.css. */
-const LOW_PAGE_PX = 600;
 const EDITABLE = 'textarea, select, input:not([type="checkbox"], [type="radio"], [type="range"])';
 
-type Ride = { element: HTMLElement; animation: Animation; by: number };
+type Ride = { element: HTMLElement; animation: Animation };
 let rides: Ride[] = [];
 let pinned: HTMLElement | null = null;
-let expected: { move: KeyboardMove; at: number; scroller: HTMLElement | null; top: number } | null = null;
+/** `end`: the conversation that was read at its end. */
+let expected: { move: KeyboardMove; at: number; marks: Marks; end: HTMLElement | null } | null = null;
 let timer = 0;
 let tallest = 0;
 let widthOf = 0;
@@ -39,11 +38,13 @@ const root = () => document.documentElement;
 const say = (state: "rising" | "up" | null) => { if (state) root().dataset.keyboard = state; else delete root().dataset.keyboard; };
 const covered = () => tallest - window.innerHeight;
 
-/** Where the field in use lives: a sheet rides as one; a conversation has its box, its rail and what is read. */
-function place(): { sheet: HTMLElement | null; thread: HTMLElement | null } {
+/** Where the field in use lives: a sheet rides as one; a conversation has its box, its rail and what is read; of the
+ *  lists only the companion is moved, whose place the keyboard covers. */
+function place(): { sheet: HTMLElement | null; thread: HTMLElement | null; stand: HTMLElement | null } {
   const inside = field?.isConnected ? field : null;
   const sheet = inside?.closest<HTMLElement>('.m-sheet-host:not([data-phase="exiting"]) > .m-sheet') ?? null;
-  return { sheet, thread: sheet ? null : inside?.closest<HTMLElement>(".m-thread") ?? null };
+  if (sheet) return { sheet, thread: null, stand: null };
+  return { sheet, thread: inside?.closest<HTMLElement>(".m-thread") ?? null, stand: inside?.closest(".m-shell")?.querySelector<HTMLElement>(":scope > .m-stand") ?? null };
 }
 const bottomOf = (thread: HTMLElement) => [...thread.querySelectorAll<HTMLElement>(":scope > .m-build-dock, :scope > .m-composer")];
 const stageOf = (thread: HTMLElement) => thread.querySelector<HTMLElement>(":scope > .m-stage:not([hidden])");
@@ -57,14 +58,6 @@ function contentOf(scroller: HTMLElement): number {
   return last.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop + parseFloat(getComputedStyle(page).paddingBottom);
 }
 
-/** What a conversation keeps free at its end now and will not when `by` px of the page are gone. */
-function givenBack(scroller: HTMLElement, by: number): number {
-  const page = scroller.querySelector(":scope > .transcript");
-  if (!page || window.innerHeight <= LOW_PAGE_PX || window.innerHeight - by > LOW_PAGE_PX) return 0;
-  const style = getComputedStyle(page);
-  return Math.max(0, parseFloat(style.paddingBottom) - (parseFloat(style.getPropertyValue("--m-read-end")) || parseFloat(style.paddingBottom)));
-}
-
 /** Moves `element` from `from` to `to` (px down) along the keyboard's curve, and holds it there. */
 function ride(element: HTMLElement, from: number, to: number, move: KeyboardMove, elapsed = 0): void {
   if (Math.abs(from) < 0.5 && Math.abs(to) < 0.5) return;
@@ -74,11 +67,22 @@ function ride(element: HTMLElement, from: number, to: number, move: KeyboardMove
     { duration: Math.max(1, move.ms), fill: "both", easing: "linear" },
   );
   if (elapsed > 0) animation.currentTime = Math.min(elapsed, Math.max(1, move.ms));
-  rides.push({ element, animation, by: to });
+  rides.push({ element, animation });
 }
-/** How far down each element stands right now. */
-function lifts(): Map<HTMLElement, number> {
-  return new Map(rides.map(({ element }) => [element, new DOMMatrixReadOnly(getComputedStyle(element).transform).m42]));
+type Marks = Map<HTMLElement, number>;
+/** Where everything that rides is seen now, on the screen. The rail leaves the dock and comes back within a ride, and the
+ *  page is resized within one: whatever that does to the layout, each starts from where it was seen. */
+function marks(): Marks {
+  const { sheet, thread, stand } = place();
+  const seen: Marks = new Map();
+  for (const element of [sheet, stand, ...(thread ? bottomOf(thread) : [])]) if (element) seen.set(element, element.getBoundingClientRect().top);
+  const stage = thread && stageOf(thread);
+  if (stage) {
+    const box = stage.getBoundingClientRect(), reader = readerOf(stage);
+    if (reader) seen.set(stage, box.top - reader.scrollTop);
+    else if (stage.classList.contains("is-blank")) seen.set(stage, box.top + box.height / 2);
+  }
+  return seen;
 }
 function letGo(): void {
   window.clearTimeout(timer);
@@ -92,36 +96,38 @@ function waitForResize(ms: number): void {
 }
 
 function rise(move: KeyboardMove, by: number): void {
-  const from = lifts();
+  const before = marks();
   letGo();
-  const { sheet, thread } = place();
   say("rising");
+  const { sheet, thread, stand } = place();
+  const now = marks();
+  const go = (element: HTMLElement, to: number) => ride(element, (before.get(element) ?? 0) - (now.get(element) ?? 0), to, move);
   if (sheet) {
     // One too tall for what will be left is made to fit by the resize; riding it would take its head off the screen.
-    if (sheet.getBoundingClientRect().top - (from.get(sheet) ?? 0) - by > 0) ride(sheet, from.get(sheet) ?? 0, -by, move);
+    if (now.get(sheet)! - by > 0) go(sheet, -by);
   } else if (thread) {
-    for (const element of bottomOf(thread)) ride(element, from.get(element) ?? 0, -by, move);
+    for (const element of bottomOf(thread)) go(element, -by);
     const stage = stageOf(thread);
     const reader = readerOf(stage);
     if (stage && reader && atEnd(reader)) {
-      const pull = Math.max(0, contentOf(reader) - givenBack(reader, by) - (reader.clientHeight - by)) - reader.scrollTop;
-      if (pull > 0) { ride(stage, from.get(stage) ?? 0, -pull, move); pinned = reader; }
-    } else if (stage?.classList.contains("is-blank")) ride(stage, from.get(stage) ?? 0, -by / 2, move);
-  }
+      const pull = Math.max(0, contentOf(reader) - (reader.clientHeight - by)) - reader.scrollTop;
+      if (pull > 0) { go(stage, -pull); pinned = reader; }
+    } else if (stage?.classList.contains("is-blank")) go(stage, -by / 2);
+  } else if (stand) go(stand, window.innerHeight - by - now.get(stand)!); // the bar and the pill are gone with the keyboard up: she stands on its edge
   waitForResize(move.ms);
 }
 
-function fall({ move, at, scroller, top }: NonNullable<typeof expected>, by: number): void {
-  const elapsed = performance.now() - at;
-  const { sheet, thread } = place();
-  if (sheet) { if (sheet.getBoundingClientRect().top - by > 0) ride(sheet, -by, 0, move, elapsed); }
-  else if (thread) {
-    for (const element of bottomOf(thread)) ride(element, -by, 0, move, elapsed);
-    const stage = stageOf(thread);
-    // The browser has already moved a conversation that was at its end down to its new end.
-    if (stage && scroller && readerOf(stage) === scroller) ride(stage, scroller.scrollTop - top, 0, move, elapsed);
-    else if (stage?.classList.contains("is-blank")) ride(stage, -by / 2, 0, move, elapsed);
+/** Everything goes from where it was seen to where it now belongs. */
+function settle(before: Marks, move: KeyboardMove, elapsed = 0): void {
+  for (const [element, at] of marks()) {
+    if (!before.has(element) || (element.matches(".m-sheet") && before.get(element)! <= 0)) continue;
+    ride(element, before.get(element)! - at, 0, move, elapsed);
   }
+}
+function fall({ move, at, marks: before, end }: NonNullable<typeof expected>): void {
+  // The box takes a little more room again: the last line is brought above it now, not on the next frame.
+  if (end) end.scrollTop = end.scrollHeight;
+  settle(before, move, performance.now() - at);
   const mine = rides;
   void Promise.allSettled(mine.map(({ animation }) => animation.finished)).then(() => { if (rides === mine) letGo(); });
 }
@@ -133,17 +139,17 @@ export function followKeyboard(move: KeyboardMove): void {
   if (by > 1) { expected = null; rise(move, by); return; }
   if (by > -1) {
     // It turned round before the page was resized: everything goes back from where it is.
-    const from = lifts();
+    const before = marks();
     letGo();
-    for (const [element, offset] of from) ride(element, offset, 0, move);
     say(covered() > KEYBOARD_MIN_PX ? "up" : null);
+    settle(before, move);
     waitForResize(move.ms);
     return;
   }
   letGo();
   const { thread } = place();
-  const scroller = thread ? readerOf(stageOf(thread)) : null;
-  expected = { move, at: performance.now(), scroller, top: scroller?.scrollTop ?? 0 };
+  const reader = thread && readerOf(stageOf(thread));
+  expected = { move, at: performance.now(), marks: marks(), end: reader && atEnd(reader) ? reader : null };
   waitForResize(move.ms);
 }
 
@@ -166,7 +172,7 @@ export function installKeyboard(): () => void {
     letGo();
     if (reader) reader.scrollTop = reader.scrollHeight;
     say(covered() > KEYBOARD_MIN_PX && document.activeElement?.matches(EDITABLE) ? "up" : null);
-    if (leaving && grown > 1) fall(leaving, grown);
+    if (leaving && grown > 1) fall(leaving);
   };
   document.addEventListener("focusin", focus, true);
   window.addEventListener("resize", resize);

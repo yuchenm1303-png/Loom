@@ -6,6 +6,9 @@ const browser = await chromium.launch({ executablePath: process.env.LOOM_CHROMIU
 const origin = process.env.LOOM_TEST_ORIGIN || "http://127.0.0.1:5199";
 const errors = [];
 const [WIDTH, HEIGHT, KEYBOARD] = [360, 792, 300];
+/** What the message box keeps below itself: clear of the gesture bar, and on the keyboard. */
+const [CLEAR, SNUG] = [16, 8];
+const DOWN = HEIGHT - CLEAR, UP = HEIGHT - KEYBOARD - SNUG;
 async function open(query = "") {
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, hasTouch: true, isMobile: true, colorScheme: "dark" });
   const page = await context.newPage();
@@ -24,16 +27,18 @@ async function read(page, name = /升级 Electron 44/) {
   await page.locator(".m-screen").evaluate((element) => Promise.allSettled(element.getAnimations({ subtree: true }).filter((one) => Number.isFinite(one.effect.getComputedTiming().endTime)).map((one) => one.finished)));
 }
 /** What the Android shell says when the keyboard sets off; `height` is where it will end. */
-const keyboard = (page, height) => page.evaluate((to) => window.__loomShellEvent(JSON.stringify({ type: "keyboard", height: to, ms: 250, curve: [0, 0.5, 0.8, 0.95, 1] })), height);
+// Slower than a keyboard is: a busy machine has to catch it on its way.
+const RIDE_MS = 1500;
+const keyboard = (page, height) => page.evaluate(({ to, ms }) => window.__loomShellEvent(JSON.stringify({ type: "keyboard", height: to, ms, curve: [0, 0.5, 0.8, 0.95, 1] })), { to: height, ms: RIDE_MS });
 const resize = (page, height) => page.setViewportSize({ width: WIDTH, height });
 /** Where the bottom of the page stands at a share of the ride, held still so that a slow machine reads the same. */
-const at = (page, share) => page.evaluate((part) => {
+const at = (page, share) => page.evaluate(({ part, ms }) => {
   const rides = document.getAnimations().filter((one) => one.effect.getKeyframes().some((frame) => /translateY/.test(frame.transform ?? "")) && one.effect.target.matches(".m-composer, .m-build-dock, .m-stage, .m-sheet"));
-  for (const one of rides) { one.pause(); one.currentTime = part * 250; }
+  for (const one of rides) { one.pause(); one.currentTime = part * ms; }
   const last = [...document.querySelectorAll(".m-thread .turn-block")].at(-1);
-  return { rides: rides.length, box: Math.round(document.querySelector(".m-composer").getBoundingClientRect().bottom), text: last ? Math.round(last.getBoundingClientRect().bottom) : null,
+  return { rides: rides.length, box: Math.round(document.querySelector(".m-composer-box").getBoundingClientRect().bottom), text: last ? Math.round(last.getBoundingClientRect().bottom) : null,
     head: Math.round(document.querySelector(".m-thread-head").getBoundingClientRect().top), state: document.documentElement.dataset.keyboard ?? "" };
-}, share);
+}, { part: share, ms: RIDE_MS });
 const release = (page) => page.evaluate(() => { for (const one of document.getAnimations()) if (one.playState === "paused") one.play(); });
 const riding = (page) => page.evaluate(() => document.getAnimations().some((one) => one.effect.target?.matches?.(".m-composer") && one.effect.getKeyframes().some((frame) => /translateY/.test(frame.transform ?? ""))));
 const near = (actual, expected, what, slack = 2) => assert.ok(Math.abs(actual - expected) <= slack, `${what}: ${actual}, expected ${expected}`);
@@ -46,7 +51,7 @@ const checks = {
     const rest = await at(page, 0);
     await keyboard(page, KEYBOARD);
     const [start, half, end] = [await at(page, 0), await at(page, 0.5), await at(page, 1)];
-    near(start.box, rest.box, "it starts from where it is"); near(half.box, HEIGHT - KEYBOARD * 0.8, "on the keyboard's own curve"); near(end.box, HEIGHT - KEYBOARD, "it ends on the keyboard");
+    near(start.box, rest.box, "it starts from where it is"); near(half.box, DOWN + (UP - DOWN) * 0.8, "on the keyboard's own curve"); near(end.box, UP, "it ends on the keyboard");
     assert.ok(end.text - rest.text < -KEYBOARD / 2, "what was read at the end rides along, less the room it had to spare");
     assert.equal(end.head, 0, "the title stays");
     await resize(page, HEIGHT - KEYBOARD);
@@ -58,7 +63,7 @@ const checks = {
     await keyboard(page, 0); await resize(page, HEIGHT);
     await page.waitForFunction(() => document.getAnimations().some((one) => one.effect.target?.matches?.(".m-composer") && one.effect.getKeyframes().some((frame) => /translateY/.test(frame.transform ?? ""))));
     const [high, low] = [await at(page, 0), await at(page, 1)];
-    near(high.box, HEIGHT - KEYBOARD, "it leaves from the keyboard"); near(high.text, settled.text, "and so does the text"); near(low.box, HEIGHT, "to the bottom"); assert.equal(low.state, "");
+    near(high.box, UP, "it leaves from the keyboard"); near(high.text, settled.text, "and so does the text"); near(low.box, DOWN, "to the bottom"); assert.equal(low.state, "");
     await release(page); await page.waitForFunction(() => !document.getAnimations().some((one) => one.effect.target?.matches?.(".m-composer") && one.playState !== "finished" && one.effect.getKeyframes().some((frame) => /translateY/.test(frame.transform ?? ""))));
     return page;
   },
@@ -69,7 +74,7 @@ const checks = {
     const before = await at(page, 0);
     await keyboard(page, KEYBOARD);
     const end = await at(page, 1);
-    near(end.box, HEIGHT - KEYBOARD, "the box rides"); near(end.text, before.text, "the text does not");
+    near(end.box, UP, "the box rides"); near(end.text, before.text, "the text does not");
     await resize(page, HEIGHT - KEYBOARD); await page.waitForFunction(() => document.documentElement.dataset.keyboard === "up");
     near((await at(page, 1)).text, before.text, "nor does the resize move it");
     return page;
@@ -117,7 +122,7 @@ const checks = {
     const page = await open(); await read(page); await field(page).focus();
     await keyboard(page, KEYBOARD); const half = await at(page, 0.5);
     await keyboard(page, 0); const back = await at(page, 0);
-    near(back.box, half.box, "from where it was"); near((await at(page, 1)).box, HEIGHT, "to the bottom");
+    near(back.box, half.box, "from where it was"); near((await at(page, 1)).box, DOWN, "to the bottom");
     return page;
   },
   async "a system that says nothing only resizes the page, and a searched list keeps its room"() {
@@ -131,7 +136,8 @@ const checks = {
   },
   async "sending keeps the field open, focused, and what is written meanwhile"() {
     const page = await open("?latency=500"); await read(page);
-    await field(page).focus(); await page.keyboard.type("第一句");
+    await field(page).focus(); await keyboard(page, KEYBOARD); await resize(page, HEIGHT - KEYBOARD); await page.waitForFunction(() => document.documentElement.dataset.keyboard === "up");
+    await page.keyboard.type("第一句");
     await page.evaluate(() => { window.__lost = 0; const input = document.querySelector(".m-composer-input"); input.addEventListener("blur", () => { window.__lost += 1; }); new MutationObserver(() => { if (input.disabled) window.__lost += 100; }).observe(input, { attributes: true }); });
     await page.getByRole("button", { name: "发送", exact: true }).click();
     await page.waitForFunction(() => document.querySelector(".m-composer-input").value === "");

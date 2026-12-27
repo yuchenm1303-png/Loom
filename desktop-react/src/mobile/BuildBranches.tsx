@@ -94,7 +94,7 @@ export function BuildBranches({
   branch,
   onBranch,
   summary,
-  companion,
+  lead,
   refresh,
   children,
 }: {
@@ -102,8 +102,8 @@ export function BuildBranches({
   branch: BuildBranch | null;
   onBranch(branch: BuildBranch | null): void;
   summary: string;
-  /** Who stands on the rail. */
-  companion?: ReactNode;
+  /** What stands above the rail while there is nothing to sum up yet. */
+  lead?: ReactNode;
   refresh?: { busy: boolean; disabled: boolean; run(): void };
   children: ReactNode;
 }) {
@@ -174,8 +174,7 @@ export function BuildBranches({
       {dock
         ? createPortal(
             <div className="m-branches">
-              <p className="m-build-summary"><TickText value={summary} /></p>
-              {companion}
+              {lead ? <div className="m-build-lead">{lead}</div> : <p className="m-build-summary"><TickText value={summary} /></p>}
               <div className="m-branch-track">
                 <nav
                   ref={rail}

@@ -1,4 +1,4 @@
-// The pinwheel companion on the phone (src/mobile/companion.tsx): where she stands, that the end of every page is clear of her,
+// The pinwheel companion on the phone (src/mobile/companion.tsx): that she always shows and where she stands, that the end of every page is clear of her,
 // that the page scrolls behind her and under a finger that starts on her,
 // that a conversation slides in and out with her, and that she never stops for want of a touch.
 // Usage: node scripts/tests/mobile-companion.mjs [part of a check's name]
@@ -7,6 +7,8 @@ const { chromium } = await import(process.env.LOOM_PLAYWRIGHT_MODULE || "playwri
 const browser = await chromium.launch({ executablePath: process.env.LOOM_CHROMIUM_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
 const origin = process.env.LOOM_TEST_ORIGIN || "http://127.0.0.1:5199";
 const errors = [];
+/** Edges fall between two pixels; less than this nobody sees. */
+const HAIR = .5;
 const PHONE = { width: 390, height: 844 }, KEYBOARD_UP = { width: 390, height: 520 };
 async function open({ query = "", viewport = PHONE, reducedMotion = "no-preference", summoned = true, noThread = false } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, colorScheme: "dark", reducedMotion });
@@ -47,28 +49,33 @@ const look = (page) => page.evaluate((live) => {
   let seen = her.offsetWidth ? 1 : 0;
   for (let node = her; node; node = node.parentElement) { const css = getComputedStyle(node); seen *= css.visibility === "hidden" ? 0 : Number(css.opacity); }
   const perch = her.parentElement, box = her.getBoundingClientRect();
-  const place = perch.closest(".m-branches") ? "rail" : perch.closest(".m-composer") ? "box" : "pill";
-  const under = document.querySelector({ rail: ".m-branch-track", box: ".m-screen .m-composer-box", pill: ".m-new button" }[place])?.getBoundingClientRect() ?? { top: NaN, right: NaN };  // the pill leaves with its page
+  // The topmost thing at the foot of the page: she stands on that, whatever it is.
+  const inScreen = Boolean(perch.closest(".m-screen"));
+  const [place, under] = Object.entries(inScreen
+    ? { card: ".m-build-dock > .is-wait", rail: ".m-branch-track", alert: ".m-composer .m-alert", file: ".m-attachment", box: ".m-composer-box" }
+    : { pill: ".m-shell .m-new button", bar: ".m-nav" })
+    .map(([name, selector]) => [name, [...document.querySelectorAll(selector)].filter((node) => getComputedStyle(node).visibility === "visible").map((node) => node.getBoundingClientRect()).find((box) => box.height)])
+    .find(([, box]) => box) ?? ["keyboard", { top: innerHeight, right: innerWidth }];
   const unit = parseFloat(getComputedStyle(her).getPropertyValue("--pinwheel-unit"));
   const foot = box.bottom - parseFloat(getComputedStyle(her).getPropertyValue("--pinwheel-under"));
   // Measured from the picture: open, she reaches 1340 by 660 drawing units left of and above the end of her set.
   const end = box.right - parseFloat(getComputedStyle(her).getPropertyValue("--pinwheel-past"));
   const reach = { left: end - 1340 * unit, right: end, top: foot - 660 * unit, bottom: foot };
-  const covered = [...document.querySelectorAll('.m-body[data-side="0"] .m-row, .m-body[data-side="0"] .m-wait-card, .m-screen .transcript-scroll :is(p, li, pre, button), .m-build-summary .tick-slot, .m-place > span')]
-    .filter((node) => (place === "pill") === Boolean(node.closest(".m-body")))
+  const covered = [...document.querySelectorAll('.m-body[data-side="0"] .m-row, .m-body[data-side="0"] .m-wait-card, .m-screen .transcript-scroll :is(p, li, pre, button), .m-build-summary .tick-slot, .m-place > span, .m-stage:not([hidden]) .m-empty :is(strong, p)')]
+    .filter((node) => inScreen !== Boolean(node.closest(".m-body")) && getComputedStyle(node).visibility === "visible")
     .filter((node) => { const text = node.getBoundingClientRect(); return text.width && text.right > reach.left && text.left < reach.right && text.bottom > reach.top && text.top < reach.bottom; })
     .map((node) => node.textContent.slice(0, 30));
   const moving = document.querySelector(".m-screen")?.getAnimations().some((animation) => animation.playState === "running") ?? false;
-  return { place, seen, moving, reach, open: her.querySelector("button").getAttribute("aria-pressed") === "true", foot: Math.round((foot - under.top) * 10) / 10, inside: reach.left >= 0 && end <= under.right - 14, covered };
+  return { place, seen, moving, reach, open: her.querySelector("button").getAttribute("aria-pressed") === "true", foot: Math.round((foot - under.top) * 10) / 10 || 0, inside: reach.left >= 0 && end <= under.right - 14, covered };
 }, LIVE);
 const until = async (page, wanted, what) => {
   let now;
   for (let i = 0; i < 60; i += 1) { now = await look(page); if (wanted(now)) { await page.waitForTimeout(60); return look(page); } await page.waitForTimeout(50); }
   assert.fail(`${what}: ${JSON.stringify(now)}`);
 };
-const standing = (place) => (now) => now.place === place && now.seen === 1 && !now.moving;
+const standing = (place) => (now) => now.place === place && now.seen === 1 && !now.moving && Math.abs(now.foot) <= HAIR;  // there, and no longer gliding
 const gone = (now) => now.seen === 0;
-const stands = (now, what) => { assert.equal(now.foot, 0, `${what}: on the edge`); assert.ok(now.inside, `${what}: on its straight part`); assert.deepEqual(now.covered, [], `${what}: covers nothing, even open`); };
+const stands = (now, what) => { assert.ok(Math.abs(now.foot) <= HAIR, `${what}: on the edge (${now.foot})`); assert.ok(now.inside, `${what}: on its straight part`); assert.deepEqual(now.covered, [], `${what}: covers nothing, even open`); };
 /** One frame after another while something happens. */
 const watch = (page) => page.evaluate((live) => {
   window.seen = [];
@@ -217,7 +224,7 @@ const checks = {
     await page.waitForTimeout(400);
     stands(await look(page), "end of the list");
     await tab(page, "项目");
-    await until(page, gone, "without a pill there is no place for her");
+    stands(await until(page, standing("bar"), "without a pill she stands on the tab bar"), "tab bar");
     await tab(page, "对话");
     await until(page, standing("pill"), "on another list");
     return page;
@@ -246,23 +253,33 @@ const checks = {
     return page;
   },
 
-  async "makes way for what waits for an answer, for files and for a branch"() {
+  async "stands on what comes to lie at the foot of the page: a card, files, a branch"() {
     const page = await open();
     await tab(page, "建造");
     await page.waitForTimeout(400);
     await row(page, /Loom 账号页重做/).click();
     await page.locator(".m-build-dock > .is-wait").waitFor();
-    await until(page, gone, "an approval lies on the rail");
+    stands(await until(page, standing("card"), "an approval lies on the rail"), "card");
+    await watch(page);
+    await page.getByRole("button", { name: "仅允许这次", exact: true }).click();
+    stands(await until(page, (now) => standing("rail")(now) && Math.abs(now.foot) <= HAIR, "and is answered"), "rail");
     await back(page);
-    await page.locator(".m-shell:not([inert])").waitFor();
+    await until(page, standing("pill"), "back on the list");
     await page.locator(".m-new button").click();
     await until(page, standing("rail"), "in a new build");
-    await page.getByRole("button", { name: "任务", exact: true }).click();
-    await until(page, gone, "a branch is open");
-    await page.getByRole("button", { name: "任务", exact: true }).click();
-    await until(page, standing("rail"), "and closed");
+    for (const name of ["任务", "运行"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await page.waitForTimeout(400);
+      await page.locator(".m-build-stage").evaluate((node) => { node.scrollTop = 1e6; });
+      await page.waitForTimeout(200);
+      stands(await until(page, standing("rail"), "a branch is open"), name);
+      const reach = (await look(page)).reach;
+      const last = await page.locator(".m-build-panel").evaluate((node) => { const box = node.lastElementChild.getBoundingClientRect(); return box.bottom; });
+      assert.ok(last <= reach.top + 1, `${name}: ends clear of her (${last} above ${reach.top})`);
+    }
     await back(page);
-    await page.locator(".m-shell:not([inert])").waitFor();
+    await back(page);
+    await until(page, standing("pill"), "back on the list");
     await tab(page, "对话");
     await page.waitForTimeout(400);
     await page.locator(".m-new button").click();
@@ -273,27 +290,61 @@ const checks = {
       field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     });
     await page.locator(".m-attachment").waitFor();
-    await until(page, gone, "files lie on the message box");
+    stands(await until(page, (now) => standing("file")(now) && Math.abs(now.foot) <= HAIR, "files lie on the message box"), "file");
+    assert.ok((await frames(page)).every((frame) => frame.shown === 1), "she was there all along");
     return page;
   },
 
-  async "gives the keyboard its room"() {
+  async "rides with the keyboard, and never leaves"() {
     const page = await open();
-    await row(page, /升级 Electron 44/).click();
-    await until(page, standing("box"), "in a conversation");
-    const foot = () => page.locator(".m-screen .transcript").evaluate((node) => getComputedStyle(node).paddingBottom);
-    assert.equal(await foot(), "108px");
-    await page.setViewportSize(KEYBOARD_UP);
-    await until(page, gone, "with the keyboard up");
-    assert.equal(await foot(), "26px", "and the text gets her room");
-    await page.setViewportSize(PHONE);
-    await until(page, standing("box"), "with the keyboard down");
-    await back(page);
-    await page.locator(".m-shell:not([inert])").waitFor();
-    await page.locator(".m-new button").click();
-    await page.setViewportSize(KEYBOARD_UP);
-    await page.waitForTimeout(400);
-    stands(await until(page, standing("box"), "a new task has nothing to cover yet"), "a new task");
+    const keyboard = async (up) => {
+      await page.evaluate((height) => {
+        window.film = [];
+        const frame = () => {
+          const her = document.querySelector(".pinwheel:not([data-still])").getBoundingClientRect(), box = [...document.querySelectorAll(".m-composer-box")].at(-1)?.getBoundingClientRect();
+          window.film.push({ foot: her.bottom - 1, box: box?.top ?? null, width: her.width });
+          window.filming = requestAnimationFrame(frame);
+        };
+        cancelAnimationFrame(window.filming); frame();
+        window.__loomShellEvent(JSON.stringify({ type: "keyboard", height, ms: 250, curve: [0, .5, .8, .95, 1] }));
+      }, up ? PHONE.height - KEYBOARD_UP.height : 0);
+      if (up) await page.waitForTimeout(290);
+      await page.setViewportSize(up ? KEYBOARD_UP : PHONE);
+      await page.waitForTimeout(600);
+      return page.evaluate(() => { cancelAnimationFrame(window.filming); return window.film; });
+    };
+    /** Seen in every frame, on her way between the two ends and never past them. */
+    const rode = (film, what) => {
+      const ends = [film[0].foot, film.at(-1).foot].sort((a, b) => a - b);
+      assert.ok(film.every((frame) => frame.width > 0), `${what}: she is on every frame`);
+      assert.ok(film.every((frame) => frame.foot >= ends[0] - 2 && frame.foot <= ends[1] + 2), `${what}: straight there (${ends}: ${film.map((frame) => Math.round(frame.foot))})`);
+    };
+    for (const [name, open, place] of [
+      ["a list", () => page.locator('.m-body[data-side="0"] input').first().focus(), "keyboard"],
+      ["a conversation", () => row(page, /升级 Electron 44/).click(), "box"],
+      ["a new task", () => page.locator(".m-new button").click(), "box"],
+      ["a new build", () => page.locator(".m-new button").click(), "box"],
+      ["a build with a card", () => row(page, /Loom 账号页重做/).click(), "card"],
+    ]) {
+      const build = name.includes("build");
+      if (name === "a list" || build) await tab(page, build ? "建造" : "对话");
+      await page.waitForTimeout(400);
+      await open();
+      await page.waitForTimeout(1300);
+      if (place !== "keyboard") await page.locator(".m-screen .m-composer-input").focus();
+      const before = await look(page);
+      const up = await keyboard(true);
+      rode(up, `${name}, up`);
+      if (place === "box" && !build) assert.ok(up.every((frame) => Math.abs(frame.foot - frame.box) < 1.5), `${name}: on the box all the way`);
+      const now = await until(page, standing(place), `${name}, with the keyboard up`);
+      if (place === "card") assert.ok(Math.abs(now.foot) <= HAIR); else stands(now, `${name}, with the keyboard up`);
+      rode(await keyboard(false), `${name}, down`);
+      const after = await until(page, standing(before.place), `${name}, with the keyboard down`);
+      assert.ok(Math.abs(after.foot) <= HAIR, `${name}: back where she was`);
+      if (place === "keyboard") { await page.evaluate(() => document.activeElement.blur()); continue; }
+      await back(page);
+      await until(page, standing("pill"), "back on the list");
+    }
     return page;
   },
 
@@ -303,6 +354,8 @@ const checks = {
     await until(page, standing("box"), "in a new task");
     const field = page.locator(".m-screen .m-composer-input");
     await field.focus();
+    await page.evaluate(() => { document.documentElement.dataset.keyboard = "up"; });
+    await page.waitForTimeout(100);
     const box = await disc(page).boundingBox();
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
     const session = await page.context().newCDPSession(page);
@@ -323,6 +376,12 @@ const checks = {
     await page.touchscreen.tap(up.x - 4, up.y + up.height / 2);
     await page.waitForTimeout(150);
     assert.equal((await look(page)).open, false, "a thumb need not hit the disc itself");
+    await page.evaluate(() => { delete document.documentElement.dataset.keyboard; });
+    await page.waitForTimeout(1200);
+    await tapDisc(page);
+    await page.waitForTimeout(150);
+    assert.equal((await look(page)).open, true, "she opens");
+    assert.equal(await field.evaluate((node) => document.activeElement === node), false, "and a keyboard that was put away is not called back");
     return page;
   },
 

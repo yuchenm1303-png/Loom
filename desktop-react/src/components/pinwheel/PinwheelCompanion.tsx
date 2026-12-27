@@ -65,7 +65,13 @@ function tapThrough(hit: HTMLButtonElement): void {
     if (from) event.stopPropagation();
   }, { capture: true, passive: true });
   window.addEventListener("pointercancel", () => { from = undefined; }, { capture: true, passive: true }); // it scrolls
-  window.addEventListener("mousedown", (event) => { if (mine(event)) { event.preventDefault(); event.stopPropagation(); } }, true); // the keyboard stays
+  window.addEventListener("mousedown", (event) => {
+    if (!mine(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // The keyboard stays as it is: up, or put away. A field that kept the cursor would have the tap bring it back.
+    if (!document.documentElement.dataset.keyboard) (document.activeElement as HTMLElement | null)?.blur();
+  }, true);
   window.addEventListener("click", (event) => {
     if (!mine(event)) return;
     from = undefined;
@@ -122,9 +128,9 @@ function leaveStill(stand: HTMLElement, { host }: Figure): void {
 
 /** On the composer: stands right above it in the page's flow, so she follows its edge by layout alone.
  *  In the build space: a corner the hub's cards leave free (buildSeat.ts). The switch between the two is a fade, by CSS.
- *  On the phone (mobile/companion.tsx): `holds` says which of its perches has her, `away` that she should not be seen. */
-export const PinwheelCompanion = memo(function PinwheelCompanion({ place: space = "composer", holds = true, away = false }: {
-  place?: "composer" | "build" | "phone"; holds?: boolean; away?: boolean;
+ *  On the phone (mobile/companion.tsx): `holds` says which of its perches has her. */
+export const PinwheelCompanion = memo(function PinwheelCompanion({ place: space = "composer", holds = true }: {
+  place?: "composer" | "build" | "phone"; holds?: boolean;
 }) {
   const { language } = useI18n();
   const perch = useRef<HTMLDivElement>(null);
@@ -146,7 +152,6 @@ export const PinwheelCompanion = memo(function PinwheelCompanion({ place: space 
       placed.current = next;
       stand.replaceChildren(next.host);
       if (seated.current) void next.controls.start(moved && space === "phone" ? SLIDE_MS : 0);
-      else if (space === "phone") void next.controls.prepare(); // baked while nothing moves, not on the way to where she is seen first
     };
     const leaveSeat = space === "build" ? keepSeat(stand, seat) : undefined;
     if (ready) take(ready, true);
@@ -163,13 +168,11 @@ export const PinwheelCompanion = memo(function PinwheelCompanion({ place: space 
     };
   }, [space, holds]);
 
-  useLayoutEffect(() => { if (space === "phone") seat(!away); }, [space, away]);
-
   useEffect(() => {
     let gone = false;
     void summon().then(({ hit }) => { if (!gone) hit.setAttribute("aria-label", label); }, () => undefined);
     return () => { gone = true; };
   }, [label]);
 
-  return <div ref={perch} className="pinwheel-perch" data-place={space} data-aside={space === "phone" && away ? "" : undefined} />;
+  return <div ref={perch} className="pinwheel-perch" data-place={space} />;
 });
