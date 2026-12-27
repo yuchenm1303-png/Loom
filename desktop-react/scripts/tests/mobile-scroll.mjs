@@ -49,7 +49,7 @@ const drawn = (page) => page.evaluate(() => window.__drawn);
 const box = (page, selector) => ({
   to: (place) => page.locator(selector).last().evaluate((element, place) => { element.scrollTop = place === "end" ? element.scrollHeight : place; }, place),
   at: () => page.locator(selector).last().evaluate((element) => {
-    const room = element.querySelector(":scope > .m-room"), style = getComputedStyle(element);
+    const room = element.querySelector(":scope > .m-room, :scope > .transcript"), style = getComputedStyle(element);
     return { top: Math.round(element.scrollTop), given: room ? new DOMMatrixReadOnly(getComputedStyle(room).transform).m42 : 0, last: Math.round([...element.querySelectorAll("[data-thread], .turn-block")].at(-1)?.getBoundingClientRect().top ?? 0), end: element.scrollHeight - element.clientHeight, height: element.clientHeight,
       free: style.overflowY !== "hidden" && (style.translate ?? "none") === "none" && new DOMMatrixReadOnly(style.transform).m42 === 0 && !element.getAnimations().some((way) => way.playState === "running") };
   }),
@@ -269,6 +269,51 @@ const checks = {
       assert.ok(ran && ran.most > 20 && ran.most < 32 && ran.least > -1 && ran.duration > 200 && ran.duration < 700, JSON.stringify(ran));
       assert.deepEqual([Math.abs(ran.first), Math.abs(ran.last), ran.rest, (await its.at()).top], [0, 0, "none", top]);
     }
+    return page;
+  },
+  async "a conversation gives at its ends too, to a finger and never to what scrolls it by itself"() {
+    const { page } = await open("", { height: 640 });
+    await read(page, /升级 Electron 44/);
+    const told = await page.evaluate(async () => {
+      const element = document.querySelector(".m-screen .transcript-scroll"), text = element.querySelector(":scope > .transcript"), out = { layer: getComputedStyle(text).willChange };
+      const frames = (count) => new Promise((done) => { const next = () => count-- > 0 ? requestAnimationFrame(next) : done(); next(); });
+      const given = () => new DOMMatrixReadOnly(getComputedStyle(text).transform).m42;
+      const home = async () => { for (let more = 0; (text.getAnimations().length || given()) && more < 400; more += 1) await frames(1); await new Promise((done) => setTimeout(done, 150)); };
+      const finger = (type, y) => { const one = new Touch({ identifier: 1, target: text, clientX: 100, clientY: y }); element.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === "touchend" ? [] : [one], changedTouches: [one] })); };
+      let ends = []; window.LoomShell.ends = (...one) => ends.push(one.map(Number));
+      const last = element.scrollHeight - element.clientHeight;
+      for (const [name, way, top] of [["end", 1, last], ["beginning", -1, 0]]) {
+        const it = out[name] = {};
+        element.scrollTop = top; await frames(3); ends = [];
+        finger("touchstart", 300); it.ends = ends[0]; it.told = [top, last - top, 1];
+        window.__loomPull(-way * 200); await new Promise((done) => setTimeout(done, 250)); it.pulled = -way * given(); it.still = element.scrollTop === top;
+        window.__loomPull(null, 0); finger("touchend", 300); await home(); it.after = [given(), element.scrollTop === top];
+        // Frames 16 ms apart, 24 px each and the last cut short: under a finger that then lets go, and with none there at all.
+        const go = (hand) => {
+          const from = Number(document.timeline.currentTime) - 100;
+          let step = 0; Object.defineProperty(document.timeline, "currentTime", { configurable: true, get: () => from + step * 16 });
+          if (hand === "tap") { finger("touchstart", 300); finger("touchend", 300); }
+          if (hand === "flick") finger("touchstart", 300);
+          for (const left of [120, 96, 72, 48, 24, 4, 0]) { step += 1; element.scrollTop = top - way * left; element.dispatchEvent(new Event("scroll")); if (step === 3 && hand === "flick") finger("touchend", 300 - way * 60); }
+          delete document.timeline.currentTime;
+          return Math.max(0, ...text.getAnimations().flatMap((one) => one.effect.getKeyframes().map((key) => -way * new DOMMatrixReadOnly(key.transform).m42)));
+        };
+        for (const hand of ["script", "tap", "flick"]) { it[hand] = go(hand); await home(); }
+      }
+      // Older turns are still to come: the finger is not stopped at a beginning that is none.
+      element.scrollTop = 0; await frames(3); text.dataset.olderPending = "true"; ends = []; finger("touchstart", 300); out.older = ends[0][0]; finger("touchend", 300); delete text.dataset.olderPending;
+      return out;
+    });
+    assert.equal(told.layer, "transform");
+    for (const name of ["end", "beginning"]) {
+      const it = told[name], all = JSON.stringify(it);
+      assert.deepEqual(it.ends.map(Math.round), it.told.map(Math.round), all);
+      assert.ok(it.pulled > 34 && it.pulled < 52 && it.still, `${name}: the picture goes along, the scrolling stays: ${all}`);
+      assert.deepEqual(it.after, [0, true], `${name}: it comes home`);
+      assert.deepEqual([it.script, it.tap], [0, 0], `${name}: what a script scrolls stops at the end: ${all}`);
+      assert.ok(it.flick > 15 && it.flick < 32, `${name}: what a finger threw runs on: ${all}`);
+    }
+    assert.ok(told.older > 1e5, `no end where more is to come: ${told.older}`);
     return page;
   },
   async "a list has the browser's own momentum, and nothing before its beginning or after its end"() {

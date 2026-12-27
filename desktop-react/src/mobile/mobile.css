@@ -339,6 +339,8 @@ html[data-loom-surface="mobile"] .m-icon-button:disabled { opacity: .42; }
 .m-stage { flex: 1; min-height: 0; position: relative; isolation: isolate; display: flex; flex-direction: column; overflow: hidden; border-top: 1px solid var(--loom-workspace-line); }
 html[data-loom-surface="mobile"] .m-stage .transcript-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-inline: var(--m-gutter); scrollbar-gutter: auto; }
 html[data-loom-surface="mobile"] .m-stage .transcript-scroll > * { max-width: none; }
+/* Its picture gives at the ends like that of a list (Room.tsx), on a layer of its own. */
+.m-stage .transcript-scroll > .transcript { will-change: transform; }
 /* Hover chrome has no finger to wake it, and text can be selected and copied directly. */
 html[data-loom-surface="mobile"] .m-stage .message-meta { display: none; }
 /* Its hover bar sticks after a tap, and there is no gutter for it: it showed as a sliver on the screen's edge. */

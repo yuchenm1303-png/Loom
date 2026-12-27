@@ -26,7 +26,7 @@ import { MobileBuildPanel } from "./MobileBuildPanel";
 import { PhoneCompanion, showCompanion, useCompanionShown } from "./companion";
 import { searchThreads, threadOutcome } from "./mobileProjectState";
 import { Drafts, placeToStart, readLastPlace, writeLastPlace, type Place } from "./drafts";
-import { Room } from "./Room";
+import { conversationGives, Room } from "./Room";
 import { SteadyPage, useAtRest } from "./steadyList";
 import { whenStill } from "./still";
 import {
@@ -727,7 +727,7 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
           <Empty icon={space === "build" ? <Blocks size={24} strokeWidth={1.5} /> : <MessagesSquare size={24} strokeWidth={1.5} />} title={space === "build" ? "想让电脑建造什么？" : "想让电脑做什么？"} hint={space === "build" ? "先说目标。电脑给出方案，你确认后才开工。" : "工作在电脑上进行，你可以随时回来看。"} />
         </div>
       ) : (
-        <div className="conversation-stage m-stage" hidden={space === "build" && pane === "build"}>
+        <div ref={conversationGives} className="conversation-stage m-stage" data-more-above={online && loom.hasOlderTurns ? "" : undefined} hidden={space === "build" && pane === "build"}>
           <Transcript
             threadId={thread?.id}
             runtimePhase={loom.modelActivity?.turnId === thread?.currentTurnId ? loom.modelActivity?.phase : undefined}
