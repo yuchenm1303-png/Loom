@@ -1,5 +1,8 @@
 package com.smirel.loom
 
+import androidx.core.graphics.ColorUtils
+import android.graphics.Color
+import android.animation.ValueAnimator
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -73,10 +76,33 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
     /** Asked once, when a file is first added, so the camera can be offered beside the files. */
     private val cameraForPhotos = registerForActivityResult(ActivityResultContracts.RequestPermission()) { openPicker() }
 
+    /** How far the bars are dimmed: 0 the page's own tone, 1 under a sheet's scrim. */
+    private var shade = 0f
+    private var shading: ValueAnimator? = null
+    private var barTone = 0
+    private var scrimTone = 0
+
+    private fun paintShade() {
+        window.statusBarColor = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(scrimTone, (Color.alpha(scrimTone) * shade).toInt()), barTone)
+    }
+
+    /** The status bar is outside the page, so it is dimmed here, on the clock the page's own scrim takes. */
+    private fun shadeBars(on: Boolean, ms: Long) {
+        shading?.cancel()
+        shading = ValueAnimator.ofFloat(shade, if (on) 1f else 0f).apply {
+            duration = ms.coerceIn(0L, 600L)
+            addUpdateListener { shade = it.animatedValue as Float; paintShade() }
+            start()
+        }
+    }
+
     /** The bars and what shows behind the page, in the page's own tone. */
     private fun paintBars(light: Boolean) {
         val tone = ContextCompat.getColor(this, if (light) R.color.canvas_light else R.color.canvas)
-        window.statusBarColor = tone
+        barTone = tone
+        // The page's --m-scrim, light and dark.
+        scrimTone = if (light) Color.argb(87, 20, 24, 34) else Color.argb(158, 4, 5, 8)
+        paintShade()
         window.navigationBarColor = tone
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = light
@@ -103,6 +129,7 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
     }
 
     private fun loadPage() {
+        shadeBars(false, 0L)
         web.clearCache(false)
         web.loadUrl(PAGE_URL)
         main.removeCallbacks(judgePage)
@@ -600,6 +627,11 @@ class MainActivity : AppCompatActivity(), Relay.Listener {
                 Choices.setLight(this@MainActivity, light)
                 paintBars(light)
             }
+        }
+
+        @JavascriptInterface
+        fun setShade(on: Boolean, ms: Int) {
+            main.post { shadeBars(on, ms.toLong()) }
         }
 
         @JavascriptInterface

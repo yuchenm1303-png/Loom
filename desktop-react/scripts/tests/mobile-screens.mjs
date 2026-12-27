@@ -80,7 +80,7 @@ await home.waitForTimeout(300);
 await shot(home, "05-more");
 await home.getByText("连接记录").first().click();
 await shot(home, "15-connection-log");
-await home.locator(".m-scrim").click();
+await home.locator(".m-scrim").click({ position: { x: 20, y: 20 } });
 await home.locator(".m-nav button").nth(0).click();
 await home.locator(".m-wait-card").click();
 await home.waitForTimeout(1200);
@@ -89,7 +89,7 @@ await home.locator(".transcript-scroll").evaluate((element) => { element.scrollT
 await shot(home, "07-thread-top");
 await home.locator(".m-chip").click();
 await shot(home, "08-controls");
-await home.locator(".m-scrim").click();
+await home.locator(".m-scrim").click({ position: { x: 20, y: 20 } });
 await home.locator(".m-composer textarea").fill("先别推，再跑一遍测试，然后把结果告诉我。这段话长一点，用来看输入框增高之后的样子。");
 await shot(home, "09-composing");
 await home.context().close();

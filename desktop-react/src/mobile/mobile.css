@@ -507,9 +507,10 @@ html[data-loom-surface="mobile"] .m-round.is-send:disabled svg { translate: -1.5
 
 /* Bottom sheets: a grip, a title row with its close, then the content. */
 .m-sheet-host { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end; }
-html[data-loom-surface="mobile"] .m-scrim { flex: 1; min-height: 72px; background: var(--m-scrim); }
+/* The whole screen, behind the sheet: dimming only what is above it left a hard-edged dark block while it rose. */
+html[data-loom-surface="mobile"] .m-scrim { position: absolute; inset: 0; background: var(--m-scrim); }
 .m-sheet {
-  max-height: 88%; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; margin-top: -20px;
+  position: relative; max-height: 88%; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; margin-top: -20px;
   padding: 0 var(--m-gutter) calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px;
   border-radius: var(--m-radius-sheet) var(--m-radius-sheet) 0 0; background: var(--m-sheet); box-shadow: 0 -1px 0 var(--loom-workspace-line), 0 64px 0 var(--m-sheet);
 }

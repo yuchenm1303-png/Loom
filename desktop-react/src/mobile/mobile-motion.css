@@ -60,14 +60,23 @@ html[data-loom-surface="mobile"] {
 html[data-loom-surface="mobile"] .m-scrim { opacity: calc(1 - var(--m-sheet-pull, 0) * .85); transition: opacity var(--loom-dur-base) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-sheet-host[data-from] > .m-scrim { opacity: 0; transition: none; }
 html[data-loom-surface="mobile"] [data-phase="exiting"] > .m-scrim { opacity: 0; transition: opacity var(--m-fall, var(--loom-dur-flow-out)) var(--loom-ease-exit); }
-.m-sheet { transform: translateY(0); transition: transform var(--loom-dur-panel) var(--m-settle); }
+.m-sheet { transform: translateY(0); transition: transform var(--loom-dur-slow) var(--m-soft); }
 /* On its way out it is no longer in the way: the next tap is for what is behind it. */
 .m-sheet-host[data-phase="exiting"] { pointer-events: none; }
 [data-phase="exiting"] > .m-sheet { transform: translateY(100%); transition: transform var(--m-fall, var(--loom-dur-flow-out)) var(--loom-ease-exit); }
 .m-sheet-host[data-from] > .m-sheet { transform: translateY(100%); transition: none; }
 .m-sheet-host[data-drag] > .m-sheet, html[data-loom-surface="mobile"] .m-sheet-host[data-drag] > .m-scrim { transition: none; }
 .m-sheet-head { touch-action: none; }
-.m-grip { transition: background-color var(--loom-dur-fast) var(--loom-ease-out); }
+.m-grip { transition: background-color var(--loom-dur-fast) var(--loom-ease-out), scale var(--loom-dur-slow) var(--m-lively); }
+.m-sheet-host[data-from] .m-grip { scale: .4 1; transition: none; }
+/* What it holds follows the panel in, one after the other: it lands, and they are still arriving. */
+.m-sheet > :not(.m-sheet-head), .m-sheet-head > :not(.m-grip) { animation: m-sheet-follow var(--loom-dur-slow) var(--m-soft) backwards; }
+.m-sheet-head > h2 { animation-delay: var(--loom-stagger); }
+.m-sheet-head > button { animation-delay: calc(var(--loom-stagger) * 2); }
+.m-sheet > :nth-child(2) { animation-delay: calc(var(--loom-stagger) * 2); }
+.m-sheet > :nth-child(3) { animation-delay: calc(var(--loom-stagger) * 3); }
+.m-sheet > :nth-child(4) { animation-delay: calc(var(--loom-stagger) * 4); }
+.m-sheet > :nth-child(n+5) { animation-delay: calc(var(--loom-stagger) * 5); }
 .m-sheet-host[data-drag] .m-grip { background: var(--loom-workspace-muted); }
 
 /* Marks -------------------------------------------------------------------------------------------------- */
@@ -185,6 +194,7 @@ html[data-loom-surface="mobile"] .m-stage .inline-thinking .thinking-shimmer {
 }
 
 @keyframes m-fade { from { opacity: 0; } }
+@keyframes m-sheet-follow { from { opacity: .35; translate: 0 22px; } }
 @keyframes m-fade-away { to { opacity: 0; } }
 @keyframes m-pill-lift { from { opacity: 0; transform: translate(-50%, 10px); } }
 @keyframes m-pill-drop { to { opacity: 0; transform: translate(-50%, 10px); } }

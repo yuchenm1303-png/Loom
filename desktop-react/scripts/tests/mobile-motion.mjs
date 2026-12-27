@@ -151,6 +151,9 @@ await page.waitForTimeout(1000);
 const rising = await sample(page, ".m-sheet", top, `() => document.querySelector(".m-chip").click()`);
 check(distinct(rising) > 5, "a sheet rises", `in ${distinct(rising)} steps`);
 if (film) await page.screenshot({ path: path.join(film, "sheet.png") });
+// Dimming only what is above the sheet left a hard-edged dark block while it rose.
+const dim = await page.locator(".m-scrim").evaluate((element) => { const box = element.getBoundingClientRect(); return [box.top, box.left, innerWidth - box.width, innerHeight - box.height]; });
+check(dim.every((value) => Math.abs(value) < 1), "the scrim is behind the whole sheet, not only above it", JSON.stringify(dim));
 await page.evaluate(() => { window.auditSheet = document.querySelector('.m-sheet'); document.querySelector('.m-scrim').click(); });
 await page.waitForTimeout(70);
 const reversedSheet = await page.evaluate(async () => {

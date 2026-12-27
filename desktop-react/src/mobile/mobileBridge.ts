@@ -95,6 +95,8 @@ export type LoomShell = {
   setStayConnected?(on: boolean): void;
   setAppLock?(on: boolean): void;
   setLightBars?(light: boolean): void;
+  /** Dims the system bars along with the page while a sheet is up; the page cannot paint there. */
+  setShade?(on: boolean, ms: number): void;
   openNotificationSettings?(): void;
   requestBatteryExemption?(): void;
   openAutostartSettings?(): void;

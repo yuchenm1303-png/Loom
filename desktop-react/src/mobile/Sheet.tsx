@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { RETAIN } from "../motion/tokens";
+import { DUR, DUR_OUT, RETAIN } from "../motion/tokens";
 import { useMotionPresence } from "../motion/useMotionPresence";
 import { playEntrance, useSheetDrag } from "./motion";
 
@@ -42,6 +42,7 @@ export function Sheet({ open, label, title, close = "完成", tall, onClose, chi
     if (!open) return;
     const own = Symbol();
     stack.push(own);
+    if (stack.length === 1) window.LoomShell?.setShade?.(true, DUR.base);
     const back = (event: Event) => {
       if (stack[stack.length - 1] !== own) return;
       event.preventDefault();
@@ -52,6 +53,7 @@ export function Sheet({ open, label, title, close = "完成", tall, onClose, chi
     return () => {
       window.removeEventListener("loom:mobile-back", back, true);
       stack.splice(stack.indexOf(own), 1);
+      if (!stack.length) window.LoomShell?.setShade?.(false, DUR_OUT.flow);
     };
   }, [open, dismiss]);
   if (!mounted) return null;
