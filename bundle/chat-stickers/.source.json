@@ -1,0 +1,29 @@
+{
+  "schema": "loom_chat_stickers_v1",
+  "sourceRepository": "yuchenm1303-png/yuchen1303.github.io",
+  "sourceCommit": "e04ffe3bee59a376eb61286fb3d0da2d2e3c7fe3",
+  "sourcePath": "ai-ledger-android/app/src/main/assets/inline_stickers_v1.zip",
+  "sourceBlobSha": "a316dba7246c03e280101b683f2ae9f1434b5fd9",
+  "count": 19,
+  "files": {
+    "joy_burst": "3a4daf0c6690c731fe5bddc88e3ef4310aedb3847c1a268666cfc5193eeb1f9d",
+    "affection_hug": "0c2b9ca98bb45f8f0dddb4464f46d89ce759bdecec4cb645d0f8de75b98bdeed",
+    "health_check": "045fec0fff7ed9d70b5a7f3242eea167dfa511f7805dc2ccf5e7d375e0bb2580",
+    "thinking_soft": "43611678de3425284f6a725dcacc7954ee821e5a471fbdb2bebbd4c9305e8707",
+    "cheer_power": "e880e3b48722d2f7c976132596cc41f7d08f5ea8e1c09fb58f9e64ae331b56f7",
+    "pout_no": "266ff304635e66788549dfd23e285537dce639e9bdc04974324a04801dc37f90",
+    "comfort_friend": "7a5cff319dd0fe9db484b91578896c7bf4f02c0d9f8915906c5ecd85724e8317",
+    "red_packet_congrats": "ef7a2d86cba48e8d928683fa06410ef0c43aa10da72fc9a91a21ca987118c15e",
+    "gift_for_you": "ab20b7a0f2476e8c16c8410089717edb3b238c9931ea6dcae3a1273bc7662d83",
+    "sparkle_excited": "e6ef5d241148e494636cc17d504ec8011fc37e6ad9699945bebfaef615cfaa75",
+    "soft_smile": "bbe0dd5d59915a9931a6a42ad7ee814b6170c60b613071494ae4a0938cd671d0",
+    "got_it_point": "c963f87b638697baa8e4a47ad4f5783742acdadb9bd0ba3098cddd7fac6b84f2",
+    "heart_thanks": "fced1469cb018629992966174dedee69c5133167925a5e6ff2df8326c2cb49dd",
+    "confident_ready": "528b42fa23cb6f0f1aaba83e550a65ebe2b0c1dfa8de4bc00cd58a078f479efd",
+    "playful_wink": "c156c1f149952ca932c7913346acdd85c83de5f8b850f7537371ff8c9adb2763",
+    "confused_study": "eda66324107d5cbed6e10f81638ce99b53024cc440cac91275d95818447c0a85",
+    "confirm_yes": "666ecb7b01851a96fe6c4fbbb8acc9a9271456615a43de385031e08cc5228ff5",
+    "idea_drawing": "4bec31e92be5f4191f019e0885c7f64a762e1a9d52b1b63d0c3f5e1d2377c0d7",
+    "reject_no": "64f272a1704e33bdf01ec0a0d2e6ac462eb50fdf5dffec47830830796752546a"
+  }
+}
