@@ -252,7 +252,7 @@ html[data-loom-surface="mobile"] .m-new button {
    the glyph under it is the solid one (tabIcons.tsx). It is clipped to the bar, so a spring that runs past an end
    presses into the wall. */
 .m-nav {
-  position: relative; flex: none; height: 62px; margin: 0 var(--m-gutter) 8px; padding: 4px; box-sizing: border-box; overflow: clip;
+  position: relative; flex: none; height: 62px; margin: 0 var(--m-gutter) 12px; padding: 4px; box-sizing: border-box; overflow: clip;
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-radius: 999px; background: var(--m-surface);
   box-shadow: inset 0 0 0 1px var(--loom-workspace-line), var(--m-float);
 }
