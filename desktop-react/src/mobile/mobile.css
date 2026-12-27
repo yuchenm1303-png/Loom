@@ -140,6 +140,10 @@ html[data-loom-surface="mobile"] button:focus-visible, html[data-loom-surface="m
 .m-group h2.is-run { color: var(--m-run); }
 .m-rows { display: flex; flex: none; flex-direction: column; overflow: hidden; border-radius: var(--m-radius); background: var(--m-surface); }
 .m-rows > * { flex-shrink: 0; }
+/* The rows at the ends have the card's corners themselves, and so does the wash of a press on them: the phone's web view
+   loses a rounded clip while something under it fades, and a row left to the clip turned square on every tap. */
+.m-rows > :is(.m-row, .m-choice):first-child, .m-rows > .m-motion-row:first-child .m-row { border-top-left-radius: var(--m-radius); border-top-right-radius: var(--m-radius); }
+.m-rows > :is(.m-row, .m-choice):last-child, .m-rows > .m-motion-row:last-child .m-row { border-bottom-left-radius: var(--m-radius); border-bottom-right-radius: var(--m-radius); }
 /* Hairlines start after the leading mark, as a list's own grouping does. */
 html[data-loom-surface="mobile"] .m-rows > :where(:not(:first-child)) { border-top: 1px solid var(--loom-workspace-line); }
 .m-rows-note { margin: 0; padding: 16px; font-size: 14px; color: var(--loom-workspace-muted); }
@@ -532,7 +536,7 @@ html[data-loom-surface="mobile"] .m-scrim { position: absolute; inset: 0; backgr
 .m-update-head small { color: var(--loom-workspace-muted); }
 .m-update-mark { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--m-radius-sheet); background: var(--m-fill-strong); }
 .m-update-notes { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; max-height: 30vh; overflow-y: auto; }
-.m-sheet-head { position: sticky; top: 0; z-index: 1; flex: none; margin: 0 calc(var(--m-gutter) * -1) 2px; padding: 8px 8px 4px var(--m-gutter); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; background: var(--m-sheet); }
+.m-sheet-head { position: sticky; top: 0; z-index: 1; flex: none; margin: 0 calc(var(--m-gutter) * -1) 2px; padding: 8px 8px 4px var(--m-gutter); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: var(--m-radius-sheet) var(--m-radius-sheet) 0 0; background: var(--m-sheet); }
 .m-grip { grid-column: 1 / -1; justify-self: center; width: 36px; height: 4px; margin-bottom: 6px; border-radius: 999px; background: var(--m-grip); }
 .m-sheet-head h2 { min-width: 0; margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 html[data-loom-surface="mobile"] .m-sheet-close { min-height: 44px; min-width: 60px; padding: 0 10px; font-size: 15px; font-weight: 600; color: var(--m-run); }

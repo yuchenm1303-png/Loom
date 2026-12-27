@@ -142,6 +142,20 @@ const checks = {
     assert.equal(await page.evaluate(() => window.__lost), 0, "the keyboard never had a reason to leave");
     return page;
   },
+  async "a sheet and its cards are round of themselves, not only by a clip the phone's web view can lose on a tap"() {
+    const page = await open(); await read(page);
+    await page.locator(".m-chip").click(); await page.locator(".m-sheet .m-choice").first().waitFor();
+    const corners = await page.evaluate(() => {
+      const of = (element, pseudo) => { const style = getComputedStyle(element, pseudo); return [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].join(" "); };
+      const sheet = document.querySelector(".m-sheet"), card = sheet.querySelector(".m-rows"), rows = [...card.querySelectorAll(".m-choice")];
+      return { sheet: of(sheet), head: of(sheet.querySelector(".m-sheet-head")), card: of(card), first: of(rows[0], "::after"), middle: of(rows[1], "::after"), last: of(rows.at(-1), "::after") };
+    });
+    const round = corners.card.split(" ")[0];
+    assert.notEqual(round, "0px");
+    assert.equal(corners.head, corners.sheet, "the title row covers the sheet's top corners");
+    assert.deepEqual([corners.first, corners.middle, corners.last], [`${round} ${round} 0px 0px`, "0px 0px 0px 0px", `0px 0px ${round} ${round}`], "the wash of a press");
+    return page;
+  },
   async "a permission stands the moment it is chosen, goes back if refused, and is there before the next message"() {
     const page = await open("?latency=600"); await read(page);
     const sheet = page.getByRole("dialog"), choice = (name) => sheet.getByRole("radio", { name });

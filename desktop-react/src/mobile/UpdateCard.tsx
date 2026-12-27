@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { Download } from "../components/icons";
 import { installUpdate } from "./mobileBridge";
 import { useUpdate } from "./PhoneSettings";
 import { Sheet } from "./Sheet";
