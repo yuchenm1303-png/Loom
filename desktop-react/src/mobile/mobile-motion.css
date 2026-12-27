@@ -36,7 +36,7 @@ html[data-loom-surface="mobile"] {
 .m-screen[data-phase="exiting"] { transform: translateX(100%); transition: transform var(--loom-dur-flow-out) var(--loom-ease-exit); }
 .m-screen[data-from] { transform: translateX(100%); transition: none; }
 /* Another conversation opened on the same screen (a sub-agent): the screen stays, its content changes. */
-.m-thread.is-swapped { animation: m-fade var(--loom-dur-base) var(--loom-ease-out); }
+.m-thread.is-swapped { animation: m-return var(--loom-dur-base) var(--loom-ease-out); }
 
 /* Pages -------------------------------------------------------------------------------------------------- */
 /* The tap is answered on its own frame: the page that comes does not wait for the one that goes.
@@ -49,15 +49,21 @@ html[data-loom-surface="mobile"] {
 .m-body[data-side="1"] { transform: translateX(var(--m-page-shift)); }
 /* What was loading gives way to the list in one breath; a tab chosen for the first time has its own arrival. */
 .m-room > * { animation: m-fade var(--loom-dur-fast) var(--loom-ease-out) backwards; }
-.m-project-view { animation: m-fade var(--loom-dur-base) var(--loom-ease-out) backwards; }
+/* A project is gone into from the right and left the same way. What arrives starts part of the way there: the other
+   view is taken away on that frame, and from nothing the page blinked empty between the two. */
+.m-project-view { animation: m-arrive var(--loom-dur-base) var(--loom-ease-out) backwards; }
+.m-project-view.is-returned { --m-arrive-way: -1; }
+@keyframes m-arrive { from { opacity: .4; transform: translateX(calc(var(--m-page-shift) * var(--m-arrive-way, 1))); } }
 /* Words that change in place blur across: the old go while the new come up over them (keyframes in crossfade.css). */
-.m-swap-face.is-fresh { animation: loom-roll-rise var(--loom-dur-slow) linear 90ms backwards; }
+.m-swap-face.is-fresh { animation: loom-roll-rise var(--loom-dur-slow) linear backwards; }
 .m-swap-face.is-leaving { animation: loom-roll-away var(--loom-dur-press) var(--loom-ease-exit) forwards; }
 .m-motion-value { display: inline-block; min-width: 0; max-width: 100%; }
 .m-empty, .m-offline, .m-note, .m-pair { animation: m-fade var(--loom-dur-base) var(--loom-ease-out) backwards; }
 .m-sheet .m-note { animation: none; }
-/* What was loading gives way to what loaded; the same fade answers a pane coming back from `hidden`. */
-.m-stage { animation: m-fade var(--loom-dur-base) var(--loom-ease-out) backwards; }
+/* What was loading gives way to what loaded; the same fade answers a pane coming back from `hidden`. It starts part
+   of the way there: the branch that was over the conversation is gone on that frame. */
+.m-stage { animation: m-return var(--loom-dur-base) var(--loom-ease-out) backwards; }
+@keyframes m-return { from { opacity: .4; } }
 
 /* Sheets ------------------------------------------------------------------------------------------------- */
 html[data-loom-surface="mobile"] .m-scrim { opacity: calc(1 - var(--m-sheet-pull, 0) * .85); transition: opacity var(--loom-dur-base) var(--loom-ease-out); }
@@ -100,7 +106,13 @@ html[data-loom-surface="mobile"] .m-approval-jump[data-phase="exiting"] { animat
 .m-pair-steps li:nth-child(2) { animation-delay: var(--loom-stagger); }
 .m-pair-steps li:nth-child(3) { animation-delay: calc(var(--loom-stagger) * 2); }
 .m-branch-capsule { transition: opacity var(--loom-dur-fast) var(--loom-ease-out); }
-.m-branch-body { animation: m-fade var(--loom-dur-base) var(--loom-ease-out) backwards; }
+/* One branch gives way to the next from the side its tab is on, and like a project never from nothing. */
+.m-branch-body { --m-arrive-way: 0; animation: m-arrive var(--loom-dur-base) var(--loom-ease-out) backwards; }
+.m-branch-body[data-way="1"] { --m-arrive-way: 1; }
+.m-branch-body[data-way="-1"] { --m-arrive-way: -1; }
+/* Showing a pane again starts every entrance in it over, and one from nothing inside another left the page blank for
+   the first frames. What is inside arrives with the pane: it has no arrival of its own. */
+.m-build-stage .m-branch-content, .m-branch-body .m-note, .m-stage .m-empty, .m-thread.is-swapped .m-stage { animation: none; }
 html[data-loom-surface="mobile"] .m-branch-ports button, html[data-loom-surface="mobile"] .m-branch-ports button svg { transition: color var(--loom-dur-fast) var(--loom-ease-out); }
 .m-meter > i, .m-goal-bar span { transition: transform var(--loom-dur-slow) var(--loom-ease-out); }
 .m-goal-phases li, .m-goal-mark { transition: background-color var(--loom-dur-base) var(--loom-ease-out), color var(--loom-dur-base) var(--loom-ease-out); }
@@ -184,6 +196,10 @@ html[data-loom-surface="mobile"] .m-round-tool[aria-busy="true"] svg { animation
 
 /* The shared transcript, on the phone ----------------------------------------------------------------------- */
 html[data-loom-surface="mobile"] .m-stage .approval-card { animation: m-fade var(--loom-dur-base) var(--loom-ease-out); }
+/* What was there when the conversation was opened did not just arrive: it stands in its place as the screen slides
+   in. Grown from nothing afterwards, a waiting approval pushed the whole page up once you had already arrived. */
+html[data-loom-surface="mobile"] .m-stage [data-restored]:is(.entry-approval, .entry-error, .entry-sub-agent-workspace),
+html[data-loom-surface="mobile"] .m-stage [data-restored] :is(.entry-body, .approval-card, .markdown-body) { animation: none; }
 html[data-loom-surface="mobile"] .m-stage .wv-row.is-executing .wv-verb { animation: none; }
 html[data-loom-surface="mobile"] .m-stage .wv-row.is-executing .wv-halo { animation: none; }
 html[data-loom-surface="mobile"] .m-stage .wv-sub.is-tail .wv-sub-text { animation: none; }

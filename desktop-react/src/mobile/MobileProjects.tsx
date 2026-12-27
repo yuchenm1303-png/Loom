@@ -117,6 +117,9 @@ export const MobileProjects = memo(function MobileProjects({
   // The list and a project share the tab's one scroller: a project opens at its top, and the list comes back where it was.
   const view = useRef<HTMLDivElement>(null);
   const listTop = useRef(0);
+  // The list arrives from the other side once a project has been gone into (mobile-motion.css).
+  const wentIn = useRef(false);
+  if (project) wentIn.current = true;
   const choose = (id: string) => {
     if (!selected) listTop.current = view.current?.closest(".m-body")?.scrollTop ?? 0;
     setSelected(id);
@@ -375,7 +378,7 @@ export const MobileProjects = memo(function MobileProjects({
         .includes(query.trim().toLowerCase()),
   );
   return (
-    <div ref={view} className="m-project-library" data-back={(active && adding) || undefined}>
+    <div ref={view} className={wentIn.current ? "m-project-library m-project-view is-returned" : "m-project-library"} data-back={(active && adding) || undefined}>
       <div className="m-toolbar-row">
         <SearchField value={query} onChange={setQuery} label="搜索项目或对话" placeholder="项目名或目录" />
       </div>

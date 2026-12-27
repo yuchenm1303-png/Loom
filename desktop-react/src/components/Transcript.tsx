@@ -1005,6 +1005,9 @@ function Sequence({
   // drops for one unpainted render. Latch it: a sequence that was live stays a live layout until it unmounts,
   // which is when the process has folded. A finished turn's log opened later is a fresh mount and starts open.
   const [liveLayout, setLiveLayout] = useState(collapseEnded);
+  // Records that were here when the conversation was opened did not just arrive (marked for the entrance rules).
+  const history = useContext(TranscriptHistoryContext);
+  const restoredMark = (id?: string) => (id && history.has(id) ? "true" : undefined);
   if (collapseEnded && !liveLayout) setLiveLayout(true);
   const subAgentItems = useMemo(() => items.filter(isSubAgentToolItem), [items]);
   const visibleItems = useMemo(
@@ -1119,7 +1122,7 @@ function Sequence({
     <LiveSequenceContext.Provider value={active}>
       {subAgentItems.length ? (
         envelope("sub-agent-workspace", subAgentItems.map(item => item.id),
-        <div className="transcript-entry entry-sub-agent-workspace">
+        <div className="transcript-entry entry-sub-agent-workspace" data-restored={restoredMark(subAgentItems[0]?.id)}>
           <div className="entry-body"><SubAgentActivityNotice items={subAgentItems} /></div>
         </div>
         )
@@ -1146,6 +1149,7 @@ function Sequence({
           <div
             className={`transcript-entry entry-${block.item.type} ${active ? "has-lifecycle-motion" : ""} ${isSteeringUserMessage(block.item) ? "entry-steering-user" : ""} ${block.item.leaving ? "is-leaving" : ""} ${isLeadNote(block.item) ? `wv-note is-lead ${block.item.id === latestAssistantId ? "is-latest" : ""}` : ""}`.replace(/\s+/g, " ").trim()}
             key={block.item.id}
+            data-restored={restoredMark(block.item.id)}
             inert={Boolean(block.item.leaving)}
             ref={isSteeringUserMessage(block.item) && block.item.optimistic === true ? steeringEntryRef : undefined}
           >

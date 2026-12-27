@@ -165,6 +165,10 @@ export function BuildBranches({
     if (scroller) scroller.scrollTop = 0;
   }, [branch]);
   const title = entries.find(([key]) => key === branch)?.[1];
+  // The next branch comes from the side its tab is on (mobile-motion.css); opened from nothing, from neither.
+  const at = (key: BuildBranch | null) => entries.findIndex(([entry]) => entry === key);
+  const turn = useRef({ branch, way: 0 });
+  if (turn.current.branch !== branch) turn.current = { branch, way: turn.current.branch && branch ? Math.sign(at(branch) - at(turn.current.branch)) : 0 };
   return (
     <BuildBranchContext.Provider value={{ dock, branch }}>
       {dock
@@ -268,7 +272,7 @@ export function BuildBranches({
             </button>
           </header>
         ) : null}
-        <div className="m-branch-body" key={branch || "closed"}>
+        <div className="m-branch-body" data-way={turn.current.way} key={branch || "closed"}>
           {children}
         </div>
       </div>
