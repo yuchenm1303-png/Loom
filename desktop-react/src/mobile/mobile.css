@@ -42,6 +42,7 @@ html[data-loom-surface="mobile"] {
   --m-strike: rgba(224, 230, 242, .27);
   --m-grip: rgba(224, 230, 242, .22);
   --m-scrim: rgba(4, 5, 8, .62);
+  --m-float: 0 8px 22px rgba(0, 0, 0, .38);
   --m-gutter: 16px;
   --m-perch: 108px;
   --m-read-end: 26px;
@@ -79,6 +80,7 @@ html[data-loom-surface="mobile"][data-loom-theme="light"] {
   --m-strike: rgba(32, 42, 58, .3);
   --m-grip: rgba(32, 42, 58, .2);
   --m-scrim: rgba(20, 24, 34, .34);
+  --m-float: 0 8px 22px rgba(32, 42, 58, .12);
 }
 html[data-loom-surface="mobile"], html[data-loom-surface="mobile"] body, html[data-loom-surface="mobile"] #root {
   height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none;
@@ -238,47 +240,51 @@ html[data-loom-surface="mobile"] .m-round-tool:disabled { opacity: .45; }
 .m-body[data-companion] > .m-room { padding-bottom: var(--m-perch); }
 
 /* New task and navigation */
-.m-new { position: relative; flex: none; padding: 8px var(--m-gutter) 10px; }
+.m-new { position: relative; flex: none; padding: 8px var(--m-gutter); }
 html[data-loom-surface="mobile"] .m-new button {
   width: 100%; min-height: 52px; box-sizing: border-box; padding: 0 8px 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   border-radius: 999px; background: var(--m-surface); box-shadow: 0 0 0 1px var(--loom-workspace-line) inset; color: var(--loom-workspace-muted); font-size: 15px; text-align: left;
 }
 .m-new span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .m-new i { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--m-run); color: var(--m-on-run); font-style: normal; }
-/* The tab bar. The pill under the icon is the only surface here: a press washes the pill, never the
-   whole cell (a cell-wide wash read as a grey slab), and the selection is that same pill, travelling. */
+/* The tab bar: a capsule floating clear of the screen's edge, in line with the composer above it (the shape a phone's
+   own apps have moved to: iOS 26, Telegram). One selection travels in it, a capsule over the glyph and its word, and
+   the glyph under it is the solid one (tabIcons.tsx). It is clipped to the bar, so a spring that runs past an end
+   presses into the wall. */
 .m-nav {
-  position: relative; flex: none; height: 64px; padding: 0 6px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
-  background: var(--loom-workspace-navigation); box-shadow: 0 -1px 0 var(--loom-workspace-line);
+  position: relative; flex: none; height: 62px; margin: 0 var(--m-gutter) 8px; padding: 4px; box-sizing: border-box; overflow: clip;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-radius: 999px; background: var(--m-surface);
+  box-shadow: inset 0 0 0 1px var(--loom-workspace-line), var(--m-float);
 }
 html[data-loom-surface="mobile"] .m-nav button {
-  position: relative; z-index: 1; min-width: 0; padding: 8px 0 4px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
-  color: var(--loom-workspace-muted);
+  position: relative; z-index: 1; min-width: 0; height: 54px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border-radius: 999px; color: var(--loom-workspace-muted);
 }
 html[data-loom-surface="mobile"] .m-nav button:focus-visible { outline: 0; }
 html[data-loom-surface="mobile"] .m-nav button:focus-visible i { box-shadow: 0 0 0 2px var(--m-run); }
-.m-nav button i { position: relative; width: 60px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 999px; font-style: normal; color: var(--loom-workspace-muted); }
-/* Words never move; the glyph gives a little under the finger (icon-motion.css) and the pill takes the wash. */
+.m-nav button i { position: relative; width: 40px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 999px; font-style: normal; }
+/* Words never move; the glyph gives a little under the finger (icon-motion.css). */
 html[data-loom-surface="mobile"] .m-nav button:is(:hover, :focus) { background: transparent !important; box-shadow: none; }
 html[data-loom-surface="mobile"] .m-nav button i,
 html[data-loom-surface="mobile"] .m-nav button:is(:hover, :focus) i { background: transparent !important; }
 .m-nav button span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .02em; }
-html[data-loom-surface="mobile"] .m-nav button[aria-current="page"] { color: var(--loom-workspace-ink); }
+html[data-loom-surface="mobile"] .m-nav button[aria-current="page"] { color: var(--m-run); }
 html[data-loom-surface="mobile"] .m-nav button[aria-current="page"] span { font-weight: 600; }
-html[data-loom-surface="mobile"] .m-nav button[aria-current="page"] i { color: var(--m-run); }
+.m-nav .tab-solid, .m-nav button[aria-current="page"] .tab-line { opacity: 0; }
+.m-nav button[aria-current="page"] .tab-solid { opacity: 1; }
 /* Waiting approvals ride on the 现在 icon, so they are seen from every tab. */
 .m-nav-badge {
-  position: absolute; top: 0; left: calc(50% + 5px); min-width: 17px; height: 17px; box-sizing: border-box; padding: 0 4px;
-  display: grid; place-items: center; border-radius: 999px; box-shadow: 0 0 0 2px var(--loom-workspace-navigation);
+  position: absolute; top: -2px; left: calc(50% + 4px); min-width: 17px; height: 17px; box-sizing: border-box; padding: 0 4px;
+  display: grid; place-items: center; border-radius: 999px; box-shadow: 0 0 0 2px var(--m-surface);
   background: var(--m-wait); color: var(--m-on-wait); font-size: 12px; font-weight: 650; line-height: 17px; font-variant-numeric: tabular-nums;
 }
 /* One selection that travels, rather than one that blinks out here and in there. */
 .m-nav > .m-glider {
-  position: absolute; left: 6px; top: 8px; width: calc((100% - 12px) / 5); height: 32px; pointer-events: none;
+  position: absolute; left: 4px; top: 4px; width: calc((100% - 8px) / 5); height: 54px; pointer-events: none;
   transform: translateX(calc(var(--m-index) * 100%));
 }
 .m-nav > .m-glider::before { content: none; }
-.m-nav-pill { position: absolute; left: 50%; top: 0; width: 60px; height: 32px; margin-left: -30px; border-radius: 999px; background: var(--m-run-soft); transform-origin: center; box-shadow: inset 0 1px 0 rgba(220,210,255,.08); }
+.m-nav-pill { display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--m-run-soft); transform-origin: center; }
 
 /* Buttons: one shape, three weights. Icons sit beside the words, never on top of them. */
 html[data-loom-surface="mobile"] .m-button {

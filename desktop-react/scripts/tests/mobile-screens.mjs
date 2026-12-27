@@ -34,7 +34,8 @@ async function check(page, name) {
       // What answers a thumb can reach past what is drawn: an ::after laid out beyond the edges of a small round button.
       .filter(([element, box]) => {
         const reach = getComputedStyle(element, "::after"), past = reach.content !== "none" && reach.position === "absolute" ? -(parseFloat(reach.top) + parseFloat(reach.bottom)) || 0 : 0;
-        return box.width > 0 && box.height + Math.max(0, past) < 44;
+        // A sheet still on its spring reads 43.99994 for a 44px control: under by a whole pixel is what counts.
+        return box.width > 0 && box.height + Math.max(0, past) < 43.9;
       })
       .map(([element, box]) => `${Math.round(box.width)}x${Math.round(box.height)} ${element.textContent.trim().slice(0, 20) || element.getAttribute("aria-label")}`);
     return { overflow: root.scrollWidth - innerWidth, small, tiny };

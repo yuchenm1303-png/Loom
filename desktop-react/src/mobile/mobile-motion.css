@@ -118,7 +118,7 @@ html[data-loom-surface="mobile"] .m-branch-ports button, html[data-loom-surface=
 .m-dot { transition: background-color var(--loom-dur-base) var(--loom-ease-out), border-color var(--loom-dur-base) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-badge { transition: color var(--loom-dur-base) var(--loom-ease-out), background-color var(--loom-dur-base) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-nav button { transition: color var(--loom-dur-base) var(--loom-ease-out); }
-.m-nav button i { transition: color var(--loom-dur-base) var(--loom-ease-out); }
+.m-nav .tab-line, .m-nav .tab-solid { transition: opacity var(--loom-dur-fast) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-segments button { transition: color var(--loom-dur-fast) var(--loom-ease-out), background-color var(--loom-dur-fast) var(--loom-ease-out); }
 .m-choice strong { transition: color var(--loom-dur-fast) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-disclosure-head { transition: color var(--loom-dur-base) var(--loom-ease-out); }

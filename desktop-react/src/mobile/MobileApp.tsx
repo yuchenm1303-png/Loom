@@ -1,6 +1,7 @@
 import type { BuildBranch } from "./BuildBranches";
 import { Roll } from "../components/RollText";
 import { NavCapsule } from "./NavCapsule";
+import { BuildTab, ChatTab, MoreTab, NowTab, ProjectsTab } from "./tabIcons";
 import { ThreadHandoffPanel } from "../components/ThreadHandoffPanel";
 import { useHandoffNavigation } from "../state/useHandoffNavigation";
 import { AnimatedFold } from "../motion/AnimatedFold";
@@ -113,12 +114,12 @@ const MODE_COPY: Record<string, { name: string; hint: string }> = {
   "full-access": { name: "完全访问", hint: "不再询问，电脑上的一切都可操作" },
 };
 
-const TABS: ReadonlyArray<{ key: Tab; label: string; icon: typeof Activity }> = [
-  { key: "now", label: "现在", icon: Activity },
-  { key: "chat", label: "对话", icon: MessagesSquare },
-  { key: "build", label: "建造", icon: Blocks },
-  { key: "projects", label: "项目", icon: FolderOpen },
-  { key: "more", label: "更多", icon: Ellipsis },
+const TABS: ReadonlyArray<{ key: Tab; label: string; icon: typeof NowTab }> = [
+  { key: "now", label: "现在", icon: NowTab },
+  { key: "chat", label: "对话", icon: ChatTab },
+  { key: "build", label: "建造", icon: BuildTab },
+  { key: "projects", label: "项目", icon: ProjectsTab },
+  { key: "more", label: "更多", icon: MoreTab },
 ];
 
 /** The last folder of a computer path: what a person calls the project. */
@@ -1262,7 +1263,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
           {TABS.map(({ key, label, icon: Icon }) => (
             <button type="button" key={key} data-press="none" aria-label={key === "now" && waitingCount ? `${label}，${waitingCount} 项等你批准` : undefined} aria-current={tab === key ? "page" : undefined} onClick={() => { if (tab === key) pages.current.get(key)?.scrollTo({ top: 0, behavior: "smooth" }); setTab(key); if ((key === "now" || key === "projects") && loom.threadView === "archived") void loom.setThreadView("active").catch((cause) => setNavigationError(String(cause))); }}>
               <i aria-hidden="true">
-                <Icon size={21} strokeWidth={tab === key ? 2 : 1.75} />
+                <Icon size={23} strokeWidth={1.8} />
                 {key === "now" && badge.mounted ? <b className="m-nav-badge" data-phase={badge.phase}><span className="m-nav-badge-count"><TickText value={badgeCount > 9 ? "9+" : String(badgeCount)} /></span></b> : null}
               </i>
               <span>{label}</span>
