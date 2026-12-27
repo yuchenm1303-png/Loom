@@ -106,6 +106,8 @@ const OFFLINE_NOTICE_MS = 3000;
 const READ_AHEAD = 3;
 const READ_AHEAD_AFTER_MS = 600;
 const VISIT_AHEAD_MS = 250;
+/** A conversation has covered the pages by now (it slides for --loom-dur-panel), however late its first frame was. */
+const COVERED_AFTER_MS = 1000;
 
 const MODE_COPY: Record<string, { name: string; hint: string }> = {
   "read-only": { name: "只读", hint: "只看不改" },
@@ -707,9 +709,11 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
       <ThreadHandoffPanel threadId={thread?.id} navigation={handoffNavigation} navigationError={handoffError} />
       {space === "build" && !opening && arrived ? <div className="m-stage m-build-stage" hidden={pane !== "build"}><Room><MobileBuildPanel companion={<DockCompanion dock={buildDock} holds={shown} away={pane === "build"} />} model={loom.models?.current} onModelSettings={() => setControls(true)} items={loom.items} dock={buildDock} branch={branch} onBranch={chooseBranch} key={thread?.id || "draft"} threadId={thread?.id} workspace={thread?.workspace || place.workspace} online={online} chatting={running} visible={true} attachments={attachments.filter((item) => item.status === "ready").map((item) => ({ path: item.path!, name: item.file.name }))} attachmentsReady={attachmentsReady && !picking && !sending} onConsumeAttachments={() => queue.clear()} onBudget={setWeaveBudget} onBusy={setBuildBusy} onOpenAgent={onOpenAgent} /></Room></div> : null}
       {opening ? (
-        <div className="m-stage is-opening"><Skeleton rows={4} /></div>
+        <div className="m-stage is-opening" key="opening"><Skeleton rows={4} /></div>
       ) : !blank && !arrived ? (
-        <div className="m-stage" />
+        // Its own element, like the skeleton: the conversation that follows is then new, and fades in where it lands
+        // part way through the slide. In a reused element the fade had already run, unseen, and the words just appeared.
+        <div className="m-stage" key="coming" />
       ) : blank ? (
         <div className="m-stage is-blank" hidden={space === "build" && pane === "build"}>
           <Empty icon={space === "build" ? <Blocks size={24} strokeWidth={1.5} /> : <MessagesSquare size={24} strokeWidth={1.5} />} title={space === "build" ? "想让电脑建造什么？" : "想让电脑做什么？"} hint="工作在电脑上进行，你可以随时回来看。" />
@@ -986,6 +990,19 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
   useLayoutEffect(() => { const held = document.activeElement; if (held instanceof HTMLElement && held.closest(open ? ".m-shell" : ".m-screen")) held.blur(); }, [open]);
   // A page that is not chosen is only unseen (mobile-motion.css): what had the focus on it lets go.
   useLayoutEffect(() => { const held = document.activeElement; if (held instanceof HTMLElement && held.closest('.m-body[aria-hidden="true"]')) held.blur(); }, [tab]);
+  // A page nobody can see is not drawn (mobile.css): one that is not chosen, once it has faded, and every one once a
+  // conversation has covered them. Painted unseen, they were sorted into layers on every frame of whatever moved, and
+  // a rule that paused their loops had hundreds of elements styled again on each tap.
+  const covered = Boolean(open);
+  useLayoutEffect(() => { if (!covered) pages.current.get(tab)?.removeAttribute("data-away"); }, [covered, tab]);
+  useEffect(() => {
+    let timer = 0;
+    // A page nobody has been to yet is left alone, so that what is read ahead into it is laid out too.
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => { for (const [key, page] of pages.current) page.toggleAttribute("data-away", (covered || key !== tab) && visited.has(key)); }, covered ? COVERED_AFTER_MS : RETAIN.fast);
+    });
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); };
+  }, [covered, tab, visited]);
   const screenElement = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { if (screen.mounted) playEntrance(screenElement.current); }, [screen.mounted]);
   const badge = useMotionPresence(waitingShown(loom.threads) > 0, RETAIN.fast);

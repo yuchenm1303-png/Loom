@@ -125,7 +125,10 @@ html[data-loom-surface="mobile"] button:focus-visible, html[data-loom-surface="m
 .m-body { position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
 .m-body > .m-room { padding: 6px var(--m-gutter) 20px; display: flex; flex-direction: column; gap: 24px; }
 /* It has a layer of its own, for its picture to give at the ends (Room.tsx) without being painted anew. */
-.m-room { flex: none; box-sizing: border-box; min-height: 100%; will-change: transform; }
+.m-room { flex: none; box-sizing: border-box; min-height: 100%; will-change: transform; contain-intrinsic-block-size: auto 0px; }
+/* A page nobody can see is not drawn, and its loops make no frames (MobileApp says which). Its height is remembered,
+   so the page keeps its place and hears no scroll event. */
+.m-body[data-away] > .m-room { content-visibility: hidden; }
 
 /* Lists */
 .m-group { display: flex; flex: none; flex-direction: column; gap: 8px; }
@@ -538,8 +541,9 @@ html[data-loom-surface="mobile"] .m-sheet-close { min-height: 44px; min-width: 6
 .m-group-head > .m-sheet-title { margin-top: 0; padding-inline: 0; }
 .m-sheet .m-rows { flex: none; background: var(--m-raised); }
 /* A long list in a sheet (every model the computer has) is styled as it comes into view: all of it at once held the
-   sheet back a sixth of a second. */
-.m-sheet .m-rows > * { content-visibility: auto; contain-intrinsic-size: auto 58px; }
+   sheet back a sixth of a second. The first ones are not: a row is found to be in view only a few frames after the
+   sheet brings it there, and until then the sheet rose with its cards empty. */
+.m-sheet .m-rows > :nth-child(n+12) { content-visibility: auto; contain-intrinsic-size: auto 58px; }
 .m-sheet .m-search, .m-sheet .m-segments, .m-sheet .m-round-tool { background: var(--m-raised); }
 html[data-loom-surface="mobile"] .m-choice {
   width: 100%; min-height: 58px; box-sizing: border-box; padding: 9px 14px 9px 16px; display: flex; align-items: center; gap: 12px; text-align: left;
