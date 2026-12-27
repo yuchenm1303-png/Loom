@@ -266,12 +266,14 @@ def test_a_fold_takes_a_fold_s_time() -> None:
 
 # Entrances that move: the docks (a61), the marks (a glyph, a bead, a ring, a bar being drawn, a tick) and the send
 # hand-off. Whatever carries words fades in; space is made by layout.
+# One whole page of the phone also moves: a project or a build branch comes 14px from the side it is on (m-arrive), as the
+# tabs do. It is the page that says which way you went, not a text arriving in it.
 TRAVELLING = re.compile(
     r"^(loom-sticker-pop$|wv-(glyph|bead|rail|halo|ring)|pf-(node|meter|mark)-in$|run-progress-mark-in$|"
     r"profile-(bar|hour)-grow$|loom-task-icon-spring$|loom-reasoning-chevron-in$|task-plan-mark$|settings-eyebrow-draw$|"
     r"loom-user-|loom-flight-|li-|rt-|sidebar-brand|empty-loom|loom-pet|loom-hud|tg-|status-breathe|streaming-glow|dot-wave|"
     r"orbit-rotate|spark-float|ambient-drift|compact-thread-pulse|context-meter-|home-token-pulse|general-status-breathe|"
-    r"sub-agent-pulse|runtime-|header-state-breathe|composer-|model-core-layer-in$|loom-count-tick$|loom-roll-)"
+    r"sub-agent-pulse|runtime-|header-state-breathe|composer-|model-core-layer-in$|loom-count-tick$|loom-roll-|m-arrive$)"
 )
 
 
