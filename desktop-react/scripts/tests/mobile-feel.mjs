@@ -94,6 +94,13 @@ const checks = {
     // The way back to the newest message goes along with the box, or the box covers it and it turns up somewhere else.
     await page.locator(".transcript-jump-latest.is-visible").waitFor(); await page.waitForTimeout(400);
     assert.notEqual(await page.locator(".transcript-jump-latest").evaluate((jump) => getComputedStyle(jump).backgroundColor), "rgba(0, 0, 0, 0)", "it lies over the text, on a ground of its own");
+    const seam = await page.evaluate(() => {
+      const fade = (element, pseudo) => { const style = getComputedStyle(element, pseudo); return /gradient/.test(style.backgroundImage) ? parseFloat(style.height) : 0; };
+      const stage = document.querySelector(".m-screen .m-stage"), jump = stage.querySelector(".transcript-jump-latest");
+      return { room: getComputedStyle(stage).isolation, clear: stage.getBoundingClientRect().bottom - jump.getBoundingClientRect().bottom, thread: fade(document.querySelector(".m-screen .m-composer"), "::before"), list: fade(document.querySelector(".m-pages"), "::after") };
+    });
+    assert.ok(seam.thread > 0 && seam.list > 0, `what is read fades out above the box, a list above the pill: ${JSON.stringify(seam)}`);
+    assert.ok(seam.room === "isolate" && seam.clear >= seam.thread, `the button is clear of the fade, and its shadow under it: ${JSON.stringify(seam)}`);
     const gap = () => page.evaluate(() => {
       const jump = document.querySelector(".transcript-jump-latest");
       for (const one of jump.getAnimations()) if ("translate" in one.effect.getKeyframes()[0]) { one.pause(); one.currentTime = one.effect.getTiming().duration / 2; }
