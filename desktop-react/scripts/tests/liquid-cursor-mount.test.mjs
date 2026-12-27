@@ -87,7 +87,7 @@ test("the Google mark is drawn, so the lens can draw it too", () => {
 const box = (left, top, width, height, more = {}) => ({ left, top, width, height, ...more });
 const around = (width, height, inner, text) => rimReach(box(0, 0, width, height), { ...inner, left: (width - inner.width) / 2, top: (height - inner.height) / 2 }, 25.3, text);
 
-test("over one line of text the rim reaches as in the reference, but not past the middle", () => {
+test("over one line of text the rim reaches its full depth, but not past the middle", () => {
   assert.equal(around(213, 67, { width: 152, height: 18 }), 25.3, "a button");
   assert.equal(around(430, 65, { width: 380, height: 19 }), 25.3, "a field");
   const link = around(104, 52, { width: 70, height: 16 });

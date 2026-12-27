@@ -6,11 +6,10 @@ try {
   const page = await browser.newPage();
   await page.goto(`${process.env.LOOM_TEST_ORIGIN || "http://127.0.0.1:5173"}/scripts/fixtures/cursor.html`);
   const results = await page.evaluate(async () => {
-    const { liquidVertexShader, liquidFragmentShader, createReferenceLensRenderer } = await import("/src/components/portalLiquidOptics.ts");
+    const { liquidVertexShader, liquidFragmentShader, createLensRenderer } = await import("/src/components/portalLiquidOptics.ts");
     const canvas = document.createElement("canvas");
     const gl = canvas.getContext("webgl", { alpha: true, antialias: false });
     if (!gl) throw Error("WebGL unavailable");
-    gl.getExtension("OES_standard_derivatives");
     const compile = (type, source) => {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source); gl.compileShader(shader);
@@ -30,13 +29,13 @@ try {
       gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, 2, gl.FLOAT, false, 0, 0);
     };
     attribute("a_position", [-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]);
-    attribute("a_texCoord", [0,0, 1,0, 0,1, 0,1, 1,0, 1,1]);
+    attribute("a_uv", [0,1, 1,1, 0,0, 0,0, 1,1, 1,0]);
     const texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    const draw = createReferenceLensRenderer(gl, program);
+    const draw = createLensRenderer(gl, program);
     const uniform = name => {
       const value = gl.getUniform(program, gl.getUniformLocation(program, name));
       return ArrayBuffer.isView(value) ? Array.from(value) : value;
@@ -55,30 +54,28 @@ try {
         ctx.fillStyle = "#2030e0"; ctx.fillRect(0, size / 2, size, size / 2);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
         const input = { roiWidth: roi, roiHeight: roi, centerX: roi * .6, centerY: roi * .25,
-          width, height, reach: 25.3, screenDpr, time: 0 };
+          width, height, reach: 25.3, screenDpr };
         draw(input);
         const pixel = new Uint8Array(4);
         gl.readPixels(Math.floor(size * .6), Math.floor(size * .75), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-        results.push({ input, pixel: Array.from(pixel), positions: uniform("u_positions[0]"),
-          settings: uniform("u_lensSettings[0]"), extras: uniform("u_lensExtra[0]"), resolution: uniform("u_resolution"), sizes: uniform("u_lensSizes[0]"),
-          merge: uniform("u_mergeMode"), reflections: uniform("u_enableReflections"), error: gl.getError() });
+        results.push({ input, size, pixel: Array.from(pixel), center: uniform("u_center"), view: uniform("u_view"), sizes: uniform("u_size"),
+          reach: uniform("u_reach"), ratio: uniform("u_ratio"), fringe: uniform("u_fringe"), pixelSize: uniform("u_pixel"), error: gl.getError() });
       }
     }
     return results;
   });
   for (const result of results) {
-    const { input, positions, resolution, sizes, pixel } = result;
+    const { input, center, view, sizes, pixel } = result;
     assert.equal(result.error, 0);
-    assert.ok(Math.abs(positions[0] - .6) < .0001 && Math.abs(positions[1] - .75) < .0001);
-    assert.deepEqual(resolution, [Math.round(input.roiWidth * input.screenDpr), Math.round(input.roiHeight * input.screenDpr)]);
+    assert.deepEqual(view, [Math.round(input.roiWidth * input.screenDpr), Math.round(input.roiHeight * input.screenDpr)]);
+    assert.ok(Math.abs(center[0] / view[0] - .6) < .0001 && Math.abs(center[1] / view[1] - .25) < .0001);
     assert.deepEqual(sizes, [input.width * input.screenDpr, input.height * input.screenDpr]);
+    assert.ok(Math.abs(result.pixelSize - view[0] / result.size) < .0001, "the shader knows how finely it is drawn");
     // The same look on every screen, in every captured region.
-    assert.ok(Math.abs(result.settings[1] * 40 / input.screenDpr - 25.3) < .001, "the rim reaches as many CSS pixels");
-    assert.ok(Math.abs(result.settings[2] * input.screenDpr - 7.7 * 1.5) < .001, "and has the same curve");
-    assert.ok(Math.abs(result.extras[1] * input.roiWidth - .12 * 260) < .001, "the colours spread as far");
-    assert.equal(result.merge, true);
-    assert.equal(result.reflections, false);
+    assert.ok(Math.abs(result.reach / input.screenDpr - 25.3) < .001, "the rim reaches as many CSS pixels");
+    assert.ok(Math.abs(result.ratio - input.screenDpr) < .001, "and has the same curve");
+    assert.ok(Math.abs(result.fringe[0] / input.screenDpr - .624) < .001 && Math.abs(result.fringe[1] / input.screenDpr - .624) < .001, "the colours spread as far");
     assert.ok(pixel[0] > 180 && pixel[2] < 100 && pixel[3] > 250, "top-half red source must remain correctly oriented at the lens centre");
   }
-  console.log(`PASS ${results.length} cases: original shader compiles; source uniform/ROI/DPR contract and asymmetric texture orientation match`);
+  console.log(`PASS ${results.length} cases: the lens shader compiles; uniform/ROI/DPR contract and asymmetric texture orientation match`);
 } finally { await browser.close(); }

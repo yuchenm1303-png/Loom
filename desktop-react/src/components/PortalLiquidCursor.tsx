@@ -3,7 +3,7 @@ import { bareWords, mountContent, mountOwner, paddedMount, readingMount, rimReac
 import { rasterizePortal } from "./portalLiquidCapture";
 import { LensFeel } from "./portalLiquidFeel";
 import { constrainAdjacentMagneticOffsets, magnetAmplitude, stepSpring, type SpringValue } from "./portalLiquidMotion";
-import { createReferenceLensRenderer, LIQUID_OPTICS, liquidVertexShader, liquidFragmentShader } from "./portalLiquidOptics";
+import { createLensRenderer, LIQUID_OPTICS, liquidVertexShader, liquidFragmentShader } from "./portalLiquidOptics";
 import { useReducedMotion } from "../motion/useReducedMotion";
 
 const FREE_ROI_SIZE = 260;
@@ -72,7 +72,6 @@ function createShader(gl: WebGLRenderingContext, type: number, source: string) {
 
 
 function createProgram(gl: WebGLRenderingContext) {
-  gl.getExtension("OES_standard_derivatives");
   const vertex = createShader(gl, gl.VERTEX_SHADER, liquidVertexShader);
   const fragment = createShader(gl, gl.FRAGMENT_SHADER, liquidFragmentShader);
   if (!vertex || !fragment) return null;
@@ -159,8 +158,8 @@ export function PortalLiquidCursor() {
     gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
 
     gl.bindBuffer(gl.ARRAY_BUFFER, uv);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0, 1,0, 0,1, 0,1, 1,0, 1,1]), gl.STATIC_DRAW);
-    const uvLocation = gl.getAttribLocation(program, "a_texCoord");
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,1, 1,1, 0,0, 0,0, 1,1, 1,0]), gl.STATIC_DRAW); // the region from its top left
+    const uvLocation = gl.getAttribLocation(program, "a_uv");
     gl.enableVertexAttribArray(uvLocation);
     gl.vertexAttribPointer(uvLocation, 2, gl.FLOAT, false, 0, 0);
 
@@ -171,7 +170,7 @@ export function PortalLiquidCursor() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 
-    const drawReferenceLens = createReferenceLensRenderer(gl, program);
+    const drawLens = createLensRenderer(gl, program);
 
     const wallpaper = new Image();
     wallpaper.crossOrigin = "anonymous";
@@ -704,14 +703,13 @@ export function PortalLiquidCursor() {
       if (textureReady) {
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.bindTexture(gl.TEXTURE_2D, texture);
-        drawReferenceLens({
+        drawLens({
           roiWidth, roiHeight,
           centerX: lensX - roiLeft, centerY: lensY - roiTop,
           width: drawn.width,
           height: drawn.height,
           reach: feel.reach.value,
           screenDpr: window.devicePixelRatio || 1,
-          time: now / 1000,
         });
       }
 

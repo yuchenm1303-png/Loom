@@ -80,7 +80,7 @@ try {
       const canvas = document.querySelector(".loom-liquid-cursor-canvas"), box = canvas.getBoundingClientRect();
       const gl = canvas.getContext("webgl"), program = gl.getParameter(gl.CURRENT_PROGRAM);
       const uniform = name => gl.getUniform(program, gl.getUniformLocation(program, name));
-      return { x: box.left + uniform("u_positions[0]")[0] * box.width, width: uniform("u_lensSizes[0]")[0], reach: uniform("u_lensSettings[0]")[1] * 40 };
+      return { x: box.left + uniform("u_center")[0] / uniform("u_view")[0] * box.width, width: uniform("u_size")[0], reach: uniform("u_reach") };
     });
   };
   const left = await lens(850, 55), right = await lens(872, 55);

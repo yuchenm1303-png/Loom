@@ -156,8 +156,8 @@ function rimRoom(frame: Box, content: Box): number {
 /**
  * How far the rim bends the page, at most `most`. Its coloured glints are the
  * outermost pixels of what the lens frames, spread along it. Over an icon it
- * reaches as far as in the reference, over one line of text too, but never past
- * the middle, where the text could be read twice. A wide logo or several lines
+ * reaches its full depth, over one line of text too, but never past the middle,
+ * where the text could be read twice. A wide logo or several lines
  * come too close to the rim and would be bent as a whole: the rim takes only
  * their outermost pixels. A switch, which has to show its state, is left alone.
  */

@@ -43,21 +43,11 @@ try {
         const probe = window.lensProbe;
         probe.draws++;
         const u = probe.uniforms;
-        const position = u["u_positions[0]"];
-        const resolution = u.u_resolution;
-        const center = position && resolution ? [position[0] * resolution[0], (1 - position[1]) * resolution[1]] : null;
-        if (center) {
-          u.u_lensCenter = center;
-          u.u_lensSize = u["u_lensSizes[0]"];
+        const center = u.u_center, view = u.u_view; // screen pixels from the top left of the region
+        if (center && view) {
           u.u_dpr = [window.devicePixelRatio || 1];
-          u.u_wobble = [u["u_lensExtra[0]"][0]];
-          u.u_zoom = [u["u_lensExtra[0]"][2]];
-          u.u_tint = [u["u_tintColors[0]"][3]];
-          u.u_strength = [u["u_lensSettings[0]"][1]];
-        }
-        if (center) {
           const pixel = new Uint8Array(4);
-          this.readPixels(Math.floor(position[0] * this.drawingBufferWidth), Math.floor(position[1] * this.drawingBufferHeight), 1, 1, this.RGBA, this.UNSIGNED_BYTE, pixel);
+          this.readPixels(Math.floor(center[0] / view[0] * this.drawingBufferWidth), Math.floor((1 - center[1] / view[1]) * this.drawingBufferHeight), 1, 1, this.RGBA, this.UNSIGNED_BYTE, pixel);
           probe.pixel = Array.from(pixel);
         }
       };
@@ -135,18 +125,15 @@ try {
       const { uniforms: u } = window.lensProbe;
       const canvas = document.querySelector(".loom-liquid-cursor-canvas").getBoundingClientRect();
       const dpr = u.u_dpr[0];
-      return { x: canvas.left + u.u_lensCenter[0] / dpr, y: canvas.top + u.u_lensCenter[1] / dpr,
-        width: u.u_lensSize[0] / dpr, height: u.u_lensSize[1] / dpr,
+      return { x: canvas.left + u.u_center[0] / dpr, y: canvas.top + u.u_center[1] / dpr,
+        width: u.u_size[0] / dpr, height: u.u_size[1] / dpr,
         roi: { left: canvas.left, top: canvas.top, right: canvas.right, bottom: canvas.bottom } };
     });
     await page.mouse.move(720, 300);
     await settle();
     let state = await probe();
     assert.equal(state.pixel[3], 255, "the shader must draw a real opaque lens centre");
-    assert.equal(state.uniforms.u_wobble[0], 0);
-    assert.equal(state.uniforms.u_zoom[0], 1);
-    assert.ok(Math.abs(state.uniforms.u_tint[0] - 0.05) < 0.0001);
-    assert.ok(Math.abs(state.uniforms.u_strength[0] * 40 / deviceScaleFactor - 25.3) < 0.1, "the rim of the free lens reaches as far as in the reference at 150 %");
+    assert.ok(Math.abs(state.uniforms.u_reach[0] / deviceScaleFactor - 25.3) < 0.1, "the rim of the free lens reaches 25.3 CSS pixels on every screen");
     let box = await lensBox();
     assert.ok(Math.abs(box.x - 720) < 0.2 && Math.abs(box.y - 268) < 0.2);
     assert.ok(Math.abs(box.width - 80) < 0.2 && Math.abs(box.height - 54) < 0.2);

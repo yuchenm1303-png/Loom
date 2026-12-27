@@ -77,17 +77,13 @@ test("the introduction homepage keeps task entry inside the workspace", () => {
   assert.ok(!portal.includes('pendingPrompt && authenticated'), "connecting must not auto-submit a homepage task");
 });
 
-test("both homepage bundles use the unmodified reference refraction shader", async () => {
-  const { createHash } = await import("node:crypto");
-  const source = readFileSync(new URL("../../src/components/liquid-glass-reference/shaders.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const shader = source.match(/export const liquidFragmentShader = `([\s\S]*?)`;/)[1];
-  const manifest = JSON.parse(readFileSync(new URL("../../src/components/liquid-glass-reference/provenance.json", import.meta.url), "utf8"));
-  const vertex = source.match(/export const liquidVertexShader = `([\s\S]*?)`;/)[1];
-  assert.equal(createHash("sha256").update(vertex).digest("hex"), manifest.vertexSha256);
-  assert.equal(createHash("sha256").update(shader).digest("hex"), manifest.fragmentSha256);
-  assert.equal(manifest.fragmentSha256, "fd113354e2a5c49e2af467464259b67752e1379fdf348179b3ce4fe07ec9470a");
+test("both homepage bundles carry the same lens shader", () => {
+  const source = readFileSync(new URL("../../src/components/portalLiquidShader.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const standalone = readFileSync(new URL("../../../artifacts/loom-site/assets/cursor.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.ok(standalone.includes(shader), "the standalone bundle must carry the exact reference shader too");
+  for (const name of ["liquidVertexShader", "liquidFragmentShader"]) {
+    const shader = source.match(new RegExp(`export const ${name} = \`([\\s\\S]*?)\`;`))[1];
+    assert.ok(standalone.includes(shader), `the standalone bundle is stale: rebuild it (${name})`);
+  }
 });
 
 
@@ -158,12 +154,11 @@ test("the glass cursor keeps the control it is mounted on readable", () => {
   const cursor = readFileSync(new URL("../../src/components/PortalLiquidCursor.tsx", import.meta.url), "utf8");
   const optics = readFileSync(new URL("../../src/components/portalLiquidOptics.ts", import.meta.url), "utf8");
 
-  assert.ok(!optics.includes("lensBendStrength"), "do not override the restored reference strength");
-  // The reference counts in pixels of the screen. The lens keeps the look it has
-  // there at 150 %: strength 0.95, pinch 7.7, aberration 0.12 of 260px.
-  assert.ok(optics.includes("settings.set([0, reach * screenDpr / PIXELS_PER_STRENGTH, LIQUID_OPTICS.pinch / screenDpr"));
-  assert.ok(Math.abs(optics.match(/reach: ([\d.]+),/)[1] * 1.5 / 40 - 0.95) < 0.002, "the free lens has the reference strength");
-  assert.ok(optics.includes("pinch: 7.7 * 1.5, aberration: 0.12 * 260,"));
+  // The shader counts in pixels of the screen; the rim reaches as many CSS
+  // pixels, and the colours part as far, on every screen and in every region.
+  assert.ok(optics.includes("gl.uniform1f(places.u_reach, reach * screenDpr);"));
+  assert.ok(optics.includes("reach: 25.3,"), "the free lens keeps its depth");
+  assert.ok(optics.includes("fringe: 0.624,"), "and its coloured rim");
 
   // Every surface is resized together: the texture is made of the capture
   // canvas, and a capture left at another size smears the control it shows.
