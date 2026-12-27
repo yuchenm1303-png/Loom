@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import io
 import json
 import socket
 import threading
 import time
+import uuid
 from urllib.error import HTTPError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
@@ -157,6 +159,27 @@ def test_web_origins_cannot_use_runtime_command_endpoint(broker):
         instance.stop()
 
 
+@pytest.mark.parametrize(("path", "origin", "status"), [
+    ("runtime/call", "https://untrusted.example", 401),
+    ("runtime/detach", "", 200),
+    ("nowhere", "", 404),
+])
+def test_a_reply_that_ignores_the_request_body_still_reaches_the_client(broker, path, origin, status):
+    # Closing a socket with unread input resets it, and the client then loses
+    # the reply. A large body makes that certain instead of occasional.
+    body = b"{" + b" " * 4_000_000 + b"}"
+    headers = {"X-Loom-Token": TOKEN, "X-Loom-Runtime-ID": uuid.uuid4().hex}
+    if origin:
+        headers["Origin"] = origin
+    req = Request(broker.url + "/browser-extension/v1/" + path, data=body, headers=headers)
+    try:
+        with urlopen(req, timeout=5) as response:
+            received = response.status
+    except HTTPError as error:
+        received = error.code
+    assert received == status
+
+
 def test_old_extension_never_receives_shared_commands(broker):
     instance = client(broker)
     output = {}
@@ -196,6 +219,30 @@ def test_old_or_unrelated_listener_is_not_silently_taken_over(health):
         server.server_close()
 
 
+def test_service_that_loses_the_port_never_joins_the_winner_as_a_runtime(broker, monkeypatch):
+    # Two runtimes starting together each launch a service. The one that loses
+    # the port used to authenticate against the winner as if it were a runtime,
+    # so the winner counted a client nobody had started until it detached again.
+    from app.agent_runtime import browser_bridge_service as service
+
+    survivor = client(broker)
+    joined = []
+    touch = broker._touch_runtime
+    def record(runtime_id):
+        joined.append(runtime_id)
+        touch(runtime_id)
+    monkeypatch.setattr(broker, "_touch_runtime", record)
+    monkeypatch.setattr(service.sys, "stdin", io.StringIO(json.dumps({
+        "host": broker.host, "port": broker.port, "token": TOKEN, "command_timeout": 5, "poll_timeout": 1,
+    })))
+    try:
+        service.main()
+        assert set(joined) <= {survivor._runtime_id}
+        assert set(broker._runtime_clients) == {survivor._runtime_id}
+    finally:
+        survivor.stop()
+
+
 @pytest.mark.parametrize("concurrent", [False, True])
 def test_standalone_service_survives_first_runtime_detach(monkeypatch, concurrent):
     import app.agent_runtime.browser_extension_bridge as module
@@ -228,10 +275,7 @@ def test_standalone_service_survives_first_runtime_detach(monkeypatch, concurren
         assert 1 <= len(processes) <= (2 if concurrent else 1)
         a.stop()
         assert any(process.poll() is None for process in processes)
-        # The service drops the stopped client on its own thread, so the count settles a moment after stop().
-        deadline = time.monotonic() + 5
-        while b.status()["runtime_clients"] != 1 and time.monotonic() < deadline:
-            time.sleep(0.05)
+        # stop() returns once the service has dropped the runtime, so there is nothing to wait for.
         assert b.status()["runtime_clients"] == 1
         output = {}
         caller = call_in_thread(b, output, "b")

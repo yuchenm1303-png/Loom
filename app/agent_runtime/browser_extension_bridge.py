@@ -385,7 +385,14 @@ class BrowserExtensionBridge:
         with self._condition:
             return self._bind_error
 
-    def start(self) -> None:
+    def start(self, *, join_existing: bool = True) -> None:
+        """Serve the port, or join the bridge that already does.
+
+        join_existing=False is for the standalone service process. Joining
+        registers the caller as a runtime, and a service that lost the port is
+        not one: the winner would count a client nobody started.
+        """
+
         with self._condition:
             if self._closed:
                 raise BrowserError("browser extension bridge is closed")
@@ -398,7 +405,7 @@ class BrowserExtensionBridge:
             try:
                 self._server = _BridgeServer((self.host, self.port), handler_cls)
             except OSError as exc:
-                if self._connect_existing():
+                if join_existing and self._connect_existing():
                     return
                 # Losing the port must not stop Loom from starting: the browser is
                 # one capability, and the honest outcome is a bridge that reports
@@ -678,6 +685,8 @@ class BrowserExtensionBridge:
 
         class Handler(BaseHTTPRequestHandler):
             server_version = "LoomBrowserExtensionBridge/0.1"
+            # One handler serves one request: HTTP/1.0, no keep-alive.
+            _body_read = False
 
             def log_message(self, format: str, *args: Any) -> None:  # pragma: no cover - keep stdio clean
                 return
@@ -892,7 +901,28 @@ class BrowserExtensionBridge:
                     raise BrowserError("invalid browser runtime identity") from None
                 return value
 
+            def _drain_body(self) -> None:
+                """Read whatever of the request body nobody asked for.
+
+                Closing a socket with unread input resets the connection, and
+                the client then loses the reply it was just sent.
+                """
+
+                if self._body_read:
+                    return
+                self._body_read = True
+                try:
+                    remaining = min(int(self.headers.get("Content-Length") or "0"), 10_000_000)
+                    while remaining > 0:
+                        chunk = self.rfile.read(min(remaining, 65_536))
+                        if not chunk:
+                            return
+                        remaining -= len(chunk)
+                except (OSError, ValueError):
+                    return
+
             def _read_json(self) -> dict[str, Any]:
+                self._body_read = True
                 length = int(self.headers.get("Content-Length") or "0")
                 raw = self.rfile.read(min(length, 10_000_000)) if length > 0 else b"{}"
                 try:
@@ -904,6 +934,7 @@ class BrowserExtensionBridge:
                 return payload
 
             def _send_json(self, payload: dict[str, Any], status: int | HTTPStatus = HTTPStatus.OK) -> None:
+                self._drain_body()
                 data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
                 self.send_response(int(status))
                 self.send_header("Content-Type", "application/json; charset=utf-8")
