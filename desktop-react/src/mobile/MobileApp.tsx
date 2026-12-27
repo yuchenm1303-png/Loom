@@ -99,6 +99,8 @@ type CachedThread = Pick<ThreadRecord, "id" | "title" | "status" | "createdAt" |
 const WEB_URL = "https://loom.smirel.com";
 const THREAD_CACHE_KEY = "loom.mobile.threads";
 const THREAD_CACHE_LIMIT = 30;
+/** A name in Latin letters keeps a space to the Chinese around it. */
+const spaced = (name: string) => name.replace(/^(?=[!-~])/, " ").replace(/([!-~])$/, "$1 ");
 const ICON = { size: 20, strokeWidth: 1.75 } as const;
 /** A blip is not news: the banner waits this long, and a reconnect usually beats it. */
 const OFFLINE_NOTICE_MS = 3000;
@@ -1275,7 +1277,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
         <Fold open={pill}>
           <div className="m-new">
             <button type="button" onClick={() => startNew(tab === "build" ? "build" : "chat")}>
-              <span><Swap id={`${tab === "build" ? "build" : "task"}${unsent ? ":draft" : ""}`}>{unsent ? `草稿 · ${unsent}` : tab === "build" ? "开始一个建造" : `给${shell.deviceName || "电脑"}一个新任务`}</Swap></span>
+              <span><Swap id={`${tab === "build" ? "build" : "task"}${unsent ? ":draft" : ""}`}>{unsent ? `草稿 · ${unsent}` : tab === "build" ? "开始一个建造" : `给${spaced(shell.deviceName || "电脑")}一个新任务`}</Swap></span>
               <i aria-hidden="true"><Plus size={18} strokeWidth={2.25} /></i>
             </button>
           </div>

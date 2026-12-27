@@ -93,6 +93,7 @@ const checks = {
     const before = await at(page, 0);
     // The way back to the newest message goes along with the box, or the box covers it and it turns up somewhere else.
     await page.locator(".transcript-jump-latest.is-visible").waitFor(); await page.waitForTimeout(400);
+    assert.notEqual(await page.locator(".transcript-jump-latest").evaluate((jump) => getComputedStyle(jump).backgroundColor), "rgba(0, 0, 0, 0)", "it lies over the text, on a ground of its own");
     const gap = () => page.evaluate(() => {
       const jump = document.querySelector(".transcript-jump-latest");
       for (const one of jump.getAnimations()) if ("translate" in one.effect.getKeyframes()[0]) { one.pause(); one.currentTime = one.effect.getTiming().duration / 2; }
