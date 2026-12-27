@@ -131,7 +131,7 @@ export const MobileProjects = memo(function MobileProjects({
   useEffect(() => {
     if (!active || (!selected && !adding)) return;
     const back = (event: Event) => {
-      if (event.defaultPrevented || document.querySelector(".m-sheet-host:not([inert])")) return;
+      if (event.defaultPrevented || document.querySelector(".m-sheet-host[data-open]")) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (selected) setSelected(""); else setAdding(false);

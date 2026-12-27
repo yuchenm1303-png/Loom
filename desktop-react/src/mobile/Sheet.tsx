@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DUR, DUR_OUT, RETAIN } from "../motion/tokens";
 import { useMotionPresence } from "../motion/useMotionPresence";
@@ -6,6 +6,7 @@ import { playEntrance, useSheetDrag } from "./motion";
 
 /** The open sheets, the one on top last. Back is for that one: a sheet may open another over itself. */
 const stack: symbol[] = [];
+const drop = (event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); };
 
 /** What it showed last, so a surface that is closing keeps its content for its exit. */
 export function useLatchedWhile<T>(open: boolean, value: T): T {
@@ -35,8 +36,14 @@ export function Sheet({ open, label, title, close = "完成", tall, onClose, chi
   useLayoutEffect(() => {
     if (!open || !mounted) return;
     const previous = document.activeElement as HTMLElement | null;
-    panel.current?.focus({ preventScroll: true });
-    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
+    const sheet = panel.current;
+    sheet?.focus({ preventScroll: true });
+    return () => {
+      // What is leaving holds no focus, and so no keyboard.
+      const held = document.activeElement;
+      if (held instanceof HTMLElement && sheet?.contains(held)) held.blur();
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
   }, [open, mounted]);
   useLayoutEffect(() => {
     if (!open) return;
@@ -58,7 +65,10 @@ export function Sheet({ open, label, title, close = "完成", tall, onClose, chi
   }, [open, dismiss]);
   if (!mounted) return null;
   return createPortal(
-    <div ref={host} className="m-sheet-host" data-phase={phase} inert={!open}>
+    // A sheet on its way out is not made `inert`, nor closed to the finger as a whole: both are inherited, and either had
+    // the browser style everything in it again, so the fall began late. Its taps are dropped here, and the scrim alone
+    // lets them through (mobile.css).
+    <div ref={host} className="m-sheet-host" data-phase={phase} data-open={open || undefined} aria-hidden={open ? undefined : true} onClickCapture={open ? undefined : drop}>
       <button type="button" className="m-scrim" data-press="none" aria-label="关闭" onClick={onClose} />
       <section ref={panel} tabIndex={-1} className={tall ? "m-sheet is-tall" : "m-sheet"} role="dialog" aria-modal="true" aria-label={label} onKeyDown={(event) => {
         // A sheet opened from this one is its child to React, though not on screen: its keys are its own.

@@ -511,12 +511,14 @@ html[data-loom-surface="mobile"] .m-round.is-send:disabled { opacity: 1; backgro
 html[data-loom-surface="mobile"] .m-round.is-send svg { translate: -.6px .6px; }
 html[data-loom-surface="mobile"] .m-round.is-send:disabled svg { translate: -1.5px 1.5px; }
 
-/* Bottom sheets: a grip, a title row with its close, then the content. */
-.m-sheet-host { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end; }
+/* Bottom sheets: a grip, a title row with its close, then the content. What the finger can reach is the scrim and the
+   panel, not the box around them: on its way out the scrim alone lets go, and the next tap is for what is behind it. */
+.m-sheet-host { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; }
 /* The whole screen, behind the sheet: dimming only what is above it left a hard-edged dark block while it rose. */
-html[data-loom-surface="mobile"] .m-scrim { position: absolute; inset: 0; background: var(--m-scrim); }
+html[data-loom-surface="mobile"] .m-scrim { position: absolute; inset: 0; background: var(--m-scrim); pointer-events: auto; }
+.m-sheet-host[data-phase="exiting"] > .m-scrim { pointer-events: none; }
 .m-sheet {
-  position: relative; max-height: 88%; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; margin-top: -20px;
+  pointer-events: auto; position: relative; max-height: 88%; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; margin-top: -20px;
   padding: 0 var(--m-gutter) calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px;
   border-radius: var(--m-radius-sheet) var(--m-radius-sheet) 0 0; background: var(--m-sheet); box-shadow: 0 -1px 0 var(--loom-workspace-line), 0 64px 0 var(--m-sheet);
 }
@@ -535,6 +537,9 @@ html[data-loom-surface="mobile"] .m-sheet-close { min-height: 44px; min-width: 6
 .m-sheet-head + .m-sheet-title { margin-top: 0; }
 .m-group-head > .m-sheet-title { margin-top: 0; padding-inline: 0; }
 .m-sheet .m-rows { flex: none; background: var(--m-raised); }
+/* A long list in a sheet (every model the computer has) is styled as it comes into view: all of it at once held the
+   sheet back a sixth of a second. */
+.m-sheet .m-rows > * { content-visibility: auto; contain-intrinsic-size: auto 58px; }
 .m-sheet .m-search, .m-sheet .m-segments, .m-sheet .m-round-tool { background: var(--m-raised); }
 html[data-loom-surface="mobile"] .m-choice {
   width: 100%; min-height: 58px; box-sizing: border-box; padding: 9px 14px 9px 16px; display: flex; align-items: center; gap: 12px; text-align: left;

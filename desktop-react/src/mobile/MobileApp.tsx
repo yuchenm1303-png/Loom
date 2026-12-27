@@ -573,7 +573,7 @@ function ThreadView({ loom, shown, space, online, connecting, waiting, draftKey,
   // A new task is there to be written: the field takes the cursor once the screen has arrived.
   useEffect(() => {
     if (!isNew || !online) return;
-    const timer = window.setTimeout(() => { if (!document.querySelector(".m-sheet-host:not([inert])")) field.current?.focus({ preventScroll: true }); }, RETAIN.flow);
+    const timer = window.setTimeout(() => { if (!document.querySelector(".m-sheet-host[data-open]")) field.current?.focus({ preventScroll: true }); }, RETAIN.flow);
     return () => window.clearTimeout(timer);
     // Only for the screen as it opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -984,6 +984,8 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
   const screen = useMotionPresence(Boolean(open), RETAIN.flow);
   // What had the focus is behind something now, or leaving with its keyboard.
   useLayoutEffect(() => { const held = document.activeElement; if (held instanceof HTMLElement && held.closest(open ? ".m-shell" : ".m-screen")) held.blur(); }, [open]);
+  // A page that is not chosen is only unseen (mobile-motion.css): what had the focus on it lets go.
+  useLayoutEffect(() => { const held = document.activeElement; if (held instanceof HTMLElement && held.closest('.m-body[aria-hidden="true"]')) held.blur(); }, [tab]);
   const screenElement = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { if (screen.mounted) playEntrance(screenElement.current); }, [screen.mounted]);
   const badge = useMotionPresence(waitingShown(loom.threads) > 0, RETAIN.fast);
@@ -1131,7 +1133,7 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
     // The system Back key: cancelling the event tells the shell it was handled. From a tab it goes to the first one,
     // and only from there does it leave the app.
     const back = (event: Event) => {
-      if (event.defaultPrevented || document.querySelector('.m-sheet-host:not([inert]), .user-message-image-lightbox:not([inert]), .m-branch-content:not([data-branch=closed])')) return;
+      if (event.defaultPrevented || document.querySelector('.m-sheet-host[data-open], .user-message-image-lightbox:not([inert]), .m-branch-content:not([data-branch=closed])')) return;
       if (!open && document.querySelector(".m-project-library[data-back]")) return;
       event.preventDefault();
       if (open) goBack(); else setTab("now");
@@ -1207,9 +1209,10 @@ function Session({ shell, onRestart }: { shell: ShellState; onRestart(): void })
   const title = tab === "now" ? shell.deviceName || "Loom" : TABS.find((entry) => entry.key === tab)?.label;
   return (
     <div className="m-app">
-      {/* Never `inert` here, nor pointer-events: both are inherited, so turning one on or off has the browser work out
-          every row and every message again, and that stood between the tap and the slide. The screen lies over the list,
-          a screen on its way out has a pane over it, and a chosen tab lies over the others: nothing else can be touched. */}
+      {/* Never `inert` here, nor pointer-events or visibility: all are inherited, so turning one on or off has the browser
+          work out every row and every message again, and that stood between the tap and the slide. The screen lies over
+          the list, a screen on its way out has a pane over it, and a chosen tab lies over the others: nothing else can be
+          touched. */}
       <div className="m-shell" data-covered={open ? "" : undefined} aria-hidden={open ? true : undefined} onFocus={open ? (event) => event.target.blur() : undefined}>
         <header className="m-head">
           <h1><Swap id={title ?? ""}>{title}</Swap></h1>

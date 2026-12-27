@@ -39,9 +39,12 @@ html[data-loom-surface="mobile"] {
 .m-thread.is-swapped { animation: m-fade var(--loom-dur-base) var(--loom-ease-out); }
 
 /* Pages -------------------------------------------------------------------------------------------------- */
-/* The tap is answered on its own frame: the page that comes does not wait for the one that goes. */
-.m-body { opacity: 1; visibility: visible; transform: none; transition: opacity var(--loom-dur-fast) var(--loom-ease-out), transform var(--loom-dur-base) var(--loom-ease-out), visibility 0s; }
-.m-body[data-side="-1"], .m-body[data-side="1"] { opacity: 0; visibility: hidden; transition: opacity var(--loom-dur-press) var(--loom-ease-exit), transform var(--loom-dur-press) var(--loom-ease-exit), visibility 0s linear var(--loom-dur-press); }
+/* The tap is answered on its own frame: the page that comes does not wait for the one that goes.
+   A page is unseen by its opacity alone (and lies under the chosen one, out of the finger's reach). Never `visibility`
+   here: it is inherited, so a page coming or going had the browser style every row on it again, and on a phone that held
+   the switch up for a fifth of a second as it began and again as the old page left. */
+.m-body { opacity: 1; transform: none; transition: opacity var(--loom-dur-fast) var(--loom-ease-out), transform var(--loom-dur-base) var(--loom-ease-out); }
+.m-body[data-side="-1"], .m-body[data-side="1"] { opacity: 0; transition: opacity var(--loom-dur-press) var(--loom-ease-exit), transform var(--loom-dur-press) var(--loom-ease-exit); }
 .m-body[data-side="-1"] { transform: translateX(calc(var(--m-page-shift) * -1)); }
 .m-body[data-side="1"] { transform: translateX(var(--m-page-shift)); }
 /* What was loading gives way to the list in one breath; a tab chosen for the first time has its own arrival. */
@@ -61,8 +64,6 @@ html[data-loom-surface="mobile"] .m-scrim { opacity: calc(1 - var(--m-sheet-pull
 html[data-loom-surface="mobile"] .m-sheet-host[data-from] > .m-scrim { opacity: 0; transition: none; }
 html[data-loom-surface="mobile"] [data-phase="exiting"] > .m-scrim { opacity: 0; transition: opacity var(--m-fall, var(--loom-dur-flow-out)) var(--loom-ease-exit); }
 .m-sheet { transform: translateY(0); transition: transform var(--loom-dur-slow) var(--m-soft); }
-/* On its way out it is no longer in the way: the next tap is for what is behind it. */
-.m-sheet-host[data-phase="exiting"] { pointer-events: none; }
 [data-phase="exiting"] > .m-sheet { transform: translateY(100%); transition: transform var(--m-fall, var(--loom-dur-flow-out)) var(--loom-ease-exit); }
 .m-sheet-host[data-from] > .m-sheet { transform: translateY(100%); transition: none; }
 .m-sheet-host[data-drag] > .m-sheet, html[data-loom-surface="mobile"] .m-sheet-host[data-drag] > .m-scrim { transition: none; }
@@ -117,8 +118,8 @@ html[data-loom-surface="mobile"] .m-branch-ports button, html[data-loom-surface=
 /* Colour answers a state ---------------------------------------------------------------------------------- */
 .m-dot { transition: background-color var(--loom-dur-base) var(--loom-ease-out), border-color var(--loom-dur-base) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-badge { transition: color var(--loom-dur-base) var(--loom-ease-out), background-color var(--loom-dur-base) var(--loom-ease-out); }
-html[data-loom-surface="mobile"] .m-nav button { transition: color var(--loom-dur-base) var(--loom-ease-out); }
-.m-nav .tab-line, .m-nav .tab-solid { transition: opacity var(--loom-dur-fast) var(--loom-ease-out); }
+/* Not the bottom bar: its colour and glyph change under the finger at once, and the glyph's landing and the capsule are
+   its motion. A colour on the way is inherited, and had the whole button styled again on every frame of the switch. */
 html[data-loom-surface="mobile"] .m-segments button { transition: color var(--loom-dur-fast) var(--loom-ease-out), background-color var(--loom-dur-fast) var(--loom-ease-out); }
 .m-choice strong { transition: color var(--loom-dur-fast) var(--loom-ease-out); }
 html[data-loom-surface="mobile"] .m-disclosure-head { transition: color var(--loom-dur-base) var(--loom-ease-out); }
@@ -176,7 +177,10 @@ html[data-loom-surface="mobile"] .m-stage :is(button, summary, [role="button"], 
 html[data-loom-surface="mobile"] .m-round-tool[aria-busy="true"] svg { animation: li-spin var(--ic-t-spin) linear infinite; }
 .m-attachment-spinner { animation: li-spin var(--ic-t-spin) linear infinite; }
 /* A page nobody can see keeps no clock running. */
-:is(.m-body:not([data-side="0"]), .m-shell[data-covered]) :is(.m-skeleton, .m-dot::after, .m-round-tool svg) { animation-play-state: paused; }
+/* Marks, not tag names: a rule ending in `svg` had every icon under the list styled again as a conversation covered it. */
+:is(.m-body:not([data-side="0"]), .m-shell[data-covered]) .m-skeleton,
+:is(.m-body:not([data-side="0"]), .m-shell[data-covered]) .m-dot::after,
+:is(.m-body:not([data-side="0"]), .m-shell[data-covered]) .m-round-tool [data-spinning] { animation-play-state: paused; }
 
 /* The shared transcript, on the phone ----------------------------------------------------------------------- */
 html[data-loom-surface="mobile"] .m-stage .approval-card { animation: m-fade var(--loom-dur-base) var(--loom-ease-out); }

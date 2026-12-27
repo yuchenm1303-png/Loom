@@ -147,7 +147,7 @@ export function BuildBranches({
     const back = (event: Event) => {
       if (
         document.querySelector(
-          ".m-sheet-host:not([inert]), .user-message-image-lightbox:not([inert])",
+          ".m-sheet-host[data-open], .user-message-image-lightbox:not([inert])",
         )
       )
         return;
